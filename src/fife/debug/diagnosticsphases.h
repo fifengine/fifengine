@@ -24,6 +24,8 @@ namespace FIFE
     inline constexpr char const * kPhasePresent      = "Present";
     inline constexpr char const * kPhaseMapUpdate    = "Map Update";
     inline constexpr char const * kPhasePathfinder   = "Pathfinder Update";
+    inline constexpr char const * kPhaseCameraUpdate = "Camera Update";
+    inline constexpr char const * kPhaseCameraRender = "Camera Render";
 } // namespace FIFE
 
 #endif
