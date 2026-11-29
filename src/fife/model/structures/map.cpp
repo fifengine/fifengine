@@ -19,11 +19,11 @@
 
 // FIFE includes
 #include "cellcache.h"
+#include "debug/diagnosticsphases.h"
+#include "debug/tracy/tracyprofilermacros.h"
 #include "instance.h"
 #include "layer.h"
 #include "triggercontroller.h"
-#include "debug/diagnosticsphases.h"
-#include "debug/tracy/tracyprofilermacros.h"
 #include "util/base/exception.h"
 #include "util/structures/rect.h"
 #include "video/renderbackend.h"
