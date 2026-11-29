@@ -4,6 +4,7 @@
 // glad-only translation unit: no renderbackend.h / GLEW header here.
 #include "glcore_draw.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -12,6 +13,7 @@
 
 #include "video/glcore/buffer.h"
 #include "video/glcore/glad/glcore_glad.h"
+#include "video/glcore/glcorestate.h"
 #include "video/glcore/vertexarray.h"
 
 namespace FIFE::glcore_draw
@@ -22,9 +24,59 @@ namespace FIFE::glcore_draw
         uint32_t primitiveVao = 0;
         uint32_t imageVao     = 0;
 #endif
-        uint32_t primitiveVbo = 0;
-        uint32_t imageVbo     = 0;
-        uint32_t imageIbo     = 0;
+        // Core43 and ES31 are core profiles too: the particle path needs a VAO
+        // there. The unrelated primitive/image paths keep their own guard.
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+        uint32_t particleVao = 0;
+#endif
+        uint32_t primitiveVbo               = 0;
+        uint32_t imageVbo                   = 0;
+        uint32_t imageIbo                   = 0;
+        uint32_t particleVbo                = 0;
+        uint32_t particleInstanceVbo        = 0;
+        size_t particleVboCapacity          = 0;
+        size_t particleInstanceVboCapacity  = 0;
+        uint32_t particleDrawCalls          = 0;
+        uint32_t particleInstancedDrawCalls = 0;
+
+        // 16,383 quads is the largest chunk whose 4 corners still fit in a
+        // uint16 index. Each quad contributes four 8-float vertices on the
+        // plain path or one 12-float instance record on the instanced path.
+        constexpr size_t ParticleMaxChunkQuads         = 16383U;
+        constexpr size_t ParticleFloatsPerQuad         = 32U;
+        constexpr size_t ParticleInstanceFloatsPerQuad = 12U;
+
+        bool particleInstancingUsable()
+        {
+#if defined(HAVE_OPENGL_ES2)
+            // ES2 needs an extension for both the divisor and the draw itself.
+            // GLContext::hasInstancing() only knows about the divisor flag.
+            return GLAD_GL_ANGLE_instanced_arrays != 0 ||
+                   (GLAD_GL_EXT_draw_instanced != 0 && GLAD_GL_EXT_instanced_arrays != 0);
+#elif defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+            return true;
+#else
+            return false;
+#endif
+        }
+
+        /** Allocate once, then stream only the live region with
+         * glBufferSubData(). If a future batch needs more room, orphan the
+         * old store with a nullptr glBufferData() instead of growing in place.
+         */
+        void ensureBufferCapacity(uint32_t vbo, size_t& capacity, size_t requiredFloats)
+        {
+            if (requiredFloats <= capacity) {
+                return;
+            }
+            size_t next = capacity != 0U ? capacity : requiredFloats;
+            while (next < requiredFloats) {
+                next *= 2U;
+            }
+            glBindBuffer(GL_ARRAY_BUFFER, vbo);
+            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(next * sizeof(float)), nullptr, GL_STREAM_DRAW);
+            capacity = next;
+        }
 
         void ensurePrimitiveBuffers()
         {
@@ -46,6 +98,23 @@ namespace FIFE::glcore_draw
 #endif
                 glGenBuffers(1, &imageVbo);
                 glGenBuffers(1, &imageIbo);
+            }
+        }
+
+        void ensureParticleBuffers()
+        {
+            if (particleVbo == 0) {
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+                glGenVertexArrays(1, &particleVao);
+                glBindVertexArray(particleVao);
+#endif
+                glGenBuffers(1, &particleVbo);
+                glGenBuffers(1, &particleInstanceVbo);
+                ensureBufferCapacity(particleVbo, particleVboCapacity, ParticleMaxChunkQuads * ParticleFloatsPerQuad);
+                ensureBufferCapacity(
+                    particleInstanceVbo,
+                    particleInstanceVboCapacity,
+                    ParticleMaxChunkQuads * ParticleInstanceFloatsPerQuad);
             }
         }
 
@@ -83,9 +152,23 @@ namespace FIFE::glcore_draw
         primitiveVao = 0;
         imageVao     = 0;
 #endif
-        primitiveVbo = 0;
-        imageVbo     = 0;
-        imageIbo     = 0;
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+        particleVao = 0;
+#endif
+        primitiveVbo                = 0;
+        imageVbo                    = 0;
+        imageIbo                    = 0;
+        particleVbo                 = 0;
+        particleInstanceVbo         = 0;
+        particleVboCapacity         = 0;
+        particleInstanceVboCapacity = 0;
+        particleDrawCalls           = 0;
+        particleInstancedDrawCalls  = 0;
+
+        // Static IBOs are owned by the old context. Do not delete them here:
+        // reset() also runs before that context is destroyed. Regenerate
+        // lazily in the new context on the next draw.
+        glcoreResetStaticBuffers();
     }
 
     int lastGlError()
@@ -263,5 +346,243 @@ namespace FIFE::glcore_draw
             glBindVertexArray(0);
 #endif
         }
+    }
+
+    uint32_t glcoreParticleDrawCalls()
+    {
+        return particleDrawCalls;
+    }
+
+    uint32_t glcoreParticleInstancedDrawCalls()
+    {
+        return particleInstancedDrawCalls;
+    }
+
+    bool glcoreParticleInstancingUsable()
+    {
+        return particleInstancingUsable();
+    }
+
+    void glcoreBuildParticleInstances(float const * vertices, size_t quads, std::vector<float>& out)
+    {
+        if (vertices == nullptr || quads == 0U) {
+            return;
+        }
+        size_t const base = out.size();
+        out.resize(base + quads * ParticleInstanceFloatsPerQuad);
+        for (size_t q = 0U; q < quads; ++q) {
+            float const * vertex = vertices + q * ParticleFloatsPerQuad;
+            float* record        = out.data() + base + q * ParticleInstanceFloatsPerQuad;
+            record[0]            = vertex[0];              // x
+            record[1]            = vertex[1];              // y
+            record[2]            = vertex[16] - vertex[0]; // w
+            record[3]            = vertex[17] - vertex[1]; // h
+            record[4]            = vertex[2];              // u0
+            record[5]            = vertex[3];              // v0
+            record[6]            = vertex[18];             // u1
+            record[7]            = vertex[19];             // v1
+            record[8]            = vertex[4];              // r
+            record[9]            = vertex[5];              // g
+            record[10]           = vertex[6];              // b
+            record[11]           = vertex[7];              // a
+        }
+    }
+
+    void drawParticleBatches(
+        std::vector<ParticleBatchView> const & batches,
+        uint32_t fallbackProgram,
+        uint32_t instancedProgram,
+        float const * projection,
+        bool instancing,
+        GLCoreState& state)
+    {
+        if (batches.empty() || fallbackProgram == 0) {
+            return;
+        }
+
+        // drawBatches() binds programs and textures with raw GL calls, so the
+        // GLCoreState cache can disagree with the driver here. Drop the cached
+        // texture/unit state and set unit 0 explicitly before bindTexture().
+        // An overlay batch may have been the last raw glUseProgram() while the
+        // cache still says Sprite, so clear that too before useProgram(); the
+        // program bind then always happens and the cache is authoritative.
+        state.resetTextureCache();
+        state.resetProgramCache();
+        glActiveTexture(GL_TEXTURE0);
+
+        ensureParticleBuffers();
+
+        // One authoritative predicate: the backend builds 12-float records
+        // only when this is true, so the data layout always matches the draw.
+        bool const canInstancedDraw = glcoreParticleInstancingUsable();
+
+#if defined(HAVE_OPENGL_ES2)
+        auto const setDivisor = [](uint32_t index, uint32_t divisor) {
+            if (GLAD_GL_ANGLE_instanced_arrays != 0) {
+                glVertexAttribDivisorANGLE(index, divisor);
+            } else if (GLAD_GL_EXT_instanced_arrays != 0) {
+                glVertexAttribDivisorEXT(index, divisor);
+            }
+        };
+        auto const drawInstanced = [](GLsizei count, GLsizei instances) {
+            if (GLAD_GL_ANGLE_instanced_arrays != 0) {
+                glDrawElementsInstancedANGLE(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, nullptr, instances);
+            } else if (GLAD_GL_EXT_draw_instanced != 0) {
+                glDrawElementsInstancedEXT(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, nullptr, instances);
+            }
+        };
+#elif defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+        auto const setDivisor = [](uint32_t index, uint32_t divisor) {
+            glVertexAttribDivisor(index, divisor);
+        };
+        auto const drawInstanced = [](GLsizei count, GLsizei instances) {
+            glDrawElementsInstanced(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, nullptr, instances);
+        };
+#else
+        auto const setDivisor    = [](uint32_t, uint32_t) { };
+        auto const drawInstanced = [](GLsizei, GLsizei) { };
+#endif
+
+        // cppcheck-suppress knownConditionTrueFalse
+        if (instancing && instancedProgram != 0 && canInstancedDraw) {
+            state.useProgram(instancedProgram);
+            glUniformMatrix4fv(glGetUniformLocation(instancedProgram, "uProjection"), 1, GL_FALSE, projection);
+            glUniform1i(glGetUniformLocation(instancedProgram, "uTexture0"), 0);
+            glUniform1f(glGetUniformLocation(instancedProgram, "uAlphaTest"), 0.0F);
+
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+            glBindVertexArray(particleVao);
+#endif
+            // Attribute 0 is the same unit corner for every instance; 1-4
+            // advance once per instance through the 12-float record.
+            glBindBuffer(GL_ARRAY_BUFFER, glcoreParticleCornerBuffer());
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+            setDivisor(0, 0U);
+
+            struct InstanceAttribute
+            {
+                    uint32_t index;
+                    GLint size;
+                    size_t offsetFloats;
+            };
+            std::array<InstanceAttribute, 4> const attributes{{
+                {1U, 2, 0U}, // aInstancePos
+                {2U, 2, 2U}, // aInstanceSize
+                {3U, 4, 4U}, // aInstanceUv
+                {4U, 4, 8U}, // aInstanceColor
+            }};
+            glBindBuffer(GL_ARRAY_BUFFER, particleInstanceVbo);
+            for (InstanceAttribute const & attribute : attributes) {
+                glEnableVertexAttribArray(attribute.index);
+                glVertexAttribPointer(
+                    attribute.index,
+                    attribute.size,
+                    GL_FLOAT,
+                    GL_FALSE,
+                    static_cast<GLsizei>(ParticleInstanceFloatsPerQuad * sizeof(float)),
+                    std::bit_cast<void const *>(uintptr_t{attribute.offsetFloats * sizeof(float)}));
+                setDivisor(attribute.index, 1U);
+            }
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glcoreParticleQuadIndexBuffer());
+
+            for (ParticleBatchView const & batch : batches) {
+                if (batch.quads == 0U || batch.data == nullptr) {
+                    continue;
+                }
+                state.bindTexture(0, batch.texture);
+
+                size_t done = 0U;
+                while (done < batch.quads) {
+                    size_t const chunk  = std::min(batch.quads - done, ParticleMaxChunkQuads);
+                    size_t const floats = chunk * ParticleInstanceFloatsPerQuad;
+                    ensureBufferCapacity(particleInstanceVbo, particleInstanceVboCapacity, floats);
+                    glBindBuffer(GL_ARRAY_BUFFER, particleInstanceVbo);
+                    glBufferSubData(
+                        GL_ARRAY_BUFFER,
+                        0,
+                        static_cast<GLsizeiptr>(floats * sizeof(float)),
+                        batch.data + done * ParticleInstanceFloatsPerQuad);
+                    drawInstanced(static_cast<GLsizei>(chunk * 6U), static_cast<GLsizei>(chunk));
+                    ++particleInstancedDrawCalls;
+                    done += chunk;
+                }
+            }
+
+            // Leave the shared VAO usable by the plain path and by sprites:
+            // divisors back to zero, and the two instance-only arrays off.
+            for (InstanceAttribute const & attribute : attributes) {
+                setDivisor(attribute.index, 0U);
+            }
+            glDisableVertexAttribArray(3);
+            glDisableVertexAttribArray(4);
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+            glBindVertexArray(0);
+#endif
+            return;
+        }
+
+        state.useProgram(fallbackProgram);
+        glUniformMatrix4fv(glGetUniformLocation(fallbackProgram, "uProjection"), 1, GL_FALSE, projection);
+        glUniform1i(glGetUniformLocation(fallbackProgram, "uTexture0"), 0);
+        std::array<float, 4> const white{1.0F, 1.0F, 1.0F, 1.0F};
+        glUniform4fv(glGetUniformLocation(fallbackProgram, "uColor"), 1, white.data());
+        glUniform1f(glGetUniformLocation(fallbackProgram, "uAlphaTest"), 0.0F);
+
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+        glBindVertexArray(particleVao);
+#endif
+        // Never rely on arrays left enabled by the instanced path: the plain
+        // draw needs exactly 0-2, all with divisor zero.
+        glDisableVertexAttribArray(3);
+        glDisableVertexAttribArray(4);
+        // One VBO for every batch: each chunk overwrites the live region with
+        // glBufferSubData() and reuses the same index range from zero.
+        glBindBuffer(GL_ARRAY_BUFFER, particleVbo);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glcoreParticleBatchIndexBuffer());
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, static_cast<GLsizei>(8U * sizeof(float)), nullptr);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(
+            1,
+            4,
+            GL_FLOAT,
+            GL_FALSE,
+            static_cast<GLsizei>(8U * sizeof(float)),
+            std::bit_cast<void const *>(uintptr_t{4U * sizeof(float)}));
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(
+            2,
+            2,
+            GL_FLOAT,
+            GL_FALSE,
+            static_cast<GLsizei>(8U * sizeof(float)),
+            std::bit_cast<void const *>(uintptr_t{2U * sizeof(float)}));
+
+        for (ParticleBatchView const & batch : batches) {
+            if (batch.quads == 0U || batch.data == nullptr) {
+                continue;
+            }
+            // Task 9 selects the blend mode per batch; alpha is the default
+            // for now.
+            state.bindTexture(0, batch.texture);
+
+            size_t done = 0U;
+            while (done < batch.quads) {
+                size_t const chunk  = std::min(batch.quads - done, ParticleMaxChunkQuads);
+                size_t const floats = chunk * ParticleFloatsPerQuad;
+                glBufferSubData(
+                    GL_ARRAY_BUFFER,
+                    0,
+                    static_cast<GLsizeiptr>(floats * sizeof(float)),
+                    batch.data + done * ParticleFloatsPerQuad);
+                glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(chunk * 6U), GL_UNSIGNED_SHORT, nullptr);
+                ++particleDrawCalls;
+                done += chunk;
+            }
+        }
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+        glBindVertexArray(0);
+#endif
     }
 } // namespace FIFE::glcore_draw

@@ -8,8 +8,10 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <limits>
+#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1546,10 +1548,35 @@ namespace FIFE
         enableLighting();
         disableColorArray();
 
-        auto iter = m_renderZ_objects.begin();
+        // Each batch stores four vertices per quad in the corner order used by
+        // addImageToArrayZ(): top-left, bottom-left, bottom-right, top-right.
+        // Split that quad into the same two triangles used by the other
+        // indexed paths instead of relying on the legacy quad primitive.
+        std::vector<uint32_t> indices;
+        uint32_t const totalQuads = std::accumulate(
+            m_renderZ_objects.begin(), m_renderZ_objects.end(), uint32_t{0U}, [](uint32_t sum, auto const & obj) {
+                return sum + obj.elements / 4U;
+            });
+        indices.reserve(static_cast<std::size_t>(totalQuads) * 6U);
+        for (auto const & obj : m_renderZ_objects) {
+            for (uint32_t quad = 0; quad < obj.elements / 4U; ++quad) {
+                uint32_t const base = obj.index + 4U * quad;
+                indices.push_back(base);
+                indices.push_back(base + 1U);
+                indices.push_back(base + 2U);
+                indices.push_back(base);
+                indices.push_back(base + 2U);
+                indices.push_back(base + 3U);
+            }
+        }
+
+        auto iter                  = m_renderZ_objects.begin();
+        std::ptrdiff_t indexOffset = 0;
         for (; iter != m_renderZ_objects.end(); ++iter) {
             bindTexture(iter->texture_id);
-            glDrawArrays(GL_QUADS, toGLint(iter->index), toGLsizei(iter->elements));
+            uint32_t const count = (iter->elements / 4U) * 6U;
+            glDrawElements(GL_TRIANGLES, toGLsizei(count), GL_UNSIGNED_INT, indices.data() + indexOffset);
+            indexOffset += static_cast<std::ptrdiff_t>(count);
         }
         m_renderZ_objects.clear();
 

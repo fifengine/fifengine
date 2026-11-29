@@ -6,27 +6,36 @@
 
 // Standard C++ library includes
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <memory>
 
 // FIFE includes
 #include "model/structures/particlemanager.h"
 #include "video/image.h"
-#include "video/iparticlerenderbackend.h"
 #include "view/camera.h"
+
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+    #include "video/glcore/glcoreimage.h"
+    #include "video/glcore/renderbackendgl.h"
+#endif
 
 namespace FIFE
 {
+    bool particleVisible(Rect const & viewport, int32_t x, int32_t y, int32_t size)
+    {
+        Rect const particleRect(x - (size / 2), y - (size / 2), size, size);
+        return particleRect.intersects(viewport);
+    }
+
     ParticleRenderer::ParticleRenderer(RenderBackend* renderbackend, int32_t position) :
         RendererBase(renderbackend, position)
     {
-        setEnabled(false);
+        setEnabled(true);
     }
 
     ParticleRenderer::ParticleRenderer(ParticleRenderer const & old) : RendererBase(old)
     {
-        setEnabled(false);
+        setEnabled(true);
     }
 
     std::unique_ptr<RendererBase> ParticleRenderer::clone()
@@ -42,27 +51,13 @@ namespace FIFE
         }
 
         ParticleManager const * const manager = ParticleManager::instance();
-        IParticleRenderBackend* const bridge  = activeParticleRenderBackend();
-        FIFE::Rect const viewport             = cam->getViewPort();
-        float const w                         = static_cast<float>(std::max(1, viewport.w));
-        float const h                         = static_cast<float>(std::max(1, viewport.h));
-        std::array<float, 16> const viewProjection{
-            2.0F / w, 0.0F, 0.0F, 0.0F, 0.0F, -2.0F / h, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, -1.0F, 1.0F, 0.0F, 1.0F};
+        Rect const viewport                   = cam->getViewPort();
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+        RenderBackendGL* const glbackend = dynamic_cast<RenderBackendGL*>(m_renderbackend);
+        bool const useParticleBatches    = glbackend != nullptr && glbackend->supportsParticleBatches();
+#endif
         for (ParticleEmitter const * emitter : manager->getEmitters()) {
             if (emitter == nullptr || !emitter->isDrawnOn(layer)) {
-                continue;
-            }
-            if (bridge != nullptr && emitter->isComputeEnabled()) {
-                bridge->dispatch(
-                    emitter->getId(), emitter->getAliveEstimate(), 1.0F / 120.0F, manager->getSimulationStep());
-                if (emitter->getFrame(0)) {
-                    bridge->draw(
-                        emitter->getId(),
-                        emitter->getAliveEstimate(),
-                        *emitter->getFrame(0),
-                        viewProjection.data(),
-                        viewport);
-                }
                 continue;
             }
             for (size_t slot = 0U; slot < emitter->getCapacity(); ++slot) {
@@ -77,10 +72,41 @@ namespace FIFE
                 ExactModelCoordinate const world = emitter->getParticleWorldPosition(slot);
                 ScreenPoint const screen         = cam->toScreenCoordinates(world);
                 int32_t const size = std::max<int32_t>(1, static_cast<int32_t>(std::lround(particle.size)));
+                if (!particleVisible(viewport, screen.x, screen.y, size)) {
+                    continue;
+                }
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+                if (useParticleBatches) {
+                    TextureRegion const & region = emitter->getRegion(particle.frame);
+                    if (!region.image) {
+                        continue;
+                    }
+                    GLCoreImage* const atlas = dynamic_cast<GLCoreImage*>(region.image.get());
+                    if (atlas != nullptr && atlas->texture() != 0U) {
+                        float const glSize   = std::max(0.0F, particle.size);
+                        float const halfSize = glSize / 2.0F;
+                        float const uv[]     = {region.u0, region.v0, region.u1, region.v1};
+                        glbackend->addParticleQuad(
+                            atlas->texture(),
+                            static_cast<float>(screen.x) - halfSize,
+                            static_cast<float>(screen.y) - halfSize,
+                            glSize,
+                            uv,
+                            particle.rgba,
+                            0U);
+                        continue;
+                    }
+                }
+#endif
                 Rect const rect(screen.x - (size / 2), screen.y - (size / 2), size, size);
                 frame->render(rect, particle.rgba[3], static_cast<uint8_t const *>(particle.rgba));
             }
         }
+#if defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
+        if (useParticleBatches) {
+            glbackend->flushParticleBatches();
+        }
+#endif
     }
 
     ParticleRenderer* ParticleRenderer::getInstance(IRendererContainer* cnt)

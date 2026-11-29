@@ -12,7 +12,6 @@
 #include "video/dummy/renderbackenddummy.h"
 #include "video/glcore/glcontext.h"
 #include "video/glcore/glcorestate.h"
-#include "video/glcore/particle_render_backend.h"
 #include "video/glcore/shaderloader.h"
 
 namespace FIFE
@@ -32,7 +31,6 @@ namespace FIFE
             }
 
             std::string getRenderDescription() const override;
-            IParticleRenderBackend* getParticleRenderBackend() override;
 
             void init(std::string const & driver) override;
             void createMainScreen(std::string const & title, std::string const & icon) override;
@@ -182,6 +180,25 @@ namespace FIFE
 
             void prepareForOverlays();
 
+            /** The batched path is only usable with a live context and a
+             * linked Sprite program; otherwise callers keep the Image::render()
+             * fallback (Task 6).
+             */
+            bool supportsParticleBatches() const
+            {
+                return m_shaders != nullptr && m_context.isLoaded() && m_shaders->get(GLCoreProgram::Sprite).isLinked();
+            }
+
+            void addParticleQuad(
+                uint32_t texture,
+                float x,
+                float y,
+                float size,
+                float const * uv,
+                uint8_t const * rgba,
+                uint32_t blendMode);
+            void flushParticleBatches();
+
             void attachRenderTarget(ImagePtr& img, bool discard) override;
             void detachRenderTarget() override;
             void renderGuiGeometry(
@@ -198,7 +215,10 @@ namespace FIFE
             GLContext m_context;
             GLCoreState m_state;
             std::unique_ptr<ShaderLoader> m_shaders;
-            std::unique_ptr<GLCoreParticleRenderBackend> m_particleBackend;
+            /** Lazily built ParticleSprite program for the instanced path.
+             * Owned by the current GL context and reset with it.
+             */
+            std::unique_ptr<GLCoreShader> m_particleProgram;
             uint32_t m_lightingModel{0};
             RenderDataType m_renderDataType{RENDER_DATA_WITHOUT_Z};
             OverlayType m_overlayType{OVERLAY_TYPE_NONE};
@@ -228,6 +248,14 @@ namespace FIFE
             };
             std::vector<ImageBatch> m_imageBatches;
             std::vector<PrimitiveVertex> m_primitiveVertices;
+
+            struct ParticleBatch
+            {
+                    uint32_t texture{0};
+                    uint32_t blendMode{0};
+                    std::vector<float> vertices;
+            };
+            std::vector<ParticleBatch> m_particleBatches;
 
             void addTriangle(PrimitiveVertex const & a, PrimitiveVertex const & b, PrimitiveVertex const & c);
             void addQuad(

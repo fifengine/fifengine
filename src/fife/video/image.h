@@ -8,6 +8,7 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <array>
 #include <stack>
 #include <string>
 
@@ -207,6 +208,16 @@ namespace FIFE
                 return m_subimagerect;
             }
 
+            /** Returns the image this one shares its pixels with, if any.
+             *
+             * The parent is backend-private state; this is the seam used to
+             * derive atlas UVs without depending on a particular renderer.
+             */
+            virtual ImagePtr getSharedImage() const
+            {
+                return ImagePtr();
+            }
+
             /** Copies given image into this one with respect to given offsets
              */
             virtual void copySubimage(uint32_t xoffset, uint32_t yoffset, ImagePtr const & img);
@@ -235,6 +246,16 @@ namespace FIFE
         private:
             std::string createUniqueImageName();
     };
+
+    /** Computes UVs for a pixel rectangle inside an atlas page.
+     *
+     * @param region pixel rectangle (x, y, width, height) within the atlas
+     * @param width full width of the parent atlas page
+     * @param height full height of the parent atlas page
+     * @param halfPixel inset the rectangle by half a texel when true
+     * @returns {u0, v0, u1, v1}
+     */
+    FIFE_API std::array<float, 4> atlasTexCoords(Rect const & region, uint32_t width, uint32_t height, bool halfPixel);
 } // namespace FIFE
 
 #endif

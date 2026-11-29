@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 // FIFE includes
+#include "video/glcore/glad/glcore_glad.h"
 #include "video/glcore/glad/glcore_loader.h"
 
 namespace FIFE
@@ -46,7 +47,22 @@ namespace FIFE
         GLCapabilities caps;
         caps.computeShaders       = (profile == GLProfile::Core43 || profile == GLProfile::ES31);
         caps.shaderStorageBuffers = caps.computeShaders;
+        caps.instancing           = (profile != GLProfile::ES2);
         return caps;
+    }
+
+    bool GLContext::hasInstancing() const
+    {
+        if (capabilitiesFor(m_config.profile).instancing) {
+            return true;
+        }
+#if defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGLES_31)
+        // ES2 has no core instancing; probe the runtime extension flags.
+        if (m_config.profile == GLProfile::ES2) {
+            return GLAD_GL_ANGLE_instanced_arrays != 0 || GLAD_GL_EXT_instanced_arrays != 0;
+        }
+#endif
+        return false;
     }
 
     GLContextConfig makeCore33Config()

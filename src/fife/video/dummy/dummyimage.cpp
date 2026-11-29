@@ -59,9 +59,16 @@ namespace FIFE
         RenderBackend::instance()->drawImageToTarget(*this, rect, alpha, rgb);
     }
 
-    // Sharing is meaningful only for GPU textures, which this image has none.
-    void DummyImage::useSharedImage(ImagePtr const & /*shared*/, Rect const & /*region*/)
+    // Establish the same shared-atlas state as the GPU-backed images so that
+    // headless frames exercise the identical frame/UV logic.
+    void DummyImage::useSharedImage(ImagePtr const & shared, Rect const & region)
     {
+        if (!shared) {
+            return;
+        }
+        m_sharedImage         = shared;
+        Image::m_shared       = true;
+        Image::m_subimagerect = region;
     }
 
     void DummyImage::forceLoadInternal()

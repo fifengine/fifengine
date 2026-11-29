@@ -4,9 +4,6 @@
 // Corresponding header include
 #include "model.h"
 
-#include "debug/diagnosticsphases.h"
-#include "debug/tracy/tracyprofilermacros.h"
-
 // Standard C++ library includes
 #include <algorithm>
 #include <cassert>
@@ -20,6 +17,8 @@
 // 3rd party library includes
 
 // FIFE includes
+#include "debug/diagnosticsphases.h"
+#include "debug/tracy/tracyprofilermacros.h"
 #include "model/metamodel/grids/cellgrid.h"
 #include "model/metamodel/ipather.h"
 #include "model/metamodel/object.h"

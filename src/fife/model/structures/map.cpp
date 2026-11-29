@@ -19,6 +19,8 @@
 
 // FIFE includes
 #include "cellcache.h"
+#include "debug/diagnosticsphases.h"
+#include "debug/tracy/tracyprofilermacros.h"
 #include "instance.h"
 #include "layer.h"
 #include "triggercontroller.h"
@@ -212,8 +214,14 @@ namespace FIFE
         auto camIter = m_cameras.begin();
         for (; camIter != m_cameras.end(); ++camIter) {
             if ((*camIter)->isEnabled()) {
-                (*camIter)->update();
-                (*camIter)->render();
+                {
+                    FIFE_PROFILE_ZONE_N(FIFE::kPhaseCameraUpdate);
+                    (*camIter)->update();
+                }
+                {
+                    FIFE_PROFILE_ZONE_N(FIFE::kPhaseCameraRender);
+                    (*camIter)->render();
+                }
             }
         }
 

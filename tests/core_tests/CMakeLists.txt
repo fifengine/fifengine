@@ -14,7 +14,8 @@ endif()
 
 set(
   FIFE_CORE_TEST_SOURCES
-  test_particle_backend_header.cpp
+  test_particle_cpu_authority.cpp
+  test_texture_region.cpp
   test_atlas.cpp
   test_asset_resolver.cpp
   test_dat1.cpp
@@ -57,6 +58,7 @@ set(
   test_speechbubble.cpp
   test_renderdoc_debugger.cpp
   test_diagnostics_manager.cpp
+  test_source_primitives.cpp
 )
 
 if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2)
@@ -82,8 +84,7 @@ if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGLE
     test_modern_gl_backend_names.cpp
     test_modern_gl_capabilities.cpp
     test_modern_gl_shader_dialects.cpp
-    test_gpu_particles.cpp
-    test_gpu_particle_equivalence.cpp
+    test_particle_batches.cpp
   )
 endif()
 
@@ -94,6 +95,8 @@ endif()
 message(STATUS "All tests are linked into a single executable `all_tests`.")
 
 add_executable(all_tests ${FIFE_CORE_TEST_SOURCES})
+
+target_compile_definitions(all_tests PRIVATE FIFE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 
 # Windows: make the test executable PerMonitorV2 DPI-aware. This only applies
 # to the host .exe; the FIFE library is a DLL and cannot set process DPI

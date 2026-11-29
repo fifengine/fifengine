@@ -68,6 +68,10 @@ namespace FIFE
 
             GLuint getTexId() const;
             GLfloat const * getTexCoords() const;
+            ImagePtr getSharedImage() const override
+            {
+                return m_atlas_img;
+            }
 
             /** Replaces the texture contents in place, creating it if needed.
              *

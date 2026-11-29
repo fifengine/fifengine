@@ -33,12 +33,7 @@ TEST_CASE("Built-in programs obey the four-dialect matrix", "[modern-gl][shaders
         for (auto p : old) {
             CHECK(FIFE::supportsProgram(d, p));
         }
-    }
-    for (auto p : {FIFE::BuiltinProgram::ParticleCompute, FIFE::BuiltinProgram::ParticleInstanced}) {
-        CHECK_FALSE(FIFE::supportsProgram(FIFE::ShaderDialect::GLSL_330, p));
-        CHECK_FALSE(FIFE::supportsProgram(FIFE::ShaderDialect::ESSL_100, p));
-        CHECK(FIFE::supportsProgram(FIFE::ShaderDialect::GLSL_430, p));
-        CHECK(FIFE::supportsProgram(FIFE::ShaderDialect::ESSL_310, p));
+        CHECK(FIFE::supportsProgram(d, FIFE::BuiltinProgram::ParticleSprite));
     }
 }
 
@@ -67,6 +62,14 @@ TEST_CASE("Applicable programs compile in a real context", "[modern-gl][shaders]
           FIFE::BuiltinProgram::Light}) {
         CHECK(FIFE::compileBuiltin(FIFE::ShaderDialect::GLSL_330, p, error));
     }
+    CHECK(FIFE::compileBuiltin(FIFE::ShaderDialect::GLSL_330, FIFE::BuiltinProgram::ParticleSprite, error));
+    CHECK(
+        FIFE::compileBuiltin(
+            FIFE::dialectFor(FIFE::makeCore33Config().profile), FIFE::BuiltinProgram::ParticleSprite, error));
+    auto particleShader =
+        FIFE::createBuiltin(FIFE::ShaderDialect::GLSL_330, FIFE::BuiltinProgram::ParticleSprite, error);
+    REQUIRE(particleShader != nullptr);
+    CHECK(particleShader->isLinked());
     #if defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31)
     for (auto p :
          {FIFE::BuiltinProgram::Sprite,
@@ -75,10 +78,6 @@ TEST_CASE("Applicable programs compile in a real context", "[modern-gl][shaders]
           FIFE::BuiltinProgram::Light}) {
         CHECK(FIFE::compileBuiltin(FIFE::ShaderDialect::GLSL_430, p, error));
     }
-    CHECK(FIFE::compileBuiltin(FIFE::ShaderDialect::GLSL_430, FIFE::BuiltinProgram::ParticleCompute, error));
-    INFO("compute error: " << error);
-    CHECK(FIFE::compileBuiltin(FIFE::ShaderDialect::GLSL_430, FIFE::BuiltinProgram::ParticleInstanced, error));
-    INFO("instanced error: " << error);
     #endif
 #else
     SKIP("ES builds have no desktop GL context in this test");

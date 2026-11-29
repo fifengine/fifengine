@@ -14,7 +14,7 @@
     (defined(HAVE_OPENGL_CORE) || defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGL_43) || defined(HAVE_OPENGLES_31))
     #include "video/glcore/glad/glcore_glad.h"
     #include <tracy/TracyOpenGL.hpp> // NOLINT(build/include_alpha): must follow glad
-    #define FIFE_TRACY_GL_AVAILABLE 1
+    #define FIFE_TRACY_GL_AVAILABLE
 #endif
 
 namespace FIFE
@@ -50,7 +50,7 @@ namespace FIFE
             return false;
         }
         GLint bits = 0;
-    #if defined(GL_TIMESTAMP)
+    #ifdef GL_TIMESTAMP
         glGetQueryiv(GL_TIMESTAMP, GL_QUERY_COUNTER_BITS, &bits);
     #else
         glGetQueryiv(GL_TIMESTAMP_EXT, GL_QUERY_COUNTER_BITS_EXT, &bits);
@@ -97,7 +97,7 @@ namespace FIFE
 #ifdef FIFE_TRACY_GL_AVAILABLE
         // Transient variant accepts a runtime name (constexpr name variables
         // cannot initialise TracyGpuZone's static SourceLocationData).
-        TracyGpuZoneTransient(__tracy_phase_gpu_zone, name, true);
+        TracyGpuZoneTransient(fife_tracy_gpu_phase, name, true);
 #endif
     }
 

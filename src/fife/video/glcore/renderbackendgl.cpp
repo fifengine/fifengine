@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <numbers>
+#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>
@@ -33,21 +35,6 @@ namespace FIFE
         return glcore_draw::renderDescription();
     }
 
-    IParticleRenderBackend* RenderBackendGL::getParticleRenderBackend()
-    {
-#if !defined(HAVE_OPENGL_43) && !defined(HAVE_OPENGLES_31)
-        return nullptr;
-#else
-        if (!m_context.isLoaded() || !m_context.hasComputeShaders() || !m_context.hasShaderStorageBuffers()) {
-            return nullptr;
-        }
-        if (!m_particleBackend) {
-            m_particleBackend = std::make_unique<GLCoreParticleRenderBackend>(m_context.config().profile);
-        }
-        return m_particleBackend.get();
-#endif
-    }
-
     void RenderBackendGL::init(std::string const & /*driver*/)
     {
         if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
@@ -66,9 +53,10 @@ namespace FIFE
             // to the old context and must be recreated from scratch.
             m_fbo        = 0;
             m_fboTexture = 0;
-            m_particleBackend.reset();
             m_shaders.reset();
+            m_particleProgram.reset();
             glcore_draw::reset();
+            m_particleBatches.clear();
             m_context.destroy();
             m_state.reset();
         }
@@ -80,10 +68,9 @@ namespace FIFE
             }
             m_context.makeCurrent(window);
             glcore_draw::reset();
+            m_particleBatches.clear();
+            m_particleProgram.reset();
             m_shaders = std::make_unique<ShaderLoader>(m_context.config().profile);
-            if (m_particleBackend) {
-                m_particleBackend->onContextRecreated();
-            }
         } else {
             m_context.makeCurrent(window);
         }
@@ -335,6 +322,131 @@ namespace FIFE
         vertex(x1, y0, u1, v0);
         vertex(x1, y1, u1, v1);
         vertex(x0, y1, u0, v1);
+    }
+
+    void RenderBackendGL::addParticleQuad(
+        uint32_t texture, float x, float y, float size, float const * uv, uint8_t const * rgba, uint32_t blendMode)
+    {
+        if (uv == nullptr) {
+            return;
+        }
+        auto const matches = [texture, blendMode](ParticleBatch const & candidate) {
+            return candidate.texture == texture && candidate.blendMode == blendMode;
+        };
+        ParticleBatch* batch = nullptr;
+        auto const found     = std::ranges::find_if(m_particleBatches, matches);
+        if (found != m_particleBatches.end()) {
+            batch = &*found;
+        } else {
+            // Keep batches sorted by (texture, blendMode): one draw per atlas
+            // page and blend mode, with equal pages adjacent.
+            auto const pos = std::ranges::lower_bound(
+                m_particleBatches,
+                std::pair<uint32_t, uint32_t>{texture, blendMode},
+                std::less<>{},
+                [](ParticleBatch const & candidate) {
+                    return std::pair<uint32_t, uint32_t>{candidate.texture, candidate.blendMode};
+                });
+            ParticleBatch newBatch;
+            newBatch.texture    = texture;
+            newBatch.blendMode  = blendMode;
+            auto const inserted = m_particleBatches.insert(pos, std::move(newBatch));
+            batch               = &*inserted;
+        }
+
+        float const x0    = x;
+        float const y0    = y;
+        float const x1    = x + size;
+        float const y1    = y + size;
+        float const u0    = uv[0];
+        float const v0    = uv[1];
+        float const u1    = uv[2];
+        float const v1    = uv[3];
+        float const r     = rgba != nullptr ? static_cast<float>(rgba[0]) / 255.0F : 1.0F;
+        float const g     = rgba != nullptr ? static_cast<float>(rgba[1]) / 255.0F : 1.0F;
+        float const b     = rgba != nullptr ? static_cast<float>(rgba[2]) / 255.0F : 1.0F;
+        float const a     = rgba != nullptr ? static_cast<float>(rgba[3]) / 255.0F : 1.0F;
+        auto const vertex = [&](float vx, float vy, float vu, float vv) {
+            batch->vertices.push_back(vx);
+            batch->vertices.push_back(vy);
+            batch->vertices.push_back(vu);
+            batch->vertices.push_back(vv);
+            batch->vertices.push_back(r);
+            batch->vertices.push_back(g);
+            batch->vertices.push_back(b);
+            batch->vertices.push_back(a);
+        };
+        // Same corner order as addImageToArray(): top-left, top-right,
+        // bottom-right, bottom-left.
+        vertex(x0, y0, u0, v0);
+        vertex(x1, y0, u1, v0);
+        vertex(x1, y1, u1, v1);
+        vertex(x0, y1, u0, v1);
+    }
+
+    void RenderBackendGL::flushParticleBatches()
+    {
+        if (m_particleBatches.empty()) {
+            return;
+        }
+        uint32_t spriteProgram = 0;
+        if (m_shaders != nullptr && m_context.isLoaded()) {
+            GLCoreShader const & sprite = m_shaders->get(GLCoreProgram::Sprite);
+            if (sprite.isLinked()) {
+                spriteProgram = sprite.program();
+            }
+        }
+        // The draw helper is authoritative about ES2 entry points; a device
+        // that only advertises divisors cannot use instanced particle data.
+        bool const instancing = m_context.hasInstancing() && glcore_draw::glcoreParticleInstancingUsable();
+        if (instancing && m_context.isLoaded() && !m_particleProgram) {
+            std::string error;
+            auto program = createBuiltin(dialectFor(m_context.config().profile), BuiltinProgram::ParticleSprite, error);
+            if (program != nullptr && program->isLinked()) {
+                m_particleProgram = std::move(program);
+            }
+        }
+        uint32_t const instancedProgram =
+            m_particleProgram != nullptr && m_particleProgram->isLinked() ? m_particleProgram->program() : 0U;
+
+        if (spriteProgram != 0) {
+            // The stored layout stays at 8 floats per vertex. When instancing
+            // is usable, fold each quad into one 12-float instance record;
+            // otherwise hand the original vertices to the portable path.
+            std::vector<float> instances;
+            bool const useInstancedData = instancing && instancedProgram != 0;
+            if (useInstancedData) {
+                size_t const instanceFloats = std::accumulate(
+                    m_particleBatches.begin(),
+                    m_particleBatches.end(),
+                    size_t{0U},
+                    [](size_t sum, ParticleBatch const & batch) {
+                        return sum + (batch.vertices.size() / 32U) * 12U;
+                    });
+                instances.reserve(instanceFloats);
+            }
+
+            std::vector<glcore_draw::ParticleBatchView> views;
+            views.reserve(m_particleBatches.size());
+            for (ParticleBatch const & batch : m_particleBatches) {
+                size_t const quads = batch.vertices.size() / 32U;
+                if (quads == 0U) {
+                    continue;
+                }
+                float const * data = batch.vertices.data();
+                if (useInstancedData) {
+                    size_t const base = instances.size();
+                    glcore_draw::glcoreBuildParticleInstances(batch.vertices.data(), quads, instances);
+                    data = instances.data() + base;
+                }
+                views.push_back({.texture = batch.texture, .blendMode = batch.blendMode, .data = data, .quads = quads});
+            }
+            if (!views.empty()) {
+                glcore_draw::drawParticleBatches(
+                    views, spriteProgram, instancedProgram, m_state.projection(), instancing, m_state);
+            }
+        }
+        m_particleBatches.clear();
     }
 
     bool RenderBackendGL::putPixel(int32_t x, int32_t y, uint8_t r, uint8_t g, uint8_t b, uint8_t a)

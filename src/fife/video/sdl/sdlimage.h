@@ -43,6 +43,10 @@ namespace FIFE
 
             SDL_Texture* getTexture();
             void setTexture(SDL_Texture* texture);
+            ImagePtr getSharedImage() const override
+            {
+                return m_atlas_img;
+            }
 
             /** Replaces the texture contents in place, creating it if needed.
              *

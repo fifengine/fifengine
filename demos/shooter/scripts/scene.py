@@ -445,11 +445,10 @@ class Scene:
                             if not o.running:
                                 self._player.applyScore(o.scorevalue)
                             obj.destroy()
-                        elif o == self._player:
-                            # player got hit by a projectile
-                            if not self._player.invulnerable:
-                                self.playerHit(obj.damage)
-                                obj.destroy()
+                        # player got hit by a projectile
+                        elif o == self._player and not self._player.invulnerable:
+                            self.playerHit(obj.damage)
+                            obj.destroy()
 
                 # queue list of projectiles to remove (ttl expired or has been destroyed)
                 if not obj.running:

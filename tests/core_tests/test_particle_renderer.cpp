@@ -35,6 +35,27 @@ namespace
     };
 } // namespace
 
+TEST_CASE("particle visibility uses the sprite rect, not just its center", "[particle]")
+{
+    FIFE::Rect const viewport(0, 0, 640, 480);
+    CHECK(FIFE::particleVisible(viewport, 100, 100, 10));       // center inside
+    CHECK(FIFE::particleVisible(viewport, -1, 100, 10));        // center left, sprite overlaps
+    CHECK(FIFE::particleVisible(viewport, 640, 100, 10));       // center right, sprite overlaps
+    CHECK(FIFE::particleVisible(viewport, 100, -1, 10));        // center above, sprite overlaps
+    CHECK_FALSE(FIFE::particleVisible(viewport, -20, 100, 10)); // fully left
+    CHECK_FALSE(FIFE::particleVisible(viewport, 100, 500, 10)); // fully below
+}
+
+TEST_CASE("ParticleRenderer is enabled by default", "[particle]")
+{
+    FIFE::ParticleRenderer renderer(nullptr, 15);
+    CHECK(renderer.isEnabled());
+
+    auto clone = renderer.clone();
+    REQUIRE(clone != nullptr);
+    CHECK(clone->isEnabled());
+}
+
 TEST_CASE("renderer draws each live particle through Image::render only on its layer", "[particle]")
 {
     TestFixture fixture;

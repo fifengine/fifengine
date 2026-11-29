@@ -451,7 +451,6 @@ set(
   src/fife/debug/tracy/tracygpuprofiler.cpp
   src/fife/debug/tracy/tracymemoryprofiler.cpp
   src/fife/debug/tracy/tracyprofiler.cpp
-  src/fife/video/iparticlerenderbackend.cpp
   src/fife/video/glcore/glcore_names.cpp
   src/fife/eventchannel/eventmanager.cpp
   src/fife/eventchannel/joystick/joystick.cpp
@@ -535,6 +534,7 @@ set(
   src/fife/video/cursor.cpp
   src/fife/video/devicecaps.cpp
   src/fife/video/image.cpp
+  src/fife/video/texture_region.cpp
   src/fife/video/imagemanager.cpp
   src/fife/video/renderbackend.cpp
   src/fife/video/dummy/renderbackenddummy.cpp
@@ -634,7 +634,6 @@ if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGLE
     src/fife/video/glcore/renderbackendgl.cpp
     src/fife/video/glcore/glcoreimage.cpp
     src/fife/video/glcore/glcore_draw.cpp
-    src/fife/video/glcore/particle_render_backend.cpp
   )
   list(APPEND FIFE_GLCORE_HEADERS
     src/fife/video/glcore/glcontext.h
@@ -649,7 +648,6 @@ if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGLE
     src/fife/video/glcore/glcoreimage.h
     src/fife/video/glcore/glcore_bridge.h
     src/fife/video/glcore/glcore_draw.h
-    src/fife/video/glcore/particle_render_backend.h
   )
   if(ENABLE_OPENGL_CORE AND NOT ENABLE_OPENGL_43)
     list(APPEND FIFE_GLCORE_SOURCES src/fife/video/glcore/glad/core/glad.cpp)
@@ -841,6 +839,7 @@ set(
   src/fife/video/cursor.h
   src/fife/video/devicecaps.h
   src/fife/video/image.h
+  src/fife/video/texture_region.h
   src/fife/video/imagemanager.h
   src/fife/video/renderbackend.h
   src/fife/video/dummy/renderbackenddummy.h

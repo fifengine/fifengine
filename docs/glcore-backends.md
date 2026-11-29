@@ -90,5 +90,9 @@ xvfb-run -a -s "-screen 0 1280x800x24" ./out/build/clang22-x64-linux-dbg-cov/tes
   to turn any missing-context SKIP into a failure; CI does this in the GLCore
   matrix entries. llvmpipe validates the GLES2 API path but not mobile GPU
   vendor drivers.
+- All primitives are now indexed triangles (`GL_TRIANGLES`). The legacy
+  `GL_QUADS` draw in `RenderBackendOpenGL::renderWithZTest()` was converted to
+  a locally generated index buffer; no non-generated `GL_QUADS`,
+  `GL_TRIANGLE_FAN` or `GL_TRIANGLE_STRIP` usage remains in `src/`.
 - GLES2 and GL 3.3 core are the floor; compute shaders, instancing and modern
   profile variants are Tier B.

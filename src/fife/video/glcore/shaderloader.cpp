@@ -6,6 +6,8 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "video/glcore/glad/glcore_glad.h"
 #include "video/glcore/shader_compat.glsl.h"
@@ -96,6 +98,34 @@ void main() {
 }
 )";
 
+        constexpr char const * particleSpriteVS = R"(
+GLCORE_ATTRIBUTE vec2 aCorner;
+GLCORE_ATTRIBUTE vec2 aInstancePos;
+GLCORE_ATTRIBUTE vec2 aInstanceSize;
+GLCORE_ATTRIBUTE vec4 aInstanceUv;
+GLCORE_ATTRIBUTE vec4 aInstanceColor;
+GLCORE_VARYING_OUT vec2 vUv;
+GLCORE_VARYING_OUT vec4 vColor;
+uniform mat4 uProjection;
+void main() {
+    vUv = mix(aInstanceUv.xy, aInstanceUv.zw, aCorner);
+    vColor = aInstanceColor;
+    gl_Position = uProjection * vec4(aInstancePos + aCorner * aInstanceSize, 0.0, 1.0);
+}
+)";
+
+        constexpr char const * particleSpriteFS = R"(
+GLCORE_VARYING_IN vec2 vUv;
+GLCORE_VARYING_IN vec4 vColor;
+uniform sampler2D uTexture0;
+uniform float uAlphaTest;
+void main() {
+    vec4 c = GLCORE_TEXTURE(uTexture0, vUv) * vColor;
+    if (c.a < uAlphaTest) discard;
+    GLCORE_FRAGCOLOR = c;
+}
+)";
+
         struct ProgramSource
         {
                 char const * vs;
@@ -115,6 +145,23 @@ void main() {
                 return {.vs = primitiveVS, .fs = lightFS};
             }
             return {.vs = spriteVS, .fs = spriteFS};
+        }
+
+        ProgramSource builtinSourceFor(BuiltinProgram program)
+        {
+            switch (program) {
+            case BuiltinProgram::Sprite:
+                return sourceFor(GLCoreProgram::Sprite);
+            case BuiltinProgram::Primitive:
+                return sourceFor(GLCoreProgram::Primitive);
+            case BuiltinProgram::Overlay:
+                return sourceFor(GLCoreProgram::Overlay);
+            case BuiltinProgram::Light:
+                return sourceFor(GLCoreProgram::Light);
+            case BuiltinProgram::ParticleSprite:
+                return {.vs = particleSpriteVS, .fs = particleSpriteFS};
+            }
+            return {.vs = nullptr, .fs = nullptr};
         }
     } // namespace
 
@@ -193,130 +240,47 @@ out vec4 glcore_FragColor;
         return glsl330;
     }
 
-    bool supportsProgram(ShaderDialect dialect, BuiltinProgram program)
+    bool supportsProgram(ShaderDialect /*dialect*/, BuiltinProgram /*program*/)
     {
-        bool const particle =
-            program == BuiltinProgram::ParticleCompute || program == BuiltinProgram::ParticleInstanced;
-        return !particle || dialect == ShaderDialect::GLSL_430 || dialect == ShaderDialect::ESSL_310;
-    }
-
-    namespace
-    {
-        constexpr char const * particleComputeSource = R"(
-layout(local_size_x = 64) in;
-layout(std430, binding = 0) buffer ParticleBuffer {
-    vec4 positionLife[];
-};
-uniform float uDelta;
-void main() {
-    uint index = gl_GlobalInvocationID.x;
-    vec4 value = positionLife[index];
-    value.xy += value.zw * uDelta;
-    positionLife[index] = value;
-}
-)";
-
-        constexpr char const * particleInstancedVS = R"(
-FIFE_VERTEX_IN vec2 aCorner;
-uniform mat4 uViewProjection;
-layout(std430, binding = 0) buffer ParticleBuffer {
-    vec4 positionLife[];
-};
-out vec2 vUv;
-void main() {
-    vec4 value = positionLife[gl_InstanceID];
-    vUv = aCorner * 0.5 + 0.5;
-    gl_Position = uViewProjection * vec4(value.xy + aCorner * 0.01, 0.0, 1.0);
-}
-)";
-
-        constexpr char const * particleInstancedFS = R"(
-FIFE_FRAG_IN vec2 vUv;
-uniform sampler2D uAtlas;
-FIFE_FRAG_OUT_DECL
-void main() {
-    FIFE_FRAG_COLOR = texture(uAtlas, vUv);
-}
-)";
-    } // namespace
-
-    std::string const & builtinPreamble(ShaderDialect dialect)
-    {
-        static std::string const core = std::string("#version 430 core\n") + kShaderCompatMacros;
-        static std::string const es =
-            std::string("#version 310 es\nprecision highp float;\nprecision highp int;\n") + kShaderCompatMacros;
-        return dialect == ShaderDialect::ESSL_310 ? es : core;
+        return true;
     }
 
     char const * builtinSource(BuiltinProgram program, bool vertex)
     {
-        switch (program) {
-        case BuiltinProgram::ParticleCompute:
-            return particleComputeSource;
-        case BuiltinProgram::ParticleInstanced:
-            return vertex ? particleInstancedVS : particleInstancedFS;
-        default:
+        ProgramSource const source = builtinSourceFor(program);
+        return vertex ? source.vs : source.fs;
+    }
+
+    std::unique_ptr<GLCoreShader> createBuiltin(ShaderDialect dialect, BuiltinProgram program, std::string& error)
+    {
+        error.clear();
+        ProgramSource const source = builtinSourceFor(program);
+        if (source.vs == nullptr || source.fs == nullptr) {
+            error = "Unsupported builtin program";
             return nullptr;
         }
+
+        std::string const & preamble = preambleFor(dialect);
+        std::string const vs         = preamble + source.vs;
+        std::string const fs         = preamble + source.fs;
+
+        std::vector<std::pair<uint32_t, char const *>> attributeBindings;
+        if (program == BuiltinProgram::ParticleSprite) {
+            attributeBindings = {
+                {0, "aCorner"}, {1, "aInstancePos"}, {2, "aInstanceSize"}, {3, "aInstanceUv"}, {4, "aInstanceColor"}};
+        }
+
+        auto shader = std::make_unique<GLCoreShader>(GLProfile::Core33, vs.c_str(), fs.c_str(), attributeBindings);
+        if (!shader->isLinked()) {
+            error = "Failed to link builtin program";
+        }
+        return shader;
     }
 
     bool compileBuiltin(ShaderDialect dialect, BuiltinProgram program, std::string& error)
     {
-        if (!supportsProgram(dialect, program)) {
-            error = "Program is not supported in this dialect";
-            return false;
-        }
-        if (program == BuiltinProgram::ParticleCompute) {
-#if !defined(HAVE_OPENGL_43) && !defined(HAVE_OPENGLES_31)
-            error = "Compute shaders require a Tier B profile";
-            return false;
-#else
-            std::string const source = builtinPreamble(dialect) + particleComputeSource;
-            uint32_t const shader    = glCreateShader(GL_COMPUTE_SHADER);
-            char const * sourcePtr   = source.c_str();
-            glShaderSource(shader, 1, &sourcePtr, nullptr);
-            glCompileShader(shader);
-            int status = 0;
-            glGetShaderiv(shader, GL_COMPILE_STATUS, &status);
-            if (status == 0) {
-                GLchar log[1024]{};
-                glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
-                error = log[0] != '\0' ? log : "Compute shader failed to compile";
-                glDeleteShader(shader);
-                return false;
-            }
-            uint32_t const programId = glCreateProgram();
-            glAttachShader(programId, shader);
-            glLinkProgram(programId);
-            glGetProgramiv(programId, GL_LINK_STATUS, &status);
-            glDeleteShader(shader);
-            glDeleteProgram(programId);
-            if (status == 0) {
-                error = "Compute program failed to link";
-                return false;
-            }
-            error.clear();
-            return true;
-#endif
-        }
-        if (program == BuiltinProgram::ParticleInstanced) {
-#if !defined(HAVE_OPENGL_43) && !defined(HAVE_OPENGLES_31)
-            error = "Instanced particles require a Tier B profile";
-            return false;
-#else
-            GLCoreShader shader(
-                dialect == ShaderDialect::ESSL_310 ? GLProfile::ES31 : GLProfile::Core43,
-                (builtinPreamble(dialect) + particleInstancedVS).c_str(),
-                (builtinPreamble(dialect) + particleInstancedFS).c_str());
-            if (!shader.isLinked()) {
-                error = "Instanced program failed to compile";
-                return false;
-            }
-            return true;
-#endif
-        }
-        error.clear();
-        return true;
+        auto shader = createBuiltin(dialect, program, error);
+        return shader != nullptr && shader->isLinked();
     }
 
     char const * glcorePreamble(GLProfile profile)
