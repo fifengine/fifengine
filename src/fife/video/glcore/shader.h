@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "platform.h"
 #include "video/glcore/glcontext.h"
@@ -16,7 +18,11 @@ namespace FIFE
     class FIFE_API GLCoreShader
     {
         public:
-            GLCoreShader(GLProfile profile, char const * vsSource, char const * fsSource);
+            GLCoreShader(
+                GLProfile profile,
+                char const * vsSource,
+                char const * fsSource,
+                std::vector<std::pair<uint32_t, char const *>> const & attributeBindings = {});
             ~GLCoreShader();
 
             GLCoreShader(GLCoreShader const &)            = delete;

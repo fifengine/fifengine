@@ -25,6 +25,18 @@
 
 namespace FIFE
 {
+    std::array<float, 4> atlasTexCoords(Rect const & region, uint32_t width, uint32_t height, bool halfPixel)
+    {
+        float const inset = halfPixel ? 0.5F : 0.0F;
+        float const x0    = static_cast<float>(region.x) + inset;
+        float const y0    = static_cast<float>(region.y) + inset;
+        float const x1    = static_cast<float>(region.x + region.w) - inset;
+        float const y1    = static_cast<float>(region.y + region.h) - inset;
+        float const w     = static_cast<float>(width);
+        float const h     = static_cast<float>(height);
+        return {x0 / w, y0 / h, x1 / w, y1 / h};
+    }
+
     Image::Image(IResourceLoader* loader) :
         IResource(createUniqueImageName(), loader), m_surface(nullptr), m_xshift(0), m_yshift(0), m_shared(false)
     {

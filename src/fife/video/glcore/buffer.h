@@ -40,6 +40,27 @@ namespace FIFE
     };
 
     FIFE_API uint32_t glcoreQuadIndexBuffer();
+
+    /** Static 6-index quad (0,1,2,0,2,3) used by instanced particle draws. */
+    FIFE_API uint32_t glcoreParticleQuadIndexBuffer();
+
+    /** Static four unit corners (0,0),(1,0),(1,1),(0,1) as vec2, shared by
+     * every instanced particle draw. Lazily created in the current context.
+     */
+    FIFE_API uint32_t glcoreParticleCornerBuffer();
+
+    /** Static index buffer covering 16,383 quads: the largest batch that fits
+     * in uint16 indices. Plain particle draws reuse it from offset zero for
+     * every chunk.
+     */
+    FIFE_API uint32_t glcoreParticleBatchIndexBuffer();
+
+    /** Forget the names of the static index buffers after a GL context is
+     * recreated. No glDeleteBuffers call: reset() also runs before the old
+     * context is destroyed, where deleting would be invalid. The old objects
+     * die with the old context; the names are regenerated lazily on next use.
+     */
+    FIFE_API void glcoreResetStaticBuffers();
 } // namespace FIFE
 
 #endif

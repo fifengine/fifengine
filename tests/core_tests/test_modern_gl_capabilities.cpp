@@ -28,3 +28,11 @@ TEST_CASE("Tier B profiles map to SDL attributes and capabilities", "[modern-gl]
     CHECK(FIFE::capabilitiesFor(FIFE::GLProfile::Core43).shaderStorageBuffers);
     CHECK(FIFE::capabilitiesFor(FIFE::GLProfile::ES31).shaderStorageBuffers);
 }
+
+TEST_CASE("Instancing capability by GL profile", "[modern-gl][capabilities]")
+{
+    CHECK(FIFE::capabilitiesFor(FIFE::GLProfile::Core33).instancing);
+    CHECK(FIFE::capabilitiesFor(FIFE::GLProfile::Core43).instancing);
+    CHECK(FIFE::capabilitiesFor(FIFE::GLProfile::ES31).instancing);
+    CHECK_FALSE(FIFE::capabilitiesFor(FIFE::GLProfile::ES2).instancing);
+}

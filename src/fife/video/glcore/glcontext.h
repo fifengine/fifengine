@@ -46,6 +46,7 @@ namespace FIFE
     {
             bool computeShaders{false};
             bool shaderStorageBuffers{false};
+            bool instancing{false};
     };
     FIFE_API GLCapabilities capabilitiesFor(GLProfile profile);
 
@@ -93,6 +94,8 @@ namespace FIFE
             {
                 return capabilitiesFor(m_config.profile).shaderStorageBuffers;
             }
+
+            bool hasInstancing() const;
 
         private:
             GLContextConfig m_config;

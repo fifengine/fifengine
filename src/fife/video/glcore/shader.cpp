@@ -5,6 +5,7 @@
 
 #include <array>
 #include <string>
+#include <vector>
 
 #include "video/glcore/glad/glcore_glad.h"
 
@@ -29,7 +30,11 @@ namespace FIFE
         }
     } // namespace
 
-    GLCoreShader::GLCoreShader(GLProfile /*unused*/, char const * vsSource, char const * fsSource)
+    GLCoreShader::GLCoreShader(
+        GLProfile /*unused*/,
+        char const * vsSource,
+        char const * fsSource,
+        std::vector<std::pair<uint32_t, char const *>> const & attributeBindings)
     {
         uint32_t const vs = compileShader(GL_VERTEX_SHADER, vsSource);
         uint32_t const fs = compileShader(GL_FRAGMENT_SHADER, fsSource);
@@ -49,6 +54,9 @@ namespace FIFE
         glBindAttribLocation(m_program, 0, "aPosition");
         glBindAttribLocation(m_program, 1, "aColor");
         glBindAttribLocation(m_program, 2, "aTexCoord");
+        for (auto const& [index, name] : attributeBindings) {
+            glBindAttribLocation(m_program, static_cast<GLuint>(index), name);
+        }
         glLinkProgram(m_program);
         glDetachShader(m_program, vs);
         glDetachShader(m_program, fs);

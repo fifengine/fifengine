@@ -13,6 +13,8 @@
 
 namespace FIFE
 {
+    class GLCoreState;
+
     namespace glcore_draw
     {
         struct ImageBatchView
@@ -22,6 +24,17 @@ namespace FIFE
                 uint32_t overlayMode{0};
                 float const * data{nullptr};
                 size_t floats{0};
+        };
+
+        /** One atlas-page/blend-mode batch of particle quads. Each quad is four
+         * 8-float vertices laid out as x,y,u,v,r,g,b,a.
+         */
+        struct ParticleBatchView
+        {
+                uint32_t texture{0};
+                uint32_t blendMode{0};
+                float const * data{nullptr};
+                size_t quads{0};
         };
 
         /** GL_VENDOR / GL_RENDERER / GL_VERSION / GLSL version as one string.
@@ -56,6 +69,45 @@ namespace FIFE
             uint32_t spriteProgram,
             uint32_t overlayProgram,
             float const * projection);
+
+        /** Number of glDrawElements calls issued by drawParticleBatches()
+         * since the last reset(). Exposed so tests can verify batch splitting.
+         */
+        FIFE_API uint32_t glcoreParticleDrawCalls();
+
+        /** Number of glDrawElementsInstanced* calls issued by
+         * drawParticleBatches() since the last reset(). Zero on the plain
+         * indexed-triangle path, including when instancing was requested but
+         * no program was supplied.
+         */
+        FIFE_API uint32_t glcoreParticleInstancedDrawCalls();
+
+        /** Authoritative check for the instanced particle path. True for
+         * Core33/Core43/ES31; on ES2 only when the draw-instanced entry point
+         * required by drawParticleBatches() is actually loaded. Both the
+         * backend's data preparation and the draw call use this predicate.
+         */
+        FIFE_API bool glcoreParticleInstancingUsable();
+
+        /** Append one 12-float record per quad to \a out. Each quad is four
+         * 8-float vertices (x,y,u,v,r,g,b,a) laid out top-left, top-right,
+         * bottom-right, bottom-left. Records are x,y,w,h,u0,v0,u1,v1,r,g,b,a.
+         * Pure CPU helper: no GL context required.
+         */
+        FIFE_API void glcoreBuildParticleInstances(float const * vertices, size_t quads, std::vector<float>& out);
+
+        /** Draws particle batches with plain indexed triangles, or with the
+         * ParticleSprite program when instancing is available. Instance data
+         * is 12 floats per quad (x,y,w,h,u0,v0,u1,v1,r,g,b,a); the plain path
+         * keeps the 8-float-per-vertex layout.
+         */
+        FIFE_API void drawParticleBatches(
+            std::vector<ParticleBatchView> const & batches,
+            uint32_t fallbackProgram,
+            uint32_t instancedProgram,
+            float const * projection,
+            bool instancing,
+            GLCoreState& state);
     } // namespace glcore_draw
 } // namespace FIFE
 

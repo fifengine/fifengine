@@ -8,10 +8,14 @@
 #include <string>
 
 #include "platform.h"
+#include "util/structures/rect.h"
 #include "view/rendererbase.h"
 
 namespace FIFE
 {
+    /** Screen-space culling for one particle quad. Exposed for focused tests. */
+    FIFE_API bool particleVisible(Rect const & viewport, int32_t x, int32_t y, int32_t size);
+
     class FIFE_API ParticleRenderer : public RendererBase
     {
         public:

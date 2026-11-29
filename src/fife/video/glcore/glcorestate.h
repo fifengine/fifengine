@@ -18,6 +18,17 @@ namespace FIFE
             GLCoreState();
 
             void reset();
+
+            /** Forget cached texture bindings and the active unit. Other draw
+             * helpers may bind textures directly, leaving the cache stale.
+             */
+            void resetTextureCache();
+
+            /** Forget the cached program without issuing a GL call. Needed
+             * when another helper bound a program directly via glUseProgram.
+             */
+            void resetProgramCache();
+
             void useProgram(uint32_t program);
             void bindTexture(uint32_t unit, uint32_t texture);
             void setBlend(uint32_t src, uint32_t dst);

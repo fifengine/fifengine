@@ -39,8 +39,7 @@ namespace FIFE
         Primitive,
         Overlay,
         Light,
-        ParticleCompute,
-        ParticleInstanced
+        ParticleSprite
     };
 
     FIFE_API ShaderDialect dialectFor(GLProfile profile);
@@ -48,7 +47,8 @@ namespace FIFE
     FIFE_API bool supportsProgram(ShaderDialect dialect, BuiltinProgram program);
     FIFE_API bool compileBuiltin(ShaderDialect dialect, BuiltinProgram program, std::string& error);
     FIFE_API char const * builtinSource(BuiltinProgram program, bool vertex);
-    FIFE_API std::string const & builtinPreamble(ShaderDialect dialect);
+    FIFE_API std::unique_ptr<GLCoreShader> createBuiltin(
+        ShaderDialect dialect, BuiltinProgram program, std::string& error);
 
     class FIFE_API ShaderLoader
     {

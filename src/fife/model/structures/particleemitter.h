@@ -15,12 +15,12 @@
 #include "model/structures/renderernode.h"
 #include "platform.h"
 #include "video/image.h"
+#include "video/texture_region.h"
 
 namespace FIFE
 {
     class Instance;
     class Layer;
-    class IParticleRenderBackend;
 
     class FIFE_API ParticleEmitter
     {
@@ -52,22 +52,7 @@ namespace FIFE
             uint32_t getMaxParticles() const;
             void setMaxParticles(uint32_t maxParticles);
 
-            // Optional GPU path (Tier B). CPU emission/recycling stays authoritative.
-            void setComputeEnabled(bool enabled);
-            bool isComputeEnabled() const
-            {
-                return m_computeEnabled;
-            }
-            uint32_t getId() const
-            {
-                return m_id;
-            }
-            void setGpuBridge(class IParticleRenderBackend* bridge)
-            {
-                m_gpuBridge = bridge;
-            }
-
-            // Test-facing introspection / config mutators (no SSBO reallocation).
+            // Test-facing introspection / config mutators.
             uint32_t getSpawnedCount() const
             {
                 return static_cast<uint32_t>(m_emitted);
@@ -111,6 +96,7 @@ namespace FIFE
                 return m_frames.size();
             }
             ImagePtr const & getFrame(uint32_t frame) const;
+            TextureRegion const & getRegion(uint32_t frame) const;
 
         private:
             uint32_t effectiveCapacity() const;
@@ -138,10 +124,8 @@ namespace FIFE
             bool m_has_last_world{false};
             bool m_emission_enabled{true};
             std::vector<ImagePtr> m_frames;
+            std::vector<TextureRegion> m_regions;
             std::vector<uint32_t> m_deathSchedule;
-            bool m_computeEnabled{false};
-            uint32_t m_id{0};
-            class IParticleRenderBackend* m_gpuBridge{nullptr};
     };
 } // namespace FIFE
 

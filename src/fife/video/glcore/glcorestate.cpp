@@ -32,6 +32,17 @@ namespace FIFE
         }
     }
 
+    void GLCoreState::resetTextureCache()
+    {
+        m_textures.fill(0);
+        m_activeUnit = 0;
+    }
+
+    void GLCoreState::resetProgramCache()
+    {
+        m_program = 0;
+    }
+
     void GLCoreState::useProgram(uint32_t program)
     {
         if (m_program == program) {

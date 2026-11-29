@@ -42,6 +42,14 @@ namespace FIFE
             void forceLoadInternal() override;
             void load() override;
             void free() override;
+
+            ImagePtr getSharedImage() const override
+            {
+                return m_sharedImage;
+            }
+
+        private:
+            ImagePtr m_sharedImage;
     };
 
 } // namespace FIFE

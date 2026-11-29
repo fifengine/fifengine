@@ -6,8 +6,8 @@
 
 // Standard C++ library includes
 #include <algorithm>
-#include <atomic>
 #include <cmath>
+#include <iterator>
 #include <memory>
 #include <numbers>
 #include <utility>
@@ -15,7 +15,6 @@
 // FIFE includes
 #include "model/structures/instance.h"
 #include "model/structures/layer.h"
-#include "video/iparticlerenderbackend.h"
 
 namespace FIFE
 {
@@ -37,8 +36,6 @@ namespace FIFE
                 ParticleEmitter* m_owner;
         };
 
-        std::atomic<uint32_t> nextEmitterId{1};
-
         float uniform(std::mt19937& rng, float a, float b)
         {
             std::uniform_real_distribution<float> dist(std::min(a, b), std::max(a, b));
@@ -46,20 +43,13 @@ namespace FIFE
         }
     } // namespace
 
-    ParticleEmitter::ParticleEmitter(ParticleConfig const & config) :
-        m_config(config), m_rng(std::random_device{}()), m_id(nextEmitterId.fetch_add(1U))
+    ParticleEmitter::ParticleEmitter(ParticleConfig const & config) : m_config(config), m_rng(std::random_device{}())
     {
         rebuildPool();
     }
 
     ParticleEmitter::~ParticleEmitter()
     {
-        if (m_computeEnabled) {
-            IParticleRenderBackend* bridge = m_gpuBridge != nullptr ? m_gpuBridge : activeParticleRenderBackend();
-            if (bridge != nullptr) {
-                bridge->releaseEmitter(m_id);
-            }
-        }
         detach();
     }
 
@@ -72,13 +62,6 @@ namespace FIFE
                 static_cast<double>(m_config.burstCount);
             derived = std::clamp(derived, 0.0, 2048.0);
             cap     = static_cast<uint32_t>(derived);
-        }
-        if (m_computeEnabled) {
-            IParticleRenderBackend const * bridge =
-                m_gpuBridge != nullptr ? m_gpuBridge : activeParticleRenderBackend();
-            if (bridge != nullptr) {
-                return bridge->clampCapacity(cap);
-            }
         }
         return std::min(cap, 2048U);
     }
@@ -113,28 +96,6 @@ namespace FIFE
     {
         m_config.maxParticles = maxParticles;
         rebuildPool();
-        IParticleRenderBackend* bridge = m_gpuBridge != nullptr ? m_gpuBridge : activeParticleRenderBackend();
-        if (m_computeEnabled && bridge != nullptr) {
-            bridge->setEmitterCapacity(m_id, m_capacity);
-        }
-    }
-
-    void ParticleEmitter::setComputeEnabled(bool enabled)
-    {
-        if (m_computeEnabled == enabled) {
-            return;
-        }
-        m_computeEnabled = enabled;
-        rebuildPool();
-        IParticleRenderBackend* bridge = m_gpuBridge != nullptr ? m_gpuBridge : activeParticleRenderBackend();
-        if (bridge == nullptr) {
-            return;
-        }
-        if (enabled) {
-            bridge->setEmitterCapacity(m_id, m_capacity);
-        } else {
-            bridge->releaseEmitter(m_id);
-        }
     }
 
     void ParticleEmitter::setRate(float rate)
@@ -218,24 +179,6 @@ namespace FIFE
             m_deathSchedule.push_back(static_cast<uint32_t>((p.age + p.lifetime) * 1000.0F));
         }
 
-        IParticleRenderBackend* bridge = m_gpuBridge != nullptr ? m_gpuBridge : activeParticleRenderBackend();
-        if (m_computeEnabled && bridge != nullptr) {
-            ParticleGpuRecord record{};
-            record.position[0] = p.x;
-            record.position[1] = p.y;
-            record.velocity[0] = p.vx;
-            record.velocity[1] = p.vy;
-            record.color[0]    = static_cast<float>(p.rgba[0]) / 255.0F;
-            record.color[1]    = static_cast<float>(p.rgba[1]) / 255.0F;
-            record.color[2]    = static_cast<float>(p.rgba[2]) / 255.0F;
-            record.color[3]    = static_cast<float>(p.rgba[3]) / 255.0F;
-            record.size        = p.size;
-            record.age         = p.age;
-            record.life        = p.lifetime;
-            record.atlasFrame  = p.frame;
-            bridge->uploadNewParticles(m_id, &record, 1, static_cast<uint32_t>(slot));
-        }
-
         ++m_alive;
         ++m_emitted;
         return true;
@@ -289,23 +232,18 @@ namespace FIFE
             }
         }
 
-        IParticleRenderBackend const * const activeBridge =
-            m_gpuBridge != nullptr ? m_gpuBridge : activeParticleRenderBackend();
-        bool const gpuIntegrating = m_computeEnabled && activeBridge != nullptr;
-        float const damping       = std::max(0.0F, 1.0F - (m_config.drag * dt));
+        float const damping = std::max(0.0F, 1.0F - (m_config.drag * dt));
         for (size_t slot = 0U; slot < m_particles.size(); ++slot) {
             ParticleSnapshot& p = m_particles[slot];
             if (!p.alive) {
                 continue;
             }
-            if (!gpuIntegrating) {
-                p.vx *= damping;
-                p.vy *= damping;
-                p.vy += m_config.gravity * dt;
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                p.age += dt;
-            }
+            p.vx *= damping;
+            p.vy *= damping;
+            p.vy += m_config.gravity * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.age += dt;
             if (p.age >= p.lifetime) {
                 p.alive = false;
                 --m_alive;
@@ -445,10 +383,16 @@ namespace FIFE
     void ParticleEmitter::setFrames(std::vector<ImagePtr> frames)
     {
         m_frames = std::move(frames);
+        m_regions.clear();
+        m_regions.reserve(m_frames.size());
+        std::transform(m_frames.begin(), m_frames.end(), std::back_inserter(m_regions), [](ImagePtr const & image) {
+            return makeTextureRegion(image);
+        });
     }
 
     void ParticleEmitter::addFrame(ImagePtr frame)
     {
+        m_regions.push_back(makeTextureRegion(frame));
         m_frames.push_back(std::move(frame));
     }
 
@@ -459,5 +403,14 @@ namespace FIFE
             return empty;
         }
         return m_frames[static_cast<size_t>(frame) % m_frames.size()];
+    }
+
+    TextureRegion const & ParticleEmitter::getRegion(uint32_t frame) const
+    {
+        static TextureRegion const empty;
+        if (m_regions.empty()) {
+            return empty;
+        }
+        return m_regions[static_cast<size_t>(frame) % m_regions.size()];
     }
 } // namespace FIFE

@@ -57,7 +57,7 @@ class ParticleTest(test.Test):
         camera.setLocation(fife.Location(layer))
 
         renderer = fife.ParticleRenderer.getInstance(camera)
-        renderer.setEnabled(True)
+        # ParticleRenderer is enabled by default; no setEnabled() call needed.
         renderer.activateAllLayers(self._map)
 
         atlas = engine.getImageManager().load("objects/actors/player/skel/stand.png")

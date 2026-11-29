@@ -51,6 +51,11 @@ namespace FIFE
                 return m_texCoords;
             }
 
+            ImagePtr getSharedImage() const override
+            {
+                return m_sharedImage;
+            }
+
         private:
             void upload();
 
