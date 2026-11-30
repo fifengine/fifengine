@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <list>
 #include <memory>
 #include <span>
@@ -531,7 +532,13 @@ namespace FIFE
         std::string output;
         std::string line;
         std::string::const_iterator pos = text.begin();
-        std::list<std::pair<size_t, std::string::const_iterator>> break_pos;
+
+        struct BreakPosition
+        {
+                std::size_t lineLength;
+                std::string::const_iterator pos;
+        };
+        std::list<BreakPosition> break_pos;
         bool firstLine = true;
 
         while (pos != text.end()) {
@@ -546,7 +553,7 @@ namespace FIFE
             while (getWidth(line) < render_width && pos != text.end()) {
                 uint32_t const codepoint = utf8::next(pos, text.end());
                 if (codepoint == whitespace && !line.empty()) {
-                    break_pos.emplace_back(line.length(), pos);
+                    break_pos.push_back(BreakPosition{line.length(), pos});
                 }
                 if (codepoint == '\n') {
                     hardBreak = true;
@@ -577,8 +584,8 @@ namespace FIFE
                     ++pos;
                 }
             } else {
-                line.resize(break_pos.back().first);
-                pos = break_pos.back().second;
+                line.resize(break_pos.back().lineLength);
+                pos = break_pos.back().pos;
             }
             output.append(line);
         }

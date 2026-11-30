@@ -172,17 +172,23 @@ namespace FIFE
             std::list<std::unique_ptr<Map>> m_maps;
 
             using objectmap_t = std::map<std::string, std::unique_ptr<Object>>;
-            using namespace_t = std::pair<std::string, objectmap_t>;
-            std::list<namespace_t> m_namespaces;
+
+            struct Namespace
+            {
+                    std::string name;
+                    objectmap_t objects;
+            };
+
+            std::list<Namespace> m_namespaces;
 
             // Used to remember last 'selected' namespace.
-            namespace_t* m_lastNamespace;
+            Namespace* m_lastNamespace;
 
             // Convenience function to retrieve a pointer to a namespace or NULL if it doesn't exist
-            namespace_t* selectNamespace(std::string const & name_space);
+            Namespace* selectNamespace(std::string const & name_space);
 
             // Convenience function to retrieve a pointer to a namespace or NULL if it doesn't exist
-            namespace_t const * selectNamespace(std::string const & name_space) const;
+            Namespace const * selectNamespace(std::string const & name_space) const;
 
             std::vector<std::unique_ptr<CellGrid>> m_createdGrids;
             std::vector<std::unique_ptr<CellGrid>> m_adoptedGrids;

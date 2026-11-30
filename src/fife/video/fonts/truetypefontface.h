@@ -8,7 +8,6 @@
 
 #include <cstdint>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "fontface.h"
@@ -50,7 +49,14 @@ namespace FIFE
             int m_ptsize     = 0;
             std::string m_filepath;
             std::vector<uint8_t> m_fontData;
-            std::vector<std::pair<uint32_t, uint32_t>> m_coverage;
+
+            struct CodepointRange
+            {
+                    uint32_t first;
+                    uint32_t last;
+            };
+
+            std::vector<CodepointRange> m_coverage;
     };
 
 } // namespace FIFE

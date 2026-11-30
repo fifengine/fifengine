@@ -70,7 +70,7 @@ namespace FIFE
     {
         assert("TrueType font must be loaded" && m_font != nullptr);
         if (std::ranges::any_of(m_coverage, [&](auto const & range) {
-                return codepoint >= range.first && codepoint <= range.second;
+                return codepoint >= range.first && codepoint <= range.last;
             })) {
             return true;
         }
@@ -122,8 +122,8 @@ namespace FIFE
             return;
         }
 
-        m_coverage.emplace_back(0x0020, 0x007E);
-        m_coverage.emplace_back(0x00A0, 0x00FF);
+        m_coverage.push_back(CodepointRange{0x0020, 0x007E});
+        m_coverage.push_back(CodepointRange{0x00A0, 0x00FF});
     }
 
 } // namespace FIFE

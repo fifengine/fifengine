@@ -8,10 +8,10 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <map>
-#include <utility>
 
 // 3rd party library includes
 #include <SDL3/SDL.h>
@@ -75,9 +75,14 @@ namespace FIFE
             bool isTrackpad(SDL_TouchID touchId) const;
 
         private:
-            using Key = std::pair<SDL_TouchID, SDL_FingerID>;
+            struct FingerKey
+            {
+                    SDL_TouchID touchId;
+                    SDL_FingerID fingerId;
+                    auto operator<=>(FingerKey const &) const = default;
+            };
 
-            std::map<Key, TouchFinger> m_fingers;
+            std::map<FingerKey, TouchFinger> m_fingers;
             std::map<SDL_TouchID, SDL_TouchDeviceType> m_deviceTypes;
     };
 

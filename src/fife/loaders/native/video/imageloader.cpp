@@ -114,7 +114,8 @@ namespace FIFE
         FIFE_PROFILE_ZONE_N(FIFE::kPhaseResourceLoad);
         auto* img = dynamic_cast<Image*>(res);
 
-        auto const [xShiftSave, yShiftSave] = std::pair{img->getXShift(), img->getYShift()};
+        auto const xShiftSave = img->getXShift();
+        auto const yShiftSave = img->getYShift();
 
         if (img->isSharedImage()) {
             img->setXShift(xShiftSave);

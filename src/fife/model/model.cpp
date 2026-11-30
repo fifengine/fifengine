@@ -211,7 +211,7 @@ namespace FIFE
         std::list<std::string> namespace_list;
         auto nspace = m_namespaces.begin();
         for (; nspace != m_namespaces.end(); ++nspace) {
-            namespace_list.push_back(nspace->first);
+            namespace_list.push_back(nspace->name);
         }
         return namespace_list;
     }
@@ -219,22 +219,22 @@ namespace FIFE
     Object* Model::createObject(std::string const & identifier, std::string const & name_space, Object* parent)
     {
         // Find or create namespace
-        namespace_t* nspace = selectNamespace(name_space);
+        Namespace* nspace = selectNamespace(name_space);
         if (nspace == nullptr) {
-            m_namespaces.emplace_back(name_space, objectmap_t());
+            m_namespaces.push_back(Namespace{name_space, objectmap_t()});
             nspace = selectNamespace(name_space);
         }
 
         // Check for nameclashes
-        auto it = nspace->second.find(identifier);
-        if (it != nspace->second.end()) {
+        auto it = nspace->objects.find(identifier);
+        if (it != nspace->objects.end()) {
             throw NameClash(identifier);
         }
 
         // Finally insert & create
-        auto object                = std::make_unique<Object>(identifier, name_space, parent);
-        Object* ptr                = object.get();
-        nspace->second[identifier] = std::move(object);
+        auto object                 = std::make_unique<Object>(identifier, name_space, parent);
+        Object* ptr                 = object.get();
+        nspace->objects[identifier] = std::move(object);
         return ptr;
     }
 
@@ -256,15 +256,15 @@ namespace FIFE
         }
 
         // Check if the namespace exists
-        namespace_t* nspace = selectNamespace(object->getNamespace());
+        Namespace* nspace = selectNamespace(object->getNamespace());
         if (nspace == nullptr) {
             return true;
         }
 
         // If yes - delete+erase object.
-        auto it = nspace->second.find(object->getName());
-        if (it != nspace->second.end()) {
-            nspace->second.erase(it);
+        auto it = nspace->objects.find(object->getName());
+        if (it != nspace->objects.end()) {
+            nspace->objects.erase(it);
         }
 
         return true;
@@ -291,10 +291,10 @@ namespace FIFE
 
     Object* Model::getObject(std::string const & id, std::string const & name_space)
     {
-        namespace_t const * nspace = selectNamespace(name_space);
+        Namespace const * nspace = selectNamespace(name_space);
         if (nspace != nullptr) {
-            auto it = nspace->second.find(id);
-            if (it != nspace->second.end()) {
+            auto it = nspace->objects.find(id);
+            if (it != nspace->objects.end()) {
                 return it->second.get();
             }
         }
@@ -304,10 +304,10 @@ namespace FIFE
     std::list<Object*> Model::getObjects(std::string const & name_space) const
     {
         std::list<Object*> object_list;
-        namespace_t const * nspace = selectNamespace(name_space);
+        Namespace const * nspace = selectNamespace(name_space);
         if (nspace != nullptr) {
-            auto it = nspace->second.begin();
-            for (; it != nspace->second.end(); ++it) {
+            auto it = nspace->objects.begin();
+            for (; it != nspace->objects.end(); ++it) {
                 object_list.push_back(it->second.get());
             }
         }
@@ -315,11 +315,11 @@ namespace FIFE
         return object_list;
     }
 
-    Model::namespace_t const * Model::selectNamespace(std::string const & name_space) const
+    Model::Namespace const * Model::selectNamespace(std::string const & name_space) const
     {
         auto nspace = m_namespaces.begin();
         for (; nspace != m_namespaces.end(); ++nspace) {
-            if (nspace->first == name_space) {
+            if (nspace->name == name_space) {
                 return &(*nspace);
             }
         }
@@ -327,14 +327,14 @@ namespace FIFE
         return nullptr;
     }
 
-    Model::namespace_t* Model::selectNamespace(std::string const & name_space)
+    Model::Namespace* Model::selectNamespace(std::string const & name_space)
     {
-        if ((m_lastNamespace != nullptr) && m_lastNamespace->first == name_space) {
+        if ((m_lastNamespace != nullptr) && m_lastNamespace->name == name_space) {
             return m_lastNamespace;
         }
         auto nspace = m_namespaces.begin();
         for (; nspace != m_namespaces.end(); ++nspace) {
-            if (nspace->first == name_space) {
+            if (nspace->name == name_space) {
                 m_lastNamespace = &(*nspace);
                 return m_lastNamespace;
             }
