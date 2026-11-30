@@ -120,7 +120,13 @@ namespace FIFE
     };
 
     Trigger::Trigger() :
-        m_triggered(false), m_enabledAll(false), m_changeListener(new TriggerChangeListener(this)), m_attached(nullptr)
+        m_triggered(false),
+        m_enabledAll(false),
+        m_changeListener(new TriggerChangeListener(this)),
+        m_attached(nullptr),
+        m_definition(),
+        m_runtimeState(),
+        m_runtimeAction(nullptr)
     {
     }
 
@@ -129,7 +135,10 @@ namespace FIFE
         m_triggered(false),
         m_enabledAll(false),
         m_changeListener(new TriggerChangeListener(this)),
-        m_attached(nullptr)
+        m_attached(nullptr),
+        m_definition(m_name),
+        m_runtimeState(),
+        m_runtimeAction(nullptr)
     {
     }
 
@@ -167,6 +176,15 @@ namespace FIFE
     void Trigger::reset()
     {
         m_triggered = false;
+
+        // Re-arm the runtime state (trigger design section 5.4).
+        m_runtimeState.state              = TriggerExecutionState::ARMED;
+        m_runtimeState.fireCount          = 0;
+        m_runtimeState.nextEligibleTime   = 0;
+        m_runtimeState.pendingExecuteTime = 0;
+        m_runtimeState.previousAllTrue    = false;
+        m_runtimeState.pending            = TriggerActivation{};
+        m_runtimeState.conditionState.clear();
     }
 
     void Trigger::setTriggered()
@@ -355,5 +373,237 @@ namespace FIFE
             (*it)->removeChangeListener(m_changeListener);
         }
         m_assigned = newCells;
+    }
+
+    // TriggerEvent: read-only event-time context. Live references are resolved by
+    // the manager at dispatch time; the snapshot itself is always available.
+
+    TriggerEvent::TriggerEvent(
+        Trigger* trigger,
+        Map* map,
+        Instance* actor,
+        Instance* source,
+        TriggerActivation const & activation,
+        std::uint64_t executionTime) :
+        m_trigger(trigger),
+        m_map(map),
+        m_actor(actor),
+        m_source(source),
+        m_activation(activation),
+        m_executionTime(executionTime)
+    {
+    }
+
+    Trigger* TriggerEvent::getTrigger() const
+    {
+        return m_trigger;
+    }
+
+    std::string const & TriggerEvent::getTriggerName() const
+    {
+        return m_activation.triggerId;
+    }
+
+    std::string const & TriggerEvent::getMapName() const
+    {
+        return m_activation.mapId;
+    }
+
+    Instance* TriggerEvent::getActor() const
+    {
+        return m_actor;
+    }
+
+    Instance* TriggerEvent::getSource() const
+    {
+        return m_source;
+    }
+
+    Map* TriggerEvent::getMap() const
+    {
+        return m_map;
+    }
+
+    EntityRef TriggerEvent::getActorRef() const
+    {
+        return m_activation.actor;
+    }
+
+    EntityRef TriggerEvent::getSourceRef() const
+    {
+        return m_activation.source;
+    }
+
+    std::string const & TriggerEvent::getActorName() const
+    {
+        return m_activation.actorName;
+    }
+
+    std::string const & TriggerEvent::getSourceName() const
+    {
+        return m_activation.sourceName;
+    }
+
+    ExactModelCoordinate const & TriggerEvent::getEventPosition() const
+    {
+        return m_activation.eventPosition;
+    }
+
+    ModelCoordinate const & TriggerEvent::getEventCell() const
+    {
+        return m_activation.eventCell;
+    }
+
+    std::string const & TriggerEvent::getEventLayerName() const
+    {
+        return m_activation.eventLayerName;
+    }
+
+    TriggerConditionType TriggerEvent::getReason() const
+    {
+        return m_activation.reason;
+    }
+
+    std::uint32_t TriggerEvent::getConditionIndex() const
+    {
+        return m_activation.conditionIndex;
+    }
+
+    std::uint64_t TriggerEvent::getActivationTime() const
+    {
+        return m_activation.activationTime;
+    }
+
+    std::uint64_t TriggerEvent::getExecutionTime() const
+    {
+        return m_executionTime;
+    }
+
+    // Definition / runtime state access. The legacy listener path is untouched.
+
+    TriggerDefinition const & Trigger::getDefinition() const
+    {
+        return m_definition;
+    }
+
+    TriggerDefinition& Trigger::getDefinition()
+    {
+        return m_definition;
+    }
+
+    TriggerRuntimeState const & Trigger::getRuntimeState() const
+    {
+        return m_runtimeState;
+    }
+
+    TriggerRuntimeState& Trigger::getRuntimeState()
+    {
+        return m_runtimeState;
+    }
+
+    std::uint32_t Trigger::getFireCount() const
+    {
+        return m_runtimeState.fireCount;
+    }
+
+    bool Trigger::isPending() const
+    {
+        return m_runtimeState.state == TriggerExecutionState::PENDING;
+    }
+
+    TriggerExecutionState Trigger::getExecutionState() const
+    {
+        return m_runtimeState.state;
+    }
+
+    void Trigger::setFirePolicy(TriggerFirePolicy policy)
+    {
+        m_definition.policy.firePolicy = policy;
+    }
+
+    TriggerFirePolicy Trigger::getFirePolicy() const
+    {
+        return m_definition.policy.firePolicy;
+    }
+
+    void Trigger::setDelayMs(std::uint32_t delayMs)
+    {
+        m_definition.policy.delayMs = delayMs;
+    }
+
+    std::uint32_t Trigger::getDelayMs() const
+    {
+        return m_definition.policy.delayMs;
+    }
+
+    void Trigger::setCooldownMs(std::uint32_t cooldownMs)
+    {
+        m_definition.policy.cooldownMs = cooldownMs;
+    }
+
+    std::uint32_t Trigger::getCooldownMs() const
+    {
+        return m_definition.policy.cooldownMs;
+    }
+
+    void Trigger::setMaxFires(std::uint32_t maxFires)
+    {
+        m_definition.policy.maxFires = maxFires == 0 ? std::nullopt : std::optional<std::uint32_t>(maxFires);
+    }
+
+    std::uint32_t Trigger::getMaxFires() const
+    {
+        return m_definition.policy.maxFires.value_or(0);
+    }
+
+    void Trigger::setStartEnabled(bool enabled)
+    {
+        m_definition.startEnabled = enabled;
+    }
+
+    bool Trigger::isStartEnabled() const
+    {
+        return m_definition.startEnabled;
+    }
+
+    void Trigger::addConditionSpec(TriggerConditionSpec const & spec)
+    {
+        m_definition.conditions.push_back(spec);
+    }
+
+    std::vector<TriggerConditionSpec> const & Trigger::getConditionSpecs() const
+    {
+        return m_definition.conditions;
+    }
+
+    void Trigger::clearConditionSpecs()
+    {
+        m_definition.conditions.clear();
+    }
+
+    void Trigger::addActionSpec(TriggerActionSpec const & spec)
+    {
+        // Duplicate handlers are allowed: one action may intentionally run twice.
+        m_definition.actions.push_back(spec);
+    }
+
+    std::vector<TriggerActionSpec> const & Trigger::getActionSpecs() const
+    {
+        return m_definition.actions;
+    }
+
+    void Trigger::clearActionSpecs()
+    {
+        m_definition.actions.clear();
+    }
+
+    void Trigger::setRuntimeAction(ITriggerAction* action)
+    {
+        m_runtimeAction = action;
+    }
+
+    ITriggerAction* Trigger::getRuntimeAction() const
+    {
+        return m_runtimeAction;
     }
 } // namespace FIFE

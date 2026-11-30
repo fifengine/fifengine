@@ -9,6 +9,7 @@
 
 // Standard C++ library includes
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,9 @@ namespace FIFE
     class Cell;
     class Layer;
     class Instance;
+    class Map;
+    class Trigger;
+    class TriggerEvent;
     class TriggerChangeListener;
 
     class FIFE_API ITriggerListener
@@ -55,7 +59,212 @@ namespace FIFE
         INSTANCE_TRIGGER_DELETE
     };
 
-    // FORWARD REFERENCES
+    // Trigger system types. These keep the serializable definition separate from the
+    // mutable runtime state (trigger design sections 5.1, 5.4 and 5.9).
+    // The legacy enum and ITriggerListener above remain the compatibility surface.
+
+    enum class TriggerFirePolicy : std::uint8_t
+    {
+        ONCE,  ///< At most one execution (default).
+        REPEAT ///< Eligible for subsequent executions.
+    };
+
+    enum class TriggerExecutionState : std::uint8_t
+    {
+        ARMED,     ///< Conditions may activate the trigger.
+        PENDING,   ///< Activation captured; delay not elapsed; duplicates suppressed.
+        EXECUTING, ///< Ordered action list is running.
+        COOLDOWN,  ///< Actions finished; waiting for next eligibility.
+        DISABLED   ///< Once fired or maxFires reached.
+    };
+
+    enum class TriggerConditionType : std::uint8_t
+    {
+        CELL_ENTER,
+        CELL_EXIT,
+        CELL_BLOCKING_CHANGE,
+        INSTANCE_CHANGE,
+        INSTANCE_DELETE,
+        DISTANCE,
+        TIMER,
+        SCRIPT
+    };
+
+    enum class TriggerActionType : std::uint8_t
+    {
+        SCRIPT,
+        COMMAND
+    };
+
+    using TriggerId = std::string;
+    using MapId     = std::string;
+
+    //! Stable runtime identity; generation guards against numeric id reuse.
+    struct EntityRef
+    {
+            fifeid_t id              = 0;
+            std::uint32_t generation = 0;
+
+            bool valid() const
+            {
+                return id != 0;
+            }
+    };
+
+    struct ActivationPolicy
+    {
+            TriggerFirePolicy firePolicy = TriggerFirePolicy::ONCE;
+            std::uint32_t delayMs        = 0;      ///< activation -> execution, map game time
+            std::uint32_t cooldownMs     = 0;      ///< completion -> next eligibility, map game time
+            std::optional<std::uint32_t> maxFires; ///< unset = unlimited; 0 normalizes to unset
+    };
+
+    struct TriggerConditionSpec
+    {
+            TriggerConditionType type = TriggerConditionType::CELL_ENTER;
+
+            EntityRef subject; //!< invalid handle means "not set"
+            std::string subjectName;
+            EntityRef target;
+            std::string targetName;
+
+            std::string layerName;
+            std::vector<ModelCoordinate> cells;
+            ExactModelCoordinate point{};
+            bool usePoint = false;
+
+            double radius            = 0.0;
+            std::uint32_t changeMask = 0; //!< InstanceChangeInfo mask
+            std::uint32_t intervalMs = 0;
+            bool timerRepeat         = false;
+            std::string scriptHandler; //!< used when type == SCRIPT
+    };
+
+    struct TriggerActionSpec
+    {
+            TriggerActionType type = TriggerActionType::SCRIPT;
+            std::string handler; //!< registered action name
+    };
+
+    struct TriggerDefinition
+    {
+            TriggerId id;
+            bool startEnabled   = true;
+            bool resetOnMapLoad = false;
+            ActivationPolicy policy;
+            std::vector<TriggerConditionSpec> conditions; //!< combined with AND in v1
+            std::vector<TriggerActionSpec> actions;       //!< executed in order
+    };
+
+    //! Value-type activation snapshot. Never holds raw pointers to map objects.
+    struct TriggerActivation
+    {
+            TriggerId triggerId;
+            MapId mapId;
+
+            EntityRef actor;
+            std::string actorName;
+            std::string actorLayerName;
+
+            EntityRef source;
+            std::string sourceName;
+            std::string sourceLayerName;
+
+            TriggerConditionType reason  = TriggerConditionType::CELL_ENTER;
+            std::uint32_t conditionIndex = 0;
+
+            std::uint64_t activationTime = 0;
+            std::uint64_t executeAt      = 0;
+
+            ExactModelCoordinate eventPosition{};
+            ModelCoordinate eventCell{};
+            std::string eventLayerName;
+    };
+
+    //! Rebuilt from TriggerDefinition; holds resolved pointers and edge state.
+    struct ConditionRuntime
+    {
+            Instance* subject     = nullptr;
+            Instance* target      = nullptr;
+            Cell* cell            = nullptr;
+            bool inside           = false;
+            bool matchedThisTick  = false;
+            bool timerConsumed    = false;
+            std::uint64_t nextDue = 0;
+    };
+
+    struct TriggerRuntimeState
+    {
+            TriggerExecutionState state      = TriggerExecutionState::ARMED;
+            std::uint32_t fireCount          = 0; //!< incremented when dispatch starts
+            std::uint64_t nextEligibleTime   = 0;
+            std::uint64_t pendingExecuteTime = 0;
+            bool previousAllTrue             = false;
+            TriggerActivation pending;
+            std::vector<ConditionRuntime> conditionState;
+    };
+
+    class FIFE_API ITriggerAction
+    {
+        public:
+            virtual ~ITriggerAction() = default;
+
+            virtual void onTrigger(TriggerEvent& event) = 0;
+    };
+
+    class FIFE_API IScriptCondition
+    {
+        public:
+            virtual ~IScriptCondition() = default;
+
+            virtual bool poll(Trigger& owner) = 0;
+            virtual void reset()
+            {
+            }
+    };
+
+    //! Read-only context handed to actions at the safe dispatch boundary.
+    class FIFE_API TriggerEvent
+    {
+        public:
+            TriggerEvent(
+                Trigger* trigger,
+                Map* map,
+                Instance* actor,
+                Instance* source,
+                TriggerActivation const & activation,
+                std::uint64_t executionTime);
+            ~TriggerEvent() = default;
+
+            Trigger* getTrigger() const;
+            std::string const & getTriggerName() const;
+            std::string const & getMapName() const;
+
+            Instance* getActor() const;
+            Instance* getSource() const;
+            Map* getMap() const;
+
+            EntityRef getActorRef() const;
+            EntityRef getSourceRef() const;
+            std::string const & getActorName() const;
+            std::string const & getSourceName() const;
+            ExactModelCoordinate const & getEventPosition() const;
+            ModelCoordinate const & getEventCell() const;
+            std::string const & getEventLayerName() const;
+
+            TriggerConditionType getReason() const;
+            std::uint32_t getConditionIndex() const;
+            std::uint64_t getActivationTime() const;
+            std::uint64_t getExecutionTime() const;
+
+        private:
+            Trigger* m_trigger;
+            Map* m_map;
+            Instance* m_actor;
+            Instance* m_source;
+            TriggerActivation m_activation;
+            std::uint64_t m_executionTime;
+    };
 
     /**  Trigger get triggered when a specific set of criteria are met.
      *
@@ -250,6 +459,43 @@ namespace FIFE
              */
             void moveTo(ModelCoordinate const & newPos, ModelCoordinate const & oldPos);
 
+            // Definition / runtime state access (new trigger system).
+
+            TriggerDefinition const & getDefinition() const;
+            TriggerDefinition& getDefinition();
+            TriggerRuntimeState const & getRuntimeState() const;
+            TriggerRuntimeState& getRuntimeState();
+
+            std::uint32_t getFireCount() const;
+            bool isPending() const;
+            TriggerExecutionState getExecutionState() const;
+
+            void setFirePolicy(TriggerFirePolicy policy);
+            TriggerFirePolicy getFirePolicy() const;
+            void setDelayMs(std::uint32_t delayMs);
+            std::uint32_t getDelayMs() const;
+            void setCooldownMs(std::uint32_t cooldownMs);
+            std::uint32_t getCooldownMs() const;
+            //! 0 means unlimited and maps to an unset maxFires internally.
+            void setMaxFires(std::uint32_t maxFires);
+            //! Returns 0 when unlimited.
+            std::uint32_t getMaxFires() const;
+
+            void setStartEnabled(bool enabled);
+            bool isStartEnabled() const;
+
+            void addConditionSpec(TriggerConditionSpec const & spec);
+            std::vector<TriggerConditionSpec> const & getConditionSpecs() const;
+            void clearConditionSpecs();
+
+            void addActionSpec(TriggerActionSpec const & spec);
+            std::vector<TriggerActionSpec> const & getActionSpecs() const;
+            void clearActionSpecs();
+
+            //! Runtime-only action, not part of the serialized definition.
+            void setRuntimeAction(ITriggerAction* action);
+            ITriggerAction* getRuntimeAction() const;
+
         private:
             //! name of the trigger.  This should be unique per Map.
             std::string m_name;
@@ -277,6 +523,11 @@ namespace FIFE
 
             //! instance where the trigger is attached to
             Instance* m_attached;
+
+            //! serializable definition and mutable runtime state
+            TriggerDefinition m_definition;
+            TriggerRuntimeState m_runtimeState;
+            ITriggerAction* m_runtimeAction;
     };
 } // namespace FIFE
 
