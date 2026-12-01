@@ -187,21 +187,31 @@ namespace FIFE
         m_runtimeState.conditionState.clear();
     }
 
-    void Trigger::setTriggered()
+    void Trigger::markTriggered()
     {
-        if (!m_triggered) {
-            m_triggered = true;
-            auto i      = m_triggerListeners.begin();
-            while (i != m_triggerListeners.end()) {
-                if (*i != nullptr) {
-                    (*i)->onTriggered();
-                }
-                ++i;
+        m_triggered = true;
+    }
+
+    void Trigger::notifyListeners()
+    {
+        auto i = m_triggerListeners.begin();
+        while (i != m_triggerListeners.end()) {
+            if (*i != nullptr) {
+                (*i)->onTriggered();
             }
+            ++i;
         }
         // remove null pointer
         auto [first, last] = std::ranges::remove(m_triggerListeners, nullptr);
         m_triggerListeners.erase(first, last);
+    }
+
+    void Trigger::setTriggered()
+    {
+        if (!m_triggered) {
+            m_triggered = true;
+            notifyListeners();
+        }
     }
 
     void Trigger::addTriggerCondition(TriggerCondition type)

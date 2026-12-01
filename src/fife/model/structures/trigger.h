@@ -372,6 +372,12 @@ namespace FIFE
              */
             void setTriggered();
 
+            //! Sets the latched flag without dispatching listeners (manager use).
+            void markTriggered();
+
+            //! Calls all legacy ITriggerListener callbacks (manager use).
+            void notifyListeners();
+
             /** Adds trigger condition.
              *
              * @param type The trigger condition.

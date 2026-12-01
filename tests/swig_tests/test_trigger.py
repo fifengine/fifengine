@@ -71,6 +71,78 @@ def test_and_does_not_match_unrelated_actors_same_cycle(shared_engine):
     model.deleteMap(m)
 
 
+class RecordingAction(fife.ITriggerAction):
+    def __init__(self, raise_error=False):
+        super().__init__()
+        self.events = []
+        self.raise_error = raise_error
+
+    def onTrigger(self, event):
+        if self.raise_error:
+            raise RuntimeError("deliberate action failure")
+        self.events.append(
+            (event.getTriggerName(), event.getActorName(), event.getReason())
+        )
+
+
+class RecordingListener(fife.ITriggerListener):
+    def __init__(self):
+        super().__init__()
+        self.calls = 0
+
+    def onTriggered(self):
+        self.calls += 1
+
+
+def test_delay_uses_activation_snapshot(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("snapshot")
+    tm = m.getTriggerManager()
+    trig = tm.createTrigger("snap")
+    spec = fife.TriggerConditionSpec()
+    spec.type = fife.CELL_ENTER
+    trig.addConditionSpec(spec)
+
+    action = RecordingAction()
+    trig.setRuntimeAction(action)
+
+    # Injected actor has no live instance: the snapshot still carries its name.
+    tm.recordEvent("snap", fife.CELL_ENTER, "deleted_actor", fife.ModelCoordinate(3, 4, 0))
+    tm.update()
+
+    assert trig.getFireCount() == 1
+    assert len(action.events) == 1
+    name, actor_name, reason = action.events[0]
+    assert name == "snap"
+    assert actor_name == "deleted_actor"
+    assert reason == fife.CELL_ENTER
+    model.deleteMap(m)
+
+
+def test_action_exception_still_counts_and_continues(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("failure")
+    tm = m.getTriggerManager()
+    trig = tm.createTrigger("fail")
+    spec = fife.TriggerConditionSpec()
+    spec.type = fife.CELL_ENTER
+    trig.addConditionSpec(spec)
+
+    failing = RecordingAction(raise_error=True)
+    listener = RecordingListener()
+    trig.setRuntimeAction(failing)
+    trig.addTriggerListener(listener)
+
+    tm.recordEvent("fail", fife.CELL_ENTER, "actor", fife.ModelCoordinate(0, 0, 0))
+    tm.update()
+
+    # Fire count is incremented when dispatch starts, not on action success,
+    # and the remaining listener still runs.
+    assert trig.getFireCount() == 1
+    assert listener.calls == 1
+    model.deleteMap(m)
+
+
 def test_trigger_manager_alias(shared_engine):
     assert fife.TriggerController is fife.TriggerManager
     model = shared_engine.getModel()

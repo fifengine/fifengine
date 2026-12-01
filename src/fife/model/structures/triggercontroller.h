@@ -229,6 +229,11 @@ namespace FIFE
              */
             void update(std::uint64_t simulationStep = 0);
 
+            //! Binding layer installs a hook to clear a pending script error
+            //! after a director callback throws (Python error indicator).
+            using ErrorClearHook = void (*)();
+            static void setErrorClearHook(ErrorClearHook hook);
+
             //! Current simulation-step token seen by update().
             std::uint64_t getSimulationStep() const;
 
@@ -279,6 +284,10 @@ namespace FIFE
 
         private:
             void dispatchReadyBatch();
+            void dispatchDueTriggers(std::uint64_t now);
+            bool captureActivation(Trigger const & trigger, TriggerActivation & activation) const;
+            Instance* resolveInstance(std::string const & name) const;
+            void deferredDelete(std::string const & triggerName);
 
             static bool conditionMatches(
                 TriggerId const & triggerId,
@@ -309,6 +318,9 @@ namespace FIFE
             //! Named, borrowed script handlers.
             std::map<std::string, ITriggerAction*> m_actions;
             std::map<std::string, IScriptCondition*> m_conditions;
+
+            //! Trigger deletions requested while dispatching are applied after the batch.
+            std::vector<std::string> m_pendingDeletions;
 
             //! Dispatch is never re-entered.
             bool m_dispatching = false;

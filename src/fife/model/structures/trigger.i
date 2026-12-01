@@ -11,6 +11,7 @@ namespace FIFE {
 	class Map;
 	class Layer;
 	class Instance;
+	class Trigger;
 
 	enum TriggerCondition {
 		CELL_TRIGGER_ENTER = 0,
@@ -40,6 +41,32 @@ namespace FIFE {
 		DISTANCE,
 		TIMER,
 		SCRIPT
+	};
+
+	class TriggerEvent;
+
+	%feature("director") ITriggerAction;
+	class ITriggerAction {
+	public:
+		virtual ~ITriggerAction() {};
+		virtual void onTrigger(TriggerEvent& event) = 0;
+	};
+
+	%nodefaultctor TriggerEvent;
+	class TriggerEvent {
+	public:
+		Trigger* getTrigger() const;
+		const std::string& getTriggerName() const;
+		const std::string& getMapName() const;
+		Instance* getActor() const;
+		Instance* getSource() const;
+		const std::string& getActorName() const;
+		const std::string& getSourceName() const;
+		const std::string& getEventLayerName() const;
+		TriggerConditionType getReason() const;
+		unsigned int getConditionIndex() const;
+		unsigned long long getActivationTime() const;
+		unsigned long long getExecutionTime() const;
 	};
 
 	%feature("director") ITriggerListener;
@@ -81,6 +108,9 @@ namespace FIFE {
 		void clearConditionSpecs();
 		unsigned int getFireCount() const;
 		bool isPending() const;
+		void setRuntimeAction(ITriggerAction* action);
+		void setDelayMs(unsigned int delayMs);
+		void setCooldownMs(unsigned int cooldownMs);
 		void removeTriggerCondition(TriggerCondition type);
 		void enableForInstance(Instance* instance);
 		const std::vector<Instance*>& getEnabledInstances();
@@ -139,6 +169,10 @@ namespace FIFE {
 %template(TriggerConditionVector) std::vector<FIFE::TriggerCondition>;
 %template(TriggerConditionSpecVector) std::vector<FIFE::TriggerConditionSpec>;
 %template(TriggerVector) std::vector<FIFE::Trigger*>;
+
+%init %{
+FIFE::TriggerManager::setErrorClearHook([]() { PyErr_Clear(); });
+%}
 
 %pythoncode %{
 TriggerController = TriggerManager
