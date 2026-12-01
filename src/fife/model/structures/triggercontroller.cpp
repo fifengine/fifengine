@@ -265,6 +265,105 @@ namespace FIFE
         return names;
     }
 
+    namespace
+    {
+        bool isEventCondition(TriggerConditionType type)
+        {
+            return type != TriggerConditionType::DISTANCE && type != TriggerConditionType::SCRIPT;
+        }
+    } // namespace
+
+    void TriggerManager::recordEvent(TriggerEventRecord const & event)
+    {
+        m_recordedEvents.push_back(event);
+    }
+
+    void TriggerManager::recordEvent(
+        TriggerId const & triggerId,
+        TriggerConditionType type,
+        std::string const & actorName,
+        ModelCoordinate const & cell)
+    {
+        TriggerEventRecord event;
+        event.triggerId  = triggerId;
+        event.type       = type;
+        event.actorName  = actorName;
+        event.cell       = cell;
+        event.position.x = static_cast<double>(cell.x);
+        event.position.y = static_cast<double>(cell.y);
+        event.position.z = static_cast<double>(cell.z);
+        m_recordedEvents.push_back(event);
+    }
+
+    std::size_t TriggerManager::getEventBatchCount() const
+    {
+        return m_eventBatch.size();
+    }
+
+    void TriggerManager::clearEventBatch()
+    {
+        m_recordedEvents.clear();
+        m_eventBatch.clear();
+    }
+
+    bool TriggerManager::sameActor(TriggerEventRecord const & a, TriggerEventRecord const & b)
+    {
+        if (a.actor.valid() && b.actor.valid()) {
+            return a.actor.id == b.actor.id && a.actor.generation == b.actor.generation;
+        }
+        // Script-injected events carry names rather than runtime handles; names
+        // still give a meaningful correlation context.
+        return a.actorName == b.actorName;
+    }
+
+    bool TriggerManager::conditionMatches(
+        TriggerId const & triggerId,
+        TriggerConditionSpec const & spec,
+        std::vector<TriggerEventRecord> const & batch)
+    {
+        if (!isEventCondition(spec.type)) {
+            // Sampled/script conditions are evaluated by later tasks against
+            // live state; they cannot be satisfied by an event record.
+            return false;
+        }
+        return std::ranges::any_of(batch, [&](TriggerEventRecord const & event) {
+            return event.triggerId == triggerId && event.type == spec.type;
+        });
+    }
+
+    bool TriggerManager::evaluateConditions(Trigger const & trigger) const
+    {
+        auto const & specs = trigger.getDefinition().conditions;
+        if (specs.empty()) {
+            return false;
+        }
+
+        std::vector<TriggerEventRecord const *> chosen;
+        for (auto const & spec : specs) {
+            if (conditionMatches(trigger.getName(), spec, m_eventBatch)) {
+                auto const it = std::ranges::find_if(m_eventBatch, [&](TriggerEventRecord const & event) {
+                    return event.triggerId == trigger.getName() && event.type == spec.type;
+                });
+                if (it != m_eventBatch.end()) {
+                    chosen.push_back(&(*it));
+                    continue;
+                }
+            }
+            return false;
+        }
+
+        // Event conditions must share a correlation context. Unrelated actors
+        // in the same cycle must not satisfy an AND trigger.
+        if (chosen.size() > 1) {
+            for (std::size_t i = 1; i < chosen.size(); ++i) {
+                if (!sameActor(*chosen.front(), *chosen.at(i))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     void TriggerManager::update(std::uint64_t simulationStep)
     {
         if (m_dispatching) {
@@ -280,14 +379,26 @@ namespace FIFE
             ++m_simulationStep;
         }
 
-        // No triggers means there is nothing to evaluate or dispatch yet.
+        // Consume the events collected during the gameplay update. Event
+        // conditions are never latched across cycles.
+        m_eventBatch        = std::move(m_recordedEvents);
+        m_recordedEvents.clear();
+
         if (m_triggerNameMap.empty()) {
             return;
         }
 
-        // Condition evaluation, activation snapshots and due-time promotion are
-        // added by later trigger tasks. The dispatch guard stays active here so
-        // those future paths cannot re-enter the manager.
+        for (auto const & [name, trigger] : m_triggerNameMap) {
+            if (trigger->getDefinition().conditions.empty() || trigger->isTriggered()) {
+                continue;
+            }
+            if (evaluateConditions(*trigger)) {
+                trigger->setTriggered();
+            }
+        }
+
+        // Activation snapshots, delays and the state machine are added by Task 5;
+        // the dispatch guard stays active so re-entrant paths cannot run.
         dispatchReadyBatch();
     }
 

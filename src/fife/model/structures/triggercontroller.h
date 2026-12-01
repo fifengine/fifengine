@@ -235,6 +235,30 @@ namespace FIFE
             //! Number of queued activations, for diagnostics.
             std::size_t getPendingActivationCount() const;
 
+            /** Records a trigger-relevant event observed during gameplay. The
+             *  manager batches records and evaluates them on the next update().
+             *  Used by built-in listeners and available for script-side injection.
+             */
+            void recordEvent(TriggerEventRecord const & event);
+
+            //! Convenience for script-side injection/tests; actor is identified by name.
+            void recordEvent(
+                TriggerId const & triggerId,
+                TriggerConditionType type,
+                std::string const & actorName,
+                ModelCoordinate const & cell);
+
+            //! Events collected for the current evaluation cycle.
+            std::size_t getEventBatchCount() const;
+
+            //! Drops all recorded events (tests and map teardown helpers).
+            void clearEventBatch();
+
+            /** Evaluates a trigger's condition specs against the current event
+             *  batch. Exposed for deterministic tests; update() uses the same path.
+             */
+            bool evaluateConditions(Trigger const & trigger) const;
+
             /** Registers a named script action. The manager borrows the pointer;
              *  the caller keeps ownership.
              */
@@ -256,6 +280,12 @@ namespace FIFE
         private:
             void dispatchReadyBatch();
 
+            static bool conditionMatches(
+                TriggerId const & triggerId,
+                TriggerConditionSpec const & spec,
+                std::vector<TriggerEventRecord> const & batch);
+            static bool sameActor(TriggerEventRecord const & a, TriggerEventRecord const & b);
+
             //! Pointer to the map this manager is associated with.
             Map* m_map [[maybe_unused]]; // TODO: implement map-level trigger operations
 
@@ -265,6 +295,11 @@ namespace FIFE
             using TriggerNameMapPair          = std::pair<std::string, std::unique_ptr<Trigger, void (*)(Trigger*)>>;
             //! Trigger name map
             TriggerNameMap m_triggerNameMap;
+
+            //! Events observed during gameplay, awaiting the next evaluation cycle.
+            std::vector<TriggerEventRecord> m_recordedEvents;
+            //! Event batch consumed by the current evaluation cycle.
+            std::vector<TriggerEventRecord> m_eventBatch;
 
             //! Immutable activation snapshots ready for the next dispatch boundary.
             std::vector<TriggerActivation> m_readyBatch;

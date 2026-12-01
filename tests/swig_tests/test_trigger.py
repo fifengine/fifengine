@@ -44,6 +44,33 @@ def test_cell_trigger_fires_without_active_camera(shared_engine):
     model.deleteMap(m)
 
 
+def test_and_does_not_match_unrelated_actors_same_cycle(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("corr")
+    tm = m.getTriggerManager()
+    trig = tm.createTrigger("correlated")
+
+    enter = fife.TriggerConditionSpec()
+    enter.type = fife.CELL_ENTER
+    exit_spec = fife.TriggerConditionSpec()
+    exit_spec.type = fife.CELL_EXIT
+    trig.addConditionSpec(enter)
+    trig.addConditionSpec(exit_spec)
+
+    # Two different actors in the same cycle must not satisfy an AND trigger.
+    tm.recordEvent("correlated", fife.CELL_ENTER, "actor_a", fife.ModelCoordinate(0, 0, 0))
+    tm.recordEvent("correlated", fife.CELL_EXIT, "actor_b", fife.ModelCoordinate(1, 0, 0))
+    tm.update()
+    assert trig.isTriggered() is False
+
+    # The same actor satisfying both event conditions does activate it.
+    tm.recordEvent("correlated", fife.CELL_ENTER, "actor_a", fife.ModelCoordinate(0, 0, 0))
+    tm.recordEvent("correlated", fife.CELL_EXIT, "actor_a", fife.ModelCoordinate(1, 0, 0))
+    tm.update()
+    assert trig.isTriggered() is True
+    model.deleteMap(m)
+
+
 def test_trigger_manager_alias(shared_engine):
     assert fife.TriggerController is fife.TriggerManager
     model = shared_engine.getModel()

@@ -31,12 +31,37 @@ namespace FIFE {
 		INSTANCE_TRIGGER_DELETE
 	};
 
+	enum class TriggerConditionType {
+		CELL_ENTER = 0,
+		CELL_EXIT,
+		CELL_BLOCKING_CHANGE,
+		INSTANCE_CHANGE,
+		INSTANCE_DELETE,
+		DISTANCE,
+		TIMER,
+		SCRIPT
+	};
+
 	%feature("director") ITriggerListener;
 	class ITriggerListener {
 	public:
 		virtual ~ITriggerListener() {};
 
 		virtual void onTriggered() = 0;
+	};
+
+	struct TriggerConditionSpec {
+		TriggerConditionType type;
+		std::string subjectName;
+		std::string targetName;
+		std::string layerName;
+		std::vector<ModelCoordinate> cells;
+		bool usePoint;
+		double radius;
+		unsigned int changeMask;
+		unsigned int intervalMs;
+		bool timerRepeat;
+		std::string scriptHandler;
 	};
 
 	class Trigger : public FifeClass {
@@ -51,6 +76,11 @@ namespace FIFE {
 		void setTriggered();
 		void addTriggerCondition(TriggerCondition type);
 		const std::vector<TriggerCondition>& getTriggerConditions();
+		void addConditionSpec(const TriggerConditionSpec& spec);
+		const std::vector<TriggerConditionSpec>& getConditionSpecs();
+		void clearConditionSpecs();
+		unsigned int getFireCount() const;
+		bool isPending() const;
 		void removeTriggerCondition(TriggerCondition type);
 		void enableForInstance(Instance* instance);
 		const std::vector<Instance*>& getEnabledInstances();
@@ -97,14 +127,28 @@ namespace FIFE {
 		void removeTriggerFromInstance(const std::string& triggerName, Instance* instance);
 		std::vector<Trigger*> getAllTriggers();
 		std::vector<std::string> getAllTriggerNames();
+		void update();
+		void recordEvent(const std::string& triggerId, TriggerConditionType type, const std::string& actorName, const ModelCoordinate& cell);
+		size_t getEventBatchCount() const;
+		void clearEventBatch();
 	private:
 		TriggerManager(Map* map);
 	};
 } //FIFE
 
 %template(TriggerConditionVector) std::vector<FIFE::TriggerCondition>;
+%template(TriggerConditionSpecVector) std::vector<FIFE::TriggerConditionSpec>;
 %template(TriggerVector) std::vector<FIFE::Trigger*>;
 
 %pythoncode %{
 TriggerController = TriggerManager
+
+CELL_ENTER = TriggerConditionType_CELL_ENTER
+CELL_EXIT = TriggerConditionType_CELL_EXIT
+CELL_BLOCKING_CHANGE = TriggerConditionType_CELL_BLOCKING_CHANGE
+INSTANCE_CHANGE = TriggerConditionType_INSTANCE_CHANGE
+INSTANCE_DELETE = TriggerConditionType_INSTANCE_DELETE
+DISTANCE = TriggerConditionType_DISTANCE
+TIMER = TriggerConditionType_TIMER
+SCRIPT = TriggerConditionType_SCRIPT
 %}

@@ -181,6 +181,22 @@ namespace FIFE
             std::string eventLayerName;
     };
 
+    //! One trigger-relevant event observed during a gameplay update. Values only;
+    //! the manager batches these for the evaluation cycle that follows.
+    struct TriggerEventRecord
+    {
+            TriggerId triggerId;
+            TriggerConditionType type = TriggerConditionType::CELL_ENTER;
+            EntityRef actor;
+            std::string actorName;
+            EntityRef source;
+            std::string sourceName;
+            std::string layerName;
+            ModelCoordinate cell{};
+            ExactModelCoordinate position{};
+            std::uint64_t gameTime = 0;
+    };
+
     //! Rebuilt from TriggerDefinition; holds resolved pointers and edge state.
     struct ConditionRuntime
     {
