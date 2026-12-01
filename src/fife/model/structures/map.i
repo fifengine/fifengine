@@ -71,6 +71,10 @@ namespace FIFE {
 			void initializeCellCaches();
 			void finalizeCellCaches();
 
+			bool update();
+			void updateTriggers();
+			void render();
+
 			TriggerManager* getTriggerManager() const;
 			TriggerManager* getTriggerController() const;
 	};

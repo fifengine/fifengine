@@ -29,6 +29,10 @@ namespace FIFE {
 		Map* createMap(const std::string& identifier);
 		void deleteMap(Map*);
 
+		void update();
+		void updateTriggers();
+		void render();
+
 		std::list<Map*> getMaps() const;
 		Map* getMap(const std::string& id) const;
 

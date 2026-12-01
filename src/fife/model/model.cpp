@@ -361,4 +361,21 @@ namespace FIFE
         }
     }
 
+    void Model::updateTriggers()
+    {
+        FIFE_PROFILE_ZONE_N(FIFE::kPhaseMapUpdate);
+        auto it = m_maps.begin();
+        for (; it != m_maps.end(); ++it) {
+            (*it)->updateTriggers();
+        }
+    }
+
+    void Model::render()
+    {
+        auto it = m_maps.begin();
+        for (; it != m_maps.end(); ++it) {
+            (*it)->render();
+        }
+    }
+
 } // namespace FIFE

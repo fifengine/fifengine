@@ -130,10 +130,22 @@ namespace FIFE
              */
             void getMinMaxCoordinates(ExactModelCoordinate& min, ExactModelCoordinate& max);
 
-            /** Called periodically to update events on map
+            /** Called once per simulation step to update gameplay state on the map
+             *  (instance transfers, layers, cell caches and change notifications).
+             *  This does not depend on any camera being active.
              * @returns true, if map was changed
              */
             bool update();
+
+            /** Evaluates and dispatches this map's triggers. Called once per
+             *  simulation step after update(), independently of rendering.
+             */
+            void updateTriggers();
+
+            /** Updates and renders enabled cameras. Camera-dependent; called only
+             *  from the rendering part of the frame.
+             */
+            void render();
 
             /** Sets speed for the map. See Model::setTimeMultiplier.
              */
