@@ -303,7 +303,10 @@ namespace FIFE
     {
         bool isEventCondition(TriggerConditionType type)
         {
-            return type != TriggerConditionType::DISTANCE && type != TriggerConditionType::SCRIPT;
+            return type == TriggerConditionType::CELL_ENTER || type == TriggerConditionType::CELL_EXIT ||
+                   type == TriggerConditionType::CELL_BLOCKING_CHANGE ||
+                   type == TriggerConditionType::INSTANCE_CHANGE ||
+                   type == TriggerConditionType::INSTANCE_DELETE;
         }
     } // namespace
 
@@ -365,24 +368,98 @@ namespace FIFE
         });
     }
 
-    bool TriggerManager::evaluateConditions(Trigger const & trigger) const
+    bool TriggerManager::evaluateConditions(Trigger & trigger, std::uint64_t now)
     {
         auto const & specs = trigger.getDefinition().conditions;
         if (specs.empty()) {
             return false;
         }
 
+        auto& runtime = trigger.getRuntimeState();
+        if (runtime.conditionState.size() != specs.size()) {
+            runtime.conditionState.resize(specs.size());
+        }
+
         std::vector<TriggerEventRecord const *> chosen;
-        for (auto const & spec : specs) {
-            if (conditionMatches(trigger.getName(), spec, m_eventBatch)) {
+        for (std::size_t i = 0; i < specs.size(); ++i) {
+            auto const & spec = specs.at(i);
+            auto& condState   = runtime.conditionState.at(i);
+
+            if (isEventCondition(spec.type)) {
+                if (!conditionMatches(trigger.getName(), spec, m_eventBatch)) {
+                    return false;
+                }
                 auto const it = std::ranges::find_if(m_eventBatch, [&](TriggerEventRecord const & event) {
                     return event.triggerId == trigger.getName() && event.type == spec.type;
                 });
-                if (it != m_eventBatch.end()) {
-                    chosen.push_back(&(*it));
-                    continue;
+                if (it == m_eventBatch.end()) {
+                    return false;
                 }
+                chosen.push_back(&(*it));
+                condState.matchedThisTick = true;
+                continue;
             }
+
+            condState.matchedThisTick = false;
+            if (spec.type == TriggerConditionType::DISTANCE) {
+                Instance* subject = resolveInstance(spec.subjectName);
+                if (subject == nullptr) {
+                    return false;
+                }
+                ExactModelCoordinate const a = subject->getLocation().getExactLayerCoordinates();
+                ExactModelCoordinate b   = spec.point;
+                if (!spec.usePoint && !spec.targetName.empty()) {
+                    Instance* target = resolveInstance(spec.targetName);
+                    if (target == nullptr) {
+                        return false;
+                    }
+                    b = target->getLocation().getExactLayerCoordinates();
+                }
+                double const dx = a.x - b.x;
+                double const dy = a.y - b.y;
+                double const dz = a.z - b.z;
+                bool const inside = (dx * dx + dy * dy + dz * dz) <= (spec.radius * spec.radius);
+                condState.inside  = inside;
+                if (!inside) {
+                    return false;
+                }
+                continue;
+            }
+
+            if (spec.type == TriggerConditionType::TIMER) {
+                if (condState.timerConsumed) {
+                    return false;
+                }
+                if (!condState.timerInitialized) {
+                    // Initialize on first evaluation after enabling, not at load time.
+                    condState.nextDue         = now + spec.intervalMs;
+                    condState.timerInitialized = true;
+                    return false;
+                }
+                if (now < condState.nextDue) {
+                    return false;
+                }
+                if (spec.timerRepeat && spec.intervalMs > 0) {
+                    do {
+                        condState.nextDue += spec.intervalMs;
+                    } while (condState.nextDue <= now); // skip missed intervals
+                } else {
+                    condState.timerConsumed = true;
+                }
+                continue;
+            }
+
+            if (spec.type == TriggerConditionType::SCRIPT) {
+                auto const it = m_conditions.find(spec.scriptHandler);
+                if (it == m_conditions.end() || it->second == nullptr) {
+                    return false;
+                }
+                if (!it->second->poll(trigger)) {
+                    return false;
+                }
+                continue;
+            }
+
             return false;
         }
 
@@ -406,8 +483,12 @@ namespace FIFE
         }
 
         TriggerEventRecord const * first = nullptr;
+        TriggerConditionType reason       = specs.front().type;
         for (std::size_t i = 0; i < specs.size(); ++i) {
             auto const & spec = specs.at(i);
+            if (!isEventCondition(spec.type)) {
+                continue;
+            }
             if (!conditionMatches(trigger.getName(), spec, m_eventBatch)) {
                 return false;
             }
@@ -419,6 +500,7 @@ namespace FIFE
             }
             if (first == nullptr) {
                 first = &(*it);
+                reason = first->type;
             } else if (!sameActor(*first, *it)) {
                 return false;
             }
@@ -427,16 +509,26 @@ namespace FIFE
         activation                  = TriggerActivation{};
         activation.triggerId        = trigger.getName();
         activation.mapId            = m_map != nullptr ? m_map->getName() : std::string{};
-        activation.actor            = first->actor;
-        activation.actorName        = first->actorName;
-        activation.source           = first->source;
-        activation.sourceName       = first->sourceName;
-        activation.reason           = first->type;
+        activation.reason           = reason;
         activation.conditionIndex   = 0;
-        activation.eventPosition    = first->position;
-        activation.eventCell        = first->cell;
-        activation.eventLayerName   = first->layerName;
-        activation.activationTime   = first->gameTime;
+        activation.activationTime   = first != nullptr ? first->gameTime : 0;
+        if (first != nullptr) {
+            activation.actor          = first->actor;
+            activation.actorName      = first->actorName;
+            activation.source         = first->source;
+            activation.sourceName     = first->sourceName;
+            activation.eventPosition  = first->position;
+            activation.eventCell      = first->cell;
+            activation.eventLayerName = first->layerName;
+        } else {
+            // Timer/distance-only triggers get their event-time data from the spec.
+            auto const & spec = specs.front();
+            activation.eventPosition = spec.point;
+            if (!spec.cells.empty()) {
+                activation.eventCell = spec.cells.front();
+            }
+            activation.eventLayerName = spec.layerName;
+        }
         return true;
     }
 
@@ -564,8 +656,14 @@ namespace FIFE
                 trigger->getDefinition().conditions.empty()) {
                 continue;
             }
+            // Legacy listeners latch isTriggered() directly; do not dispatch the
+            // same activation twice through the new state machine.
+            if (trigger->isTriggered() && runtime.state == TriggerExecutionState::ARMED &&
+                runtime.fireCount == 0) {
+                continue;
+            }
 
-            bool const all = evaluateConditions(*trigger);
+            bool const all = evaluateConditions(*trigger, now);
             if (runtime.state == TriggerExecutionState::ARMED) {
                 bool const rising = all && !runtime.previousAllTrue;
                 runtime.previousAllTrue = all;

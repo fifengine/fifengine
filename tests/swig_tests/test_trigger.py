@@ -143,6 +143,51 @@ def test_action_exception_still_counts_and_continues(shared_engine):
     model.deleteMap(m)
 
 
+def test_distance_condition_edge_trigger(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("distance")
+    grid = model.getCellGrid("square")
+    layer = m.createLayer("l", grid)
+    layer.setWalkable(True)
+    m.initializeCellCaches()
+
+    player_obj = model.createObject("player_obj", "ns")
+    guard_obj = model.createObject("guard_obj", "ns")
+    player = layer.createInstance(player_obj, fife.ExactModelCoordinate(0, 0, 0), "player")
+    guard = layer.createInstance(guard_obj, fife.ExactModelCoordinate(5, 0, 0), "guard")
+
+    tm = m.getTriggerManager()
+    trig = tm.createTrigger("near_guard")
+    trig.addDistanceCondition(player, guard, 2.0)
+
+    tm.update()
+    assert trig.isTriggered() is False
+
+    loc = fife.Location(layer)
+    loc.setExactLayerCoordinates(fife.ExactModelCoordinate(4, 0, 0))
+    player.setLocation(loc)
+    tm.update()
+    assert trig.isTriggered() is True
+    model.deleteMap(m)
+
+
+def test_timer_condition_uses_map_game_time(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("timer")
+    tm = m.getTriggerManager()
+    trig = tm.createTrigger("tick")
+    trig.addTimerCondition(0, False)
+
+    # First evaluation initializes nextDue; it must not fire immediately.
+    tm.update()
+    assert trig.isTriggered() is False
+    model.setTimeMultiplier(2.0)
+    tm.update()
+    assert trig.isTriggered() is True
+    model.setTimeMultiplier(1.0)
+    model.deleteMap(m)
+
+
 def test_trigger_manager_alias(shared_engine):
     assert fife.TriggerController is fife.TriggerManager
     model = shared_engine.getModel()

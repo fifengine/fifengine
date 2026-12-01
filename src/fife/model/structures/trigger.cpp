@@ -18,6 +18,7 @@
 #include "instance.h"
 #include "layer.h"
 #include "location.h"
+#include "util/base/exception.h"
 
 namespace FIFE
 {
@@ -217,9 +218,77 @@ namespace FIFE
     void Trigger::addTriggerCondition(TriggerCondition type)
     {
         auto it = std::ranges::find(m_triggerConditions, type);
-        if (it == m_triggerConditions.end()) {
-            m_triggerConditions.push_back(type);
+        if (it != m_triggerConditions.end()) {
+            return;
         }
+        m_triggerConditions.push_back(type);
+
+        // Legacy conditions become new-style specs so the manager can evaluate
+        // them; the old listener path remains for backwards compatibility.
+        TriggerConditionSpec spec;
+        switch (type) {
+            case CELL_TRIGGER_ENTER:
+                spec.type = TriggerConditionType::CELL_ENTER;
+                break;
+            case CELL_TRIGGER_EXIT:
+                spec.type = TriggerConditionType::CELL_EXIT;
+                break;
+            case CELL_TRIGGER_BLOCKING_CHANGE:
+                spec.type = TriggerConditionType::CELL_BLOCKING_CHANGE;
+                break;
+            case INSTANCE_TRIGGER_DELETE:
+                spec.type = TriggerConditionType::INSTANCE_DELETE;
+                break;
+            case INSTANCE_TRIGGER_LOCATION:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_LOC);
+                break;
+            case INSTANCE_TRIGGER_ROTATION:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_ROTATION);
+                break;
+            case INSTANCE_TRIGGER_SPEED:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_SPEED);
+                break;
+            case INSTANCE_TRIGGER_ACTION:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_ACTION);
+                break;
+            case INSTANCE_TRIGGER_TIME_MULTIPLIER:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_TIME_MULTIPLIER);
+                break;
+            case INSTANCE_TRIGGER_SAYTEXT:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_SAYTEXT);
+                break;
+            case INSTANCE_TRIGGER_BLOCK:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_BLOCK);
+                break;
+            case INSTANCE_TRIGGER_CELL:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_CELL);
+                break;
+            case INSTANCE_TRIGGER_TRANSPARENCY:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_TRANSPARENCY);
+                break;
+            case INSTANCE_TRIGGER_VISIBLE:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_VISIBLE);
+                break;
+            case INSTANCE_TRIGGER_STACKPOS:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_STACKPOS);
+                break;
+            case INSTANCE_TRIGGER_VISUAL:
+                spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_VISUAL);
+                break;
+        }
+        addConditionSpec(spec);
     }
 
     std::vector<TriggerCondition> const & Trigger::getTriggerConditions()
@@ -579,6 +648,112 @@ namespace FIFE
     void Trigger::addConditionSpec(TriggerConditionSpec const & spec)
     {
         m_definition.conditions.push_back(spec);
+    }
+
+    namespace
+    {
+        EntityRef refFor(Instance const * instance)
+        {
+            EntityRef ref;
+            if (instance != nullptr) {
+                ref.id = instance->getId();
+                ref.generation = 1;
+            }
+            return ref;
+        }
+    } // namespace
+
+    void Trigger::addCellEnterCondition(Instance* instance)
+    {
+        TriggerConditionSpec spec;
+        spec.type        = TriggerConditionType::CELL_ENTER;
+        spec.subject     = refFor(instance);
+        spec.subjectName = instance != nullptr ? instance->getName() : std::string{};
+        addConditionSpec(spec);
+    }
+
+    void Trigger::addCellExitCondition(Instance* instance)
+    {
+        TriggerConditionSpec spec;
+        spec.type        = TriggerConditionType::CELL_EXIT;
+        spec.subject     = refFor(instance);
+        spec.subjectName = instance != nullptr ? instance->getName() : std::string{};
+        addConditionSpec(spec);
+    }
+
+    void Trigger::addBlockingChangeCondition()
+    {
+        TriggerConditionSpec spec;
+        spec.type = TriggerConditionType::CELL_BLOCKING_CHANGE;
+        addConditionSpec(spec);
+    }
+
+    void Trigger::addInstanceChangeCondition(Instance* instance, std::uint32_t changeMask)
+    {
+        TriggerConditionSpec spec;
+        spec.type        = TriggerConditionType::INSTANCE_CHANGE;
+        spec.subject     = refFor(instance);
+        spec.subjectName = instance != nullptr ? instance->getName() : std::string{};
+        spec.changeMask  = changeMask;
+        addConditionSpec(spec);
+    }
+
+    void Trigger::addInstanceDeleteCondition(Instance* instance)
+    {
+        TriggerConditionSpec spec;
+        spec.type        = TriggerConditionType::INSTANCE_DELETE;
+        spec.subject     = refFor(instance);
+        spec.subjectName = instance != nullptr ? instance->getName() : std::string{};
+        addConditionSpec(spec);
+    }
+
+    void Trigger::addDistanceCondition(Instance* subject, Instance* target, double radius)
+    {
+        if (subject == nullptr || target == nullptr) {
+            throw NotSet("Distance trigger conditions require both subject and target instances");
+        }
+        TriggerConditionSpec spec;
+        spec.type        = TriggerConditionType::DISTANCE;
+        spec.subject     = refFor(subject);
+        spec.subjectName = subject->getName();
+        spec.target      = refFor(target);
+        spec.targetName  = target->getName();
+        spec.radius      = radius;
+        addConditionSpec(spec);
+    }
+
+    void Trigger::addDistanceToPointCondition(
+        Instance* subject, Layer* layer, ExactModelCoordinate const & point, double radius)
+    {
+        if (subject == nullptr) {
+            throw NotSet("Distance trigger conditions require a subject instance");
+        }
+        TriggerConditionSpec spec;
+        spec.type        = TriggerConditionType::DISTANCE;
+        spec.subject     = refFor(subject);
+        spec.subjectName = subject->getName();
+        spec.usePoint    = true;
+        spec.layerName   = layer != nullptr ? layer->getName() : std::string{};
+        spec.point       = point;
+        spec.radius      = radius;
+        addConditionSpec(spec);
+    }
+
+    void Trigger::addTimerCondition(std::uint32_t intervalMs, bool repeat)
+    {
+        TriggerConditionSpec spec;
+        spec.type        = TriggerConditionType::TIMER;
+        spec.intervalMs  = intervalMs;
+        spec.timerRepeat = repeat;
+        addConditionSpec(spec);
+    }
+
+    void Trigger::addScriptCondition(std::string const & handler)
+    {
+        TriggerConditionSpec spec;
+        spec.type          = TriggerConditionType::SCRIPT;
+        spec.scriptHandler = handler;
+        addConditionSpec(spec);
     }
 
     std::vector<TriggerConditionSpec> const & Trigger::getConditionSpecs() const

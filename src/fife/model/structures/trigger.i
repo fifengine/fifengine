@@ -104,6 +104,15 @@ namespace FIFE {
 		void addTriggerCondition(TriggerCondition type);
 		const std::vector<TriggerCondition>& getTriggerConditions();
 		void addConditionSpec(const TriggerConditionSpec& spec);
+		void addCellEnterCondition(Instance* instance = 0);
+		void addCellExitCondition(Instance* instance = 0);
+		void addBlockingChangeCondition();
+		void addInstanceChangeCondition(Instance* instance, unsigned int changeMask);
+		void addInstanceDeleteCondition(Instance* instance);
+		void addDistanceCondition(Instance* subject, Instance* target, double radius);
+		void addDistanceToPointCondition(Instance* subject, Layer* layer, const ExactModelCoordinate& point, double radius);
+		void addTimerCondition(unsigned int intervalMs, bool repeat = false);
+		void addScriptCondition(const std::string& handler);
 		const std::vector<TriggerConditionSpec>& getConditionSpecs();
 		void clearConditionSpecs();
 		unsigned int getFireCount() const;

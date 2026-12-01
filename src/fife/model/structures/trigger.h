@@ -206,6 +206,7 @@ namespace FIFE
             bool inside           = false;
             bool matchedThisTick  = false;
             bool timerConsumed    = false;
+            bool timerInitialized = false;
             std::uint64_t nextDue = 0;
     };
 
@@ -507,6 +508,20 @@ namespace FIFE
             bool isStartEnabled() const;
 
             void addConditionSpec(TriggerConditionSpec const & spec);
+
+            // Built-in condition convenience API (no Python polling).
+            void addCellEnterCondition(Instance* instance = nullptr);
+            void addCellExitCondition(Instance* instance = nullptr);
+            void addBlockingChangeCondition();
+            void addInstanceChangeCondition(Instance* instance, std::uint32_t changeMask);
+            void addInstanceDeleteCondition(Instance* instance);
+            //! Throws InvalidArgument when subject is null.
+            void addDistanceCondition(Instance* subject, Instance* target, double radius);
+            void addDistanceToPointCondition(
+                Instance* subject, Layer* layer, ExactModelCoordinate const & point, double radius);
+            void addTimerCondition(std::uint32_t intervalMs, bool repeat = false);
+            void addScriptCondition(std::string const & handler);
+
             std::vector<TriggerConditionSpec> const & getConditionSpecs() const;
             void clearConditionSpecs();
 
