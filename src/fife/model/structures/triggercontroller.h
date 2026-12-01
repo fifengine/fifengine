@@ -8,6 +8,8 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -18,6 +20,7 @@
 
 // FIFE includes
 #include "model/metamodel/modelcoords.h"
+#include "trigger.h"
 #include "util/base/fifeclass.h"
 #include "util/structures/rect.h"
 
@@ -30,30 +33,44 @@ namespace FIFE
     class Instance;
     class Cell;
 
+    //! Serializable runtime state of one trigger (save-game side of the split).
+    //! The full state is filled in by later trigger tasks; this is the minimal
+    //! value-type shape used by the manager skeleton.
+    struct FIFE_API TriggerRuntimeSnapshot
+    {
+            TriggerId id;
+            TriggerExecutionState state = TriggerExecutionState::ARMED;
+            std::uint32_t fireCount      = 0;
+            std::uint64_t nextEligibleTime   = 0;
+            std::uint64_t pendingExecuteTime = 0;
+            bool previousAllTrue             = false;
+            TriggerActivation pending;
+    };
+
     /** This class serves as a central place to manage triggers for a Map.
      *
      *  You should never instantiate this class directly as Map does it
      *  when you create a new map.
      */
-    class FIFE_API TriggerController : public FifeClass
+    class FIFE_API TriggerManager : public FifeClass
     {
         public:
             /** Constructor.
              *
-             * @param map A pointer to the map that the controller will interact with.
+             * @param map A pointer to the map that the manager will interact with.
              */
-            explicit TriggerController(Map* map);
+            explicit TriggerManager(Map* map);
 
             // Non-copyable: owns Trigger instances via unique_ptr
-            TriggerController(TriggerController const &)            = delete;
-            TriggerController& operator=(TriggerController const &) = delete;
+            TriggerManager(TriggerManager const &)            = delete;
+            TriggerManager& operator=(TriggerManager const &) = delete;
             // Allow move
-            TriggerController(TriggerController&&) noexcept            = default;
-            TriggerController& operator=(TriggerController&&) noexcept = default;
+            TriggerManager(TriggerManager&&) noexcept            = default;
+            TriggerManager& operator=(TriggerManager&&) noexcept = default;
 
             /** Destructor.
              */
-            ~TriggerController() override;
+            ~TriggerManager() override;
 
             /** Creates a trigger.
              *
@@ -203,8 +220,43 @@ namespace FIFE
              */
             std::vector<std::string> getAllTriggerNames();
 
+            /** Evaluates triggers once per simulation step and dispatches ready
+             *  activations. Safe to call with no triggers. A nonzero token makes
+             *  repeated calls for the same simulation step idempotent.
+             *
+             * @param simulationStep Token for the current simulation step; 0
+             *        lets the manager generate its own token.
+             */
+            void update(std::uint64_t simulationStep = 0);
+
+            //! Current simulation-step token seen by update().
+            std::uint64_t getSimulationStep() const;
+
+            //! Number of queued activations, for diagnostics.
+            std::size_t getPendingActivationCount() const;
+
+            /** Registers a named script action. The manager borrows the pointer;
+             *  the caller keeps ownership.
+             */
+            void registerAction(std::string const & name, ITriggerAction* action);
+            void unregisterAction(std::string const & name);
+
+            /** Registers a named script condition. The manager borrows the pointer;
+             *  the caller keeps ownership.
+             */
+            void registerCondition(std::string const & name, IScriptCondition* condition);
+            void unregisterCondition(std::string const & name);
+
+            /** Runtime-state API (minimal skeleton; filled in by later tasks).
+             *  Only value data crosses this boundary; no raw pointers are stored.
+             */
+            std::vector<TriggerRuntimeSnapshot> exportRuntimeState() const;
+            void importRuntimeState(std::vector<TriggerRuntimeSnapshot> const & snapshots);
+
         private:
-            //! Pointer to the map this controller is associated with.
+            void dispatchReadyBatch();
+
+            //! Pointer to the map this manager is associated with.
             Map* m_map [[maybe_unused]]; // TODO: implement map-level trigger operations
 
             using TriggerNameMap              = std::map<std::string, std::unique_ptr<Trigger, void (*)(Trigger*)>>;
@@ -213,7 +265,24 @@ namespace FIFE
             using TriggerNameMapPair          = std::pair<std::string, std::unique_ptr<Trigger, void (*)(Trigger*)>>;
             //! Trigger name map
             TriggerNameMap m_triggerNameMap;
+
+            //! Immutable activation snapshots ready for the next dispatch boundary.
+            std::vector<TriggerActivation> m_readyBatch;
+            //! Activations waiting for their due time (delays and timers).
+            std::vector<TriggerActivation> m_dueQueue;
+
+            //! Named, borrowed script handlers.
+            std::map<std::string, ITriggerAction*> m_actions;
+            std::map<std::string, IScriptCondition*> m_conditions;
+
+            //! Dispatch is never re-entered.
+            bool m_dispatching = false;
+            //! Token of the last processed simulation step.
+            std::uint64_t m_simulationStep = 0;
     };
+
+    //! Compatibility alias: the concept is TriggerManager, older code uses this name.
+    using TriggerController = TriggerManager;
 } // namespace FIFE
 
 #endif

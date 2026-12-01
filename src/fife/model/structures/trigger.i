@@ -72,9 +72,9 @@ namespace FIFE {
 		Trigger(const std::string& name);
 	};
 
-	class TriggerController : public FifeClass {
+	class TriggerManager : public FifeClass {
 	public:
-		virtual ~TriggerController();
+		virtual ~TriggerManager();
 
 		Trigger* createTrigger(const std::string& triggerName);
 		Trigger* createTriggerOnCoordinate(const std::string& triggerName, Layer* layer, const ModelCoordinate& pt);
@@ -98,9 +98,13 @@ namespace FIFE {
 		std::vector<Trigger*> getAllTriggers();
 		std::vector<std::string> getAllTriggerNames();
 	private:
-		TriggerController(Map* map);
+		TriggerManager(Map* map);
 	};
 } //FIFE
 
 %template(TriggerConditionVector) std::vector<FIFE::TriggerCondition>;
 %template(TriggerVector) std::vector<FIFE::Trigger*>;
+
+%pythoncode %{
+TriggerController = TriggerManager
+%}

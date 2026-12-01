@@ -45,7 +45,7 @@ namespace FIFE
         m_renderBackend(renderBackend),
         m_renderers(renderers),
         m_changed(false),
-        m_triggerController(std::make_unique<TriggerController>(this))
+        m_triggerManager(std::make_unique<TriggerManager>(this))
     {
     }
 
