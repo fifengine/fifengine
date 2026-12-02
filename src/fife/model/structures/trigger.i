@@ -77,6 +77,27 @@ namespace FIFE {
 		virtual void onTriggered() = 0;
 	};
 
+	enum class TriggerExecutionState {
+		ARMED = 0,
+		PENDING,
+		EXECUTING,
+		COOLDOWN,
+		DISABLED
+	};
+
+	struct TriggerRuntimeSnapshot {
+		std::string id;
+		TriggerExecutionState state;
+		unsigned int fireCount;
+		unsigned long long nextEligibleTime;
+		unsigned long long pendingExecuteTime;
+		bool previousAllTrue;
+	};
+
+	struct TriggerActionSpec {
+		std::string handler;
+	};
+
 	struct TriggerConditionSpec {
 		TriggerConditionType type;
 		std::string subjectName;
@@ -114,6 +135,8 @@ namespace FIFE {
 		void addTimerCondition(unsigned int intervalMs, bool repeat = false);
 		void addScriptCondition(const std::string& handler);
 		const std::vector<TriggerConditionSpec>& getConditionSpecs();
+		void addActionSpec(const TriggerActionSpec& spec);
+		const std::vector<TriggerActionSpec>& getActionSpecs();
 		void clearConditionSpecs();
 		unsigned int getFireCount() const;
 		bool isPending() const;
@@ -170,6 +193,8 @@ namespace FIFE {
 		void recordEvent(const std::string& triggerId, TriggerConditionType type, const std::string& actorName, const ModelCoordinate& cell);
 		size_t getEventBatchCount() const;
 		void clearEventBatch();
+		std::vector<TriggerRuntimeSnapshot> exportRuntimeState() const;
+		void importRuntimeState(const std::vector<TriggerRuntimeSnapshot>& snapshots);
 	private:
 		TriggerManager(Map* map);
 	};
@@ -177,6 +202,8 @@ namespace FIFE {
 
 %template(TriggerConditionVector) std::vector<FIFE::TriggerCondition>;
 %template(TriggerConditionSpecVector) std::vector<FIFE::TriggerConditionSpec>;
+%template(TriggerActionSpecVector) std::vector<FIFE::TriggerActionSpec>;
+%template(TriggerRuntimeSnapshotVector) std::vector<FIFE::TriggerRuntimeSnapshot>;
 %template(TriggerVector) std::vector<FIFE::Trigger*>;
 
 %init %{

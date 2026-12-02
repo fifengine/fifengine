@@ -45,6 +45,29 @@ namespace FIFE
             static Logger log(LM_NATIVE_SAVERS);
             return log;
         }
+
+        char const * conditionTypeName(TriggerConditionType type)
+        {
+            switch (type) {
+                case TriggerConditionType::CELL_ENTER:
+                    return "cell_enter";
+                case TriggerConditionType::CELL_EXIT:
+                    return "cell_exit";
+                case TriggerConditionType::CELL_BLOCKING_CHANGE:
+                    return "blocking_change";
+                case TriggerConditionType::INSTANCE_CHANGE:
+                    return "instance_change";
+                case TriggerConditionType::INSTANCE_DELETE:
+                    return "instance_delete";
+                case TriggerConditionType::DISTANCE:
+                    return "distance";
+                case TriggerConditionType::TIMER:
+                    return "timer";
+                case TriggerConditionType::SCRIPT:
+                    return "script";
+            }
+            return "unknown";
+        }
     } // namespace
 
     MapSaver::MapSaver() = default;
@@ -343,8 +366,19 @@ namespace FIFE
             for (auto& trigger : triggers) {
                 // add trigger tag to document
                 XML::Element* triggerElement = doc.NewElement("trigger");
+                auto const & definition = trigger->getDefinition();
                 triggerElement->SetAttribute("name", trigger->getName().c_str());
-                triggerElement->SetAttribute("triggered", trigger->isTriggered());
+                triggerElement->SetAttribute("enabled", definition.startEnabled);
+                triggerElement->SetAttribute("reset_on_map_load", definition.resetOnMapLoad);
+                triggerElement->SetAttribute(
+                    "once", definition.policy.firePolicy == TriggerFirePolicy::ONCE);
+                triggerElement->SetAttribute(
+                    "repeat", definition.policy.firePolicy == TriggerFirePolicy::REPEAT);
+                triggerElement->SetAttribute("delay", definition.policy.delayMs);
+                triggerElement->SetAttribute("cooldown", definition.policy.cooldownMs);
+                if (definition.policy.maxFires.has_value()) {
+                    triggerElement->SetAttribute("max_fires", definition.policy.maxFires.value());
+                }
                 triggerElement->SetAttribute("all_instances", trigger->isEnabledForAllInstances());
                 if (trigger->getAttached() != nullptr) {
                     triggerElement->SetAttribute("attached_instance", trigger->getAttached()->getName().c_str());
@@ -371,13 +405,44 @@ namespace FIFE
                         triggerElement->InsertEndChild(instanceElement);
                     }
                 }
-                std::vector<TriggerCondition> const & conditions = trigger->getTriggerConditions();
-                if (!conditions.empty()) {
-                    for (auto condition : conditions) {
-                        XML::Element* conditionElement = doc.NewElement("condition");
-                        conditionElement->SetAttribute("id", condition);
-                        triggerElement->InsertEndChild(conditionElement);
+                for (auto const & spec : definition.conditions) {
+                    XML::Element* conditionElement = doc.NewElement("condition");
+                    conditionElement->SetAttribute("type", conditionTypeName(spec.type));
+                    if (!spec.subjectName.empty()) {
+                        conditionElement->SetAttribute("subject", spec.subjectName.c_str());
                     }
+                    if (!spec.targetName.empty()) {
+                        conditionElement->SetAttribute("target", spec.targetName.c_str());
+                    }
+                    if (spec.type == TriggerConditionType::DISTANCE) {
+                        conditionElement->SetAttribute("radius", spec.radius);
+                        if (!spec.layerName.empty()) {
+                            conditionElement->SetAttribute("layer", spec.layerName.c_str());
+                        }
+                        if (spec.usePoint) {
+                            conditionElement->SetAttribute("x", spec.point.x);
+                            conditionElement->SetAttribute("y", spec.point.y);
+                            conditionElement->SetAttribute("z", spec.point.z);
+                        }
+                    }
+                    if (spec.type == TriggerConditionType::INSTANCE_CHANGE) {
+                        conditionElement->SetAttribute("mask", spec.changeMask);
+                    }
+                    if (spec.type == TriggerConditionType::TIMER) {
+                        conditionElement->SetAttribute("interval", spec.intervalMs);
+                        conditionElement->SetAttribute("repeat", spec.timerRepeat);
+                    }
+                    if (spec.type == TriggerConditionType::SCRIPT && !spec.scriptHandler.empty()) {
+                        conditionElement->SetAttribute("handler", spec.scriptHandler.c_str());
+                    }
+                    triggerElement->InsertEndChild(conditionElement);
+                }
+
+                for (auto const & action : definition.actions) {
+                    XML::Element* actionElement = doc.NewElement("action");
+                    actionElement->SetAttribute("type", "script");
+                    actionElement->SetAttribute("handler", action.handler.c_str());
+                    triggerElement->InsertEndChild(actionElement);
                 }
                 triggersElement->InsertEndChild(triggerElement);
             }

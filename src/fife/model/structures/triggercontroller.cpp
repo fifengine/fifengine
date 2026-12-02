@@ -771,6 +771,9 @@ namespace FIFE
             state.pendingExecuteTime    = snapshot.pendingExecuteTime;
             state.previousAllTrue       = snapshot.previousAllTrue;
             state.pending               = snapshot.pending;
+            if (snapshot.state == TriggerExecutionState::DISABLED && snapshot.fireCount > 0) {
+                it->second->markTriggered();
+            }
         }
     }
 

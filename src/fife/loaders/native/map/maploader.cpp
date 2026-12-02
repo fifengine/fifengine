@@ -6,6 +6,7 @@
 
 // Standard C++ library includes
 #include <cassert>
+#include <format>
 #include <limits>
 #include <list>
 #include <map>
@@ -652,14 +653,121 @@ namespace FIFE
                                     }
                                 }
                             }
+                            auto& definition = trigger->getDefinition();
+                            int enabled = 1;
+                            triggerElement->QueryIntAttribute("enabled", &enabled);
+                            definition.startEnabled = enabled != 0;
+                            int resetOnMapLoad = 0;
+                            triggerElement->QueryIntAttribute("reset_on_map_load", &resetOnMapLoad);
+                            definition.resetOnMapLoad = resetOnMapLoad != 0;
+
+                            int once = 1;
+                            int repeat = 0;
+                            triggerElement->QueryIntAttribute("once", &once);
+                            triggerElement->QueryIntAttribute("repeat", &repeat);
+                            definition.policy.firePolicy =
+                                (once == 0 || repeat != 0) ? TriggerFirePolicy::REPEAT : TriggerFirePolicy::ONCE;
+                            unsigned int delay = 0;
+                            unsigned int cooldown = 0;
+                            unsigned int maxFires = 0;
+                            triggerElement->QueryUnsignedAttribute("delay", &delay);
+                            triggerElement->QueryUnsignedAttribute("cooldown", &cooldown);
+                            triggerElement->QueryUnsignedAttribute("max_fires", &maxFires);
+                            definition.policy.delayMs    = delay;
+                            definition.policy.cooldownMs = cooldown;
+                            if (maxFires > 0) {
+                                definition.policy.maxFires = maxFires;
+                                definition.policy.firePolicy = TriggerFirePolicy::REPEAT;
+                            }
+
                             for (XML::Element const * conditionElement = triggerElement->FirstChildElement("condition");
                                  conditionElement != nullptr;
                                  conditionElement = conditionElement->NextSiblingElement("condition")) {
+                                char const * type = XML::Attribute(conditionElement, "type");
                                 int conditionId = -1;
                                 conditionElement->QueryIntAttribute("id", &conditionId);
-                                if (conditionId != -1) {
-                                    trigger->addTriggerCondition(static_cast<TriggerCondition>(conditionId));
+                                if (type == nullptr && conditionId == -1) {
+                                    FL_WARN(_log(), "MapLoader: trigger condition has neither type nor id; skipping");
+                                    continue;
                                 }
+                                if (type == nullptr) {
+                                    if (conditionId >= 0 && conditionId <= INSTANCE_TRIGGER_DELETE) {
+                                        trigger->addTriggerCondition(static_cast<TriggerCondition>(conditionId));
+                                    } else {
+                                        FL_WARN(_log(), "MapLoader: unknown legacy trigger condition id; skipping");
+                                    }
+                                    continue;
+                                }
+
+                                TriggerConditionSpec spec;
+                                std::string const typeName(type);
+                                if (typeName == "cell_enter") {
+                                    spec.type = TriggerConditionType::CELL_ENTER;
+                                } else if (typeName == "cell_exit") {
+                                    spec.type = TriggerConditionType::CELL_EXIT;
+                                } else if (typeName == "blocking_change") {
+                                    spec.type = TriggerConditionType::CELL_BLOCKING_CHANGE;
+                                } else if (typeName == "instance_change") {
+                                    spec.type = TriggerConditionType::INSTANCE_CHANGE;
+                                } else if (typeName == "instance_delete") {
+                                    spec.type = TriggerConditionType::INSTANCE_DELETE;
+                                } else if (typeName == "distance") {
+                                    spec.type = TriggerConditionType::DISTANCE;
+                                } else if (typeName == "timer") {
+                                    spec.type = TriggerConditionType::TIMER;
+                                } else if (typeName == "script") {
+                                    spec.type = TriggerConditionType::SCRIPT;
+                                } else {
+                                    FL_WARN(_log(), std::format("MapLoader: unknown trigger condition type '{}'; skipping", typeName));
+                                    continue;
+                                }
+
+                                char const * subject = XML::Attribute(conditionElement, "subject");
+                                char const * instance = XML::Attribute(conditionElement, "instance");
+                                char const * target = XML::Attribute(conditionElement, "target");
+                                spec.subjectName = subject != nullptr ? subject : (instance != nullptr ? instance : "");
+                                spec.targetName  = target != nullptr ? target : "";
+                                if (XML::Attribute(conditionElement, "radius") != nullptr) {
+                                    conditionElement->QueryDoubleAttribute("radius", &spec.radius);
+                                }
+                                unsigned int mask = 0;
+                                if (conditionElement->QueryUnsignedAttribute("mask", &mask) == XML::SUCCESS) {
+                                    spec.changeMask = mask;
+                                }
+                                unsigned int interval = 0;
+                                if (conditionElement->QueryUnsignedAttribute("interval", &interval) == XML::SUCCESS) {
+                                    spec.intervalMs = interval;
+                                }
+                                int timerRepeat = 0;
+                                conditionElement->QueryIntAttribute("repeat", &timerRepeat);
+                                spec.timerRepeat = timerRepeat != 0;
+                                char const * handler = XML::Attribute(conditionElement, "handler");
+                                spec.scriptHandler = handler != nullptr ? handler : "";
+                                char const * layer = XML::Attribute(conditionElement, "layer");
+                                spec.layerName = layer != nullptr ? layer : "";
+                                double x = 0.0;
+                                double y = 0.0;
+                                double z = 0.0;
+                                conditionElement->QueryDoubleAttribute("x", &x);
+                                conditionElement->QueryDoubleAttribute("y", &y);
+                                conditionElement->QueryDoubleAttribute("z", &z);
+                                spec.point = ExactModelCoordinate(x, y, z);
+                                spec.usePoint = spec.type == TriggerConditionType::DISTANCE && spec.targetName.empty();
+                                trigger->addConditionSpec(spec);
+                            }
+
+                            for (XML::Element const * actionElement = triggerElement->FirstChildElement("action");
+                                 actionElement != nullptr;
+                                 actionElement = actionElement->NextSiblingElement("action")) {
+                                char const * handler = XML::Attribute(actionElement, "handler");
+                                if (handler == nullptr) {
+                                    FL_WARN(_log(), "MapLoader: trigger action has no handler; skipping");
+                                    continue;
+                                }
+                                TriggerActionSpec action;
+                                action.type    = TriggerActionType::SCRIPT;
+                                action.handler = handler;
+                                trigger->addActionSpec(action);
                             }
                         }
                     }
