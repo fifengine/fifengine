@@ -62,7 +62,51 @@ namespace FIFE
     {
     }
 
-    TriggerManager::~TriggerManager() = default;
+    TriggerManager::~TriggerManager()
+    {
+        for (auto& [id, tracked] : m_entityGenerations) {
+            if (tracked.instance != nullptr) {
+                tracked.instance->removeDeleteListener(this);
+            }
+        }
+    }
+
+    void TriggerManager::onInstanceDeleted(Instance* instance)
+    {
+        if (instance == nullptr) {
+            return;
+        }
+        auto const it = m_entityGenerations.find(instance->getId());
+        if (it != m_entityGenerations.end() && it->second.instance == instance) {
+            // Keep the generation so a recycled numeric id cannot match an old
+            // snapshot; only the live pointer becomes invalid.
+            it->second.instance = nullptr;
+        }
+    }
+
+    EntityRef TriggerManager::entityRefFor(Instance* instance)
+    {
+        EntityRef ref;
+        if (instance == nullptr) {
+            return ref;
+        }
+        ref.id = instance->getId();
+        if (ref.id == 0) {
+            return ref;
+        }
+        auto& tracked = m_entityGenerations[ref.id];
+        if (tracked.generation == 0) {
+            tracked.generation = 1;
+            instance->addDeleteListener(this);
+        } else if (tracked.instance != instance) {
+            // Same numeric id, different instance: the id was recycled.
+            ++tracked.generation;
+            instance->addDeleteListener(this);
+        }
+        tracked.instance = instance;
+        ref.generation   = tracked.generation;
+        return ref;
+    }
 
     Trigger* TriggerManager::createTrigger(std::string const & triggerName)
     {
@@ -240,8 +284,7 @@ namespace FIFE
         }
     }
 
-    void TriggerManager::removeTriggerFromLocations(
-        std::string const & triggerName, std::vector<Location> const & locs)
+    void TriggerManager::removeTriggerFromLocations(std::string const & triggerName, std::vector<Location> const & locs)
     {
         auto it = m_triggerNameMap.find(triggerName);
         if (it != m_triggerNameMap.end()) {
@@ -305,8 +348,7 @@ namespace FIFE
         {
             return type == TriggerConditionType::CELL_ENTER || type == TriggerConditionType::CELL_EXIT ||
                    type == TriggerConditionType::CELL_BLOCKING_CHANGE ||
-                   type == TriggerConditionType::INSTANCE_CHANGE ||
-                   type == TriggerConditionType::INSTANCE_DELETE;
+                   type == TriggerConditionType::INSTANCE_CHANGE || type == TriggerConditionType::INSTANCE_DELETE;
         }
     } // namespace
 
@@ -354,9 +396,7 @@ namespace FIFE
     }
 
     bool TriggerManager::conditionMatches(
-        TriggerId const & triggerId,
-        TriggerConditionSpec const & spec,
-        std::vector<TriggerEventRecord> const & batch)
+        TriggerId const & triggerId, TriggerConditionSpec const & spec, std::vector<TriggerEventRecord> const & batch)
     {
         if (!isEventCondition(spec.type)) {
             // Sampled/script conditions are evaluated by later tasks against
@@ -368,7 +408,7 @@ namespace FIFE
         });
     }
 
-    bool TriggerManager::evaluateConditions(Trigger & trigger, std::uint64_t now)
+    bool TriggerManager::evaluateConditions(Trigger& trigger, std::uint64_t now)
     {
         auto const & specs = trigger.getDefinition().conditions;
         if (specs.empty()) {
@@ -407,17 +447,17 @@ namespace FIFE
                     return false;
                 }
                 ExactModelCoordinate const a = subject->getLocation().getExactLayerCoordinates();
-                ExactModelCoordinate b   = spec.point;
+                ExactModelCoordinate b       = spec.point;
                 if (!spec.usePoint && !spec.targetName.empty()) {
-                    Instance* target = resolveInstance(spec.targetName);
+                    const Instance* target = resolveInstance(spec.targetName);
                     if (target == nullptr) {
                         return false;
                     }
                     b = target->getLocation().getExactLayerCoordinates();
                 }
-                double const dx = a.x - b.x;
-                double const dy = a.y - b.y;
-                double const dz = a.z - b.z;
+                double const dx   = a.x - b.x;
+                double const dy   = a.y - b.y;
+                double const dz   = a.z - b.z;
                 bool const inside = (dx * dx + dy * dy + dz * dz) <= (spec.radius * spec.radius);
                 condState.inside  = inside;
                 if (!inside) {
@@ -432,7 +472,7 @@ namespace FIFE
                 }
                 if (!condState.timerInitialized) {
                     // Initialize on first evaluation after enabling, not at load time.
-                    condState.nextDue         = now + spec.intervalMs;
+                    condState.nextDue          = now + spec.intervalMs;
                     condState.timerInitialized = true;
                     return false;
                 }
@@ -475,7 +515,7 @@ namespace FIFE
         return true;
     }
 
-    bool TriggerManager::captureActivation(Trigger const & trigger, TriggerActivation & activation) const
+    bool TriggerManager::captureActivation(Trigger& trigger, TriggerActivation& activation)
     {
         auto const & specs = trigger.getDefinition().conditions;
         if (specs.empty()) {
@@ -483,7 +523,7 @@ namespace FIFE
         }
 
         TriggerEventRecord const * first = nullptr;
-        TriggerConditionType reason       = specs.front().type;
+        TriggerConditionType reason      = specs.front().type;
         for (std::size_t i = 0; i < specs.size(); ++i) {
             auto const & spec = specs.at(i);
             if (!isEventCondition(spec.type)) {
@@ -499,19 +539,19 @@ namespace FIFE
                 return false;
             }
             if (first == nullptr) {
-                first = &(*it);
+                first  = &(*it);
                 reason = first->type;
             } else if (!sameActor(*first, *it)) {
                 return false;
             }
         }
 
-        activation                  = TriggerActivation{};
-        activation.triggerId        = trigger.getName();
-        activation.mapId            = m_map != nullptr ? m_map->getName() : std::string{};
-        activation.reason           = reason;
-        activation.conditionIndex   = 0;
-        activation.activationTime   = first != nullptr ? first->gameTime : 0;
+        activation                = TriggerActivation{};
+        activation.triggerId      = trigger.getName();
+        activation.mapId          = m_map != nullptr ? m_map->getName() : std::string{};
+        activation.reason         = reason;
+        activation.conditionIndex = 0;
+        activation.activationTime = first != nullptr ? first->gameTime : 0;
         if (first != nullptr) {
             activation.actor          = first->actor;
             activation.actorName      = first->actorName;
@@ -520,9 +560,17 @@ namespace FIFE
             activation.eventPosition  = first->position;
             activation.eventCell      = first->cell;
             activation.eventLayerName = first->layerName;
+            // Prefer real generational identity when the entity is still live;
+            // injected/script events keep their recorded (possibly invalid) ref.
+            if (Instance* actor = resolveInstance(activation.actorName)) {
+                activation.actor = entityRefFor(actor);
+            }
+            if (Instance* source = resolveInstance(activation.sourceName)) {
+                activation.source = entityRefFor(source);
+            }
         } else {
             // Timer/distance-only triggers get their event-time data from the spec.
-            auto const & spec = specs.front();
+            auto const & spec        = specs.front();
             activation.eventPosition = spec.point;
             if (!spec.cells.empty()) {
                 activation.eventCell = spec.cells.front();
@@ -546,12 +594,26 @@ namespace FIFE
         return nullptr;
     }
 
+    Instance* TriggerManager::resolveEntity(EntityRef const & ref, std::string const & name) const
+    {
+        if (!ref.valid()) {
+            return nullptr;
+        }
+        auto const it = m_entityGenerations.find(ref.id);
+        if (it == m_entityGenerations.end() || it->second.generation != ref.generation ||
+            it->second.instance == nullptr) {
+            return nullptr;
+        }
+        Instance* byName = resolveInstance(name);
+        return it->second.instance == byName ? byName : nullptr;
+    }
+
     void TriggerManager::dispatchDueTriggers(std::uint64_t now)
     {
         // Snapshot the ready batch first; activations generated by actions stay
         // queued for the next dispatch boundary.
         std::vector<Trigger*> due;
-        for (auto const & [name, trigger] : m_triggerNameMap) {
+        for (auto const& [name, trigger] : m_triggerNameMap) {
             auto const & state = trigger->getRuntimeState();
             if (state.state == TriggerExecutionState::PENDING && now >= state.pendingExecuteTime) {
                 due.push_back(trigger.get());
@@ -569,8 +631,13 @@ namespace FIFE
             runtime.fireCount++; // count when dispatch starts
             trigger->markTriggered();
 
-            TriggerEvent event(trigger, m_map, resolveInstance(runtime.pending.actorName),
-                               resolveInstance(runtime.pending.sourceName), runtime.pending, now);
+            TriggerEvent event(
+                trigger,
+                m_map,
+                resolveEntity(runtime.pending.actor, runtime.pending.actorName),
+                resolveEntity(runtime.pending.source, runtime.pending.sourceName),
+                runtime.pending,
+                now);
 
             // Snapshot the ordered action list before running any action.
             std::vector<ITriggerAction*> actions;
@@ -592,7 +659,8 @@ namespace FIFE
                     FL_WARN(_log(), std::format("Trigger action '{}' failed: {}", trigger->getName(), e.what()));
                 } catch (...) {
                     clearPendingScriptError();
-                    FL_WARN(_log(), std::format("Trigger action '{}' failed with unknown exception", trigger->getName()));
+                    FL_WARN(
+                        _log(), std::format("Trigger action '{}' failed with unknown exception", trigger->getName()));
                 }
             }
             try {
@@ -605,14 +673,14 @@ namespace FIFE
                 FL_WARN(_log(), std::format("Trigger listener for '{}' failed", trigger->getName()));
             }
 
-            auto const & policy = trigger->getDefinition().policy;
+            auto const & policy   = trigger->getDefinition().policy;
             bool const reachedCap = policy.maxFires.has_value() && policy.maxFires.value() > 0 &&
                                     runtime.fireCount >= policy.maxFires.value();
             if (policy.firePolicy == TriggerFirePolicy::ONCE || reachedCap) {
                 runtime.state = TriggerExecutionState::DISABLED;
             } else {
                 runtime.nextEligibleTime = now + policy.cooldownMs;
-                runtime.state             = TriggerExecutionState::COOLDOWN;
+                runtime.state            = TriggerExecutionState::COOLDOWN;
             }
         }
         m_dispatching = false;
@@ -640,41 +708,38 @@ namespace FIFE
 
         // Consume the events collected during the gameplay update. Event
         // conditions are never latched across cycles.
-        m_eventBatch        = std::move(m_recordedEvents);
+        m_eventBatch = std::move(m_recordedEvents);
         m_recordedEvents.clear();
 
         if (m_triggerNameMap.empty()) {
             return;
         }
 
-        std::uint64_t const now =
-            m_map != nullptr ? m_map->getTimeProvider()->getGameTime64() : 0;
+        std::uint64_t const now = m_map != nullptr ? m_map->getTimeProvider()->getGameTime64() : 0;
 
-        for (auto const & [name, trigger] : m_triggerNameMap) {
+        for (auto const& [name, trigger] : m_triggerNameMap) {
             auto& runtime = trigger->getRuntimeState();
-            if (runtime.state == TriggerExecutionState::DISABLED ||
-                trigger->getDefinition().conditions.empty()) {
+            if (runtime.state == TriggerExecutionState::DISABLED || trigger->getDefinition().conditions.empty()) {
                 continue;
             }
             // Legacy listeners latch isTriggered() directly; do not dispatch the
             // same activation twice through the new state machine.
-            if (trigger->isTriggered() && runtime.state == TriggerExecutionState::ARMED &&
-                runtime.fireCount == 0) {
+            if (trigger->isTriggered() && runtime.state == TriggerExecutionState::ARMED && runtime.fireCount == 0) {
                 continue;
             }
 
             bool const all = evaluateConditions(*trigger, now);
             if (runtime.state == TriggerExecutionState::ARMED) {
-                bool const rising = all && !runtime.previousAllTrue;
+                bool const rising       = all && !runtime.previousAllTrue;
                 runtime.previousAllTrue = all;
                 if (rising && now >= runtime.nextEligibleTime) {
                     TriggerActivation activation;
                     if (captureActivation(*trigger, activation)) {
-                        auto const & policy = trigger->getDefinition().policy;
+                        auto const & policy        = trigger->getDefinition().policy;
                         activation.executeAt       = activation.activationTime + policy.delayMs;
-                        runtime.pending             = activation;
-                        runtime.pendingExecuteTime  = activation.executeAt;
-                        runtime.state               = TriggerExecutionState::PENDING;
+                        runtime.pending            = activation;
+                        runtime.pendingExecuteTime = activation.executeAt;
+                        runtime.state              = TriggerExecutionState::PENDING;
                     }
                 }
             }
@@ -682,10 +747,9 @@ namespace FIFE
 
         dispatchDueTriggers(now);
 
-        for (auto const & [name, trigger] : m_triggerNameMap) {
+        for (auto const& [name, trigger] : m_triggerNameMap) {
             auto& runtime = trigger->getRuntimeState();
-            if (runtime.state == TriggerExecutionState::COOLDOWN &&
-                now >= runtime.nextEligibleTime) {
+            if (runtime.state == TriggerExecutionState::COOLDOWN && now >= runtime.nextEligibleTime) {
                 runtime.state           = TriggerExecutionState::ARMED;
                 runtime.previousAllTrue = false; // require a fresh rising edge
             }
@@ -706,15 +770,8 @@ namespace FIFE
 
     void TriggerManager::dispatchReadyBatch()
     {
-        if (m_dispatching) {
-            return;
-        }
-        m_dispatching = true;
-
         // Tasks 5+ snapshot the ready batch size here, run ordered actions in a
         // fixed batch and append newly queued activations for the next batch.
-
-        m_dispatching = false;
     }
 
     void TriggerManager::registerAction(std::string const & name, ITriggerAction* action)
@@ -741,16 +798,16 @@ namespace FIFE
     {
         std::vector<TriggerRuntimeSnapshot> snapshots;
         snapshots.reserve(m_triggerNameMap.size());
-        for (auto const & [name, trigger] : m_triggerNameMap) {
+        for (auto const& [name, trigger] : m_triggerNameMap) {
             TriggerRuntimeSnapshot snapshot;
-            snapshot.id = name;
+            snapshot.id                       = name;
             TriggerRuntimeState const & state = trigger->getRuntimeState();
-            snapshot.state              = state.state;
-            snapshot.fireCount          = state.fireCount;
-            snapshot.nextEligibleTime   = state.nextEligibleTime;
-            snapshot.pendingExecuteTime = state.pendingExecuteTime;
-            snapshot.previousAllTrue    = state.previousAllTrue;
-            snapshot.pending            = state.pending;
+            snapshot.state                    = state.state;
+            snapshot.fireCount                = state.fireCount;
+            snapshot.nextEligibleTime         = state.nextEligibleTime;
+            snapshot.pendingExecuteTime       = state.pendingExecuteTime;
+            snapshot.previousAllTrue          = state.previousAllTrue;
+            snapshot.pending                  = state.pending;
             snapshots.push_back(snapshot);
         }
         return snapshots;
@@ -765,12 +822,12 @@ namespace FIFE
                 continue;
             }
             TriggerRuntimeState& state = it->second->getRuntimeState();
-            state.state                 = snapshot.state;
-            state.fireCount             = snapshot.fireCount;
-            state.nextEligibleTime      = snapshot.nextEligibleTime;
-            state.pendingExecuteTime    = snapshot.pendingExecuteTime;
-            state.previousAllTrue       = snapshot.previousAllTrue;
-            state.pending               = snapshot.pending;
+            state.state                = snapshot.state;
+            state.fireCount            = snapshot.fireCount;
+            state.nextEligibleTime     = snapshot.nextEligibleTime;
+            state.pendingExecuteTime   = snapshot.pendingExecuteTime;
+            state.previousAllTrue      = snapshot.previousAllTrue;
+            state.pending              = snapshot.pending;
             if (snapshot.state == TriggerExecutionState::DISABLED && snapshot.fireCount > 0) {
                 it->second->markTriggered();
             }

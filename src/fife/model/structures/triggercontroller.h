@@ -13,12 +13,14 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
 // 3rd party library includes
 
 // FIFE includes
+#include "instance.h"
 #include "model/metamodel/modelcoords.h"
 #include "trigger.h"
 #include "util/base/fifeclass.h"
@@ -39,8 +41,8 @@ namespace FIFE
     struct FIFE_API TriggerRuntimeSnapshot
     {
             TriggerId id;
-            TriggerExecutionState state = TriggerExecutionState::ARMED;
-            std::uint32_t fireCount      = 0;
+            TriggerExecutionState state      = TriggerExecutionState::ARMED;
+            std::uint32_t fireCount          = 0;
             std::uint64_t nextEligibleTime   = 0;
             std::uint64_t pendingExecuteTime = 0;
             bool previousAllTrue             = false;
@@ -52,7 +54,7 @@ namespace FIFE
      *  You should never instantiate this class directly as Map does it
      *  when you create a new map.
      */
-    class FIFE_API TriggerManager : public FifeClass
+    class FIFE_API TriggerManager : public FifeClass, public InstanceDeleteListener
     {
         public:
             /** Constructor.
@@ -71,6 +73,10 @@ namespace FIFE
             /** Destructor.
              */
             ~TriggerManager() override;
+
+            //! InstanceDeleteListener: retire a tracked instance without
+            //! resetting its generation counter.
+            void onInstanceDeleted(Instance* instance) override;
 
             /** Creates a trigger.
              *
@@ -262,7 +268,7 @@ namespace FIFE
             /** Evaluates a trigger's condition specs against the current event
              *  batch. Exposed for deterministic tests; update() uses the same path.
              */
-            bool evaluateConditions(Trigger & trigger, std::uint64_t now);
+            bool evaluateConditions(Trigger& trigger, std::uint64_t now);
 
             /** Registers a named script action. The manager borrows the pointer;
              *  the caller keeps ownership.
@@ -285,8 +291,10 @@ namespace FIFE
         private:
             void dispatchReadyBatch();
             void dispatchDueTriggers(std::uint64_t now);
-            bool captureActivation(Trigger const & trigger, TriggerActivation & activation) const;
+            bool captureActivation(Trigger& trigger, TriggerActivation& activation);
             Instance* resolveInstance(std::string const & name) const;
+            Instance* resolveEntity(EntityRef const & ref, std::string const & name) const;
+            EntityRef entityRefFor(Instance* instance);
             void deferredDelete(std::string const & triggerName);
 
             static bool conditionMatches(
@@ -321,6 +329,14 @@ namespace FIFE
 
             //! Trigger deletions requested while dispatching are applied after the batch.
             std::vector<std::string> m_pendingDeletions;
+
+            //! Generational identity for instances seen by the manager.
+            struct TrackedEntity
+            {
+                    Instance* instance  = nullptr;
+                    uint32_t generation = 0;
+            };
+            std::unordered_map<fifeid_t, TrackedEntity> m_entityGenerations;
 
             //! Dispatch is never re-entered.
             bool m_dispatching = false;

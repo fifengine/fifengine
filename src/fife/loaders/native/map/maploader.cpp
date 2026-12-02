@@ -57,6 +57,8 @@ namespace FIFE
             static Logger log(LM_NATIVE_LOADERS);
             return log;
         }
+
+        constexpr int kTriggerSchemaVersion = 1;
     } // namespace
 
     MapLoader::MapLoader(Model* model, VFS* vfs, ImageManager* imageManager, RenderBackend* renderBackend) :
@@ -592,6 +594,17 @@ namespace FIFE
                     for (XML::Element const * triggerElements = root->FirstChildElement("triggers");
                          triggerElements != nullptr;
                          triggerElements = triggerElements->NextSiblingElement("triggers")) {
+                        int triggerVersion = 0; // missing = original schema
+                        triggerElements->QueryIntAttribute("version", &triggerVersion);
+                        if (triggerVersion > kTriggerSchemaVersion) {
+                            FL_WARN(
+                                _log(),
+                                std::format(
+                                    "MapLoader: trigger schema version {} is newer than supported version {}; "
+                                    "unknown fields will be ignored",
+                                    triggerVersion,
+                                    kTriggerSchemaVersion));
+                        }
                         TriggerController* triggerController = map->getTriggerController();
                         for (XML::Element const * triggerElement = triggerElements->FirstChildElement("trigger");
                              triggerElement != nullptr;
@@ -654,20 +667,20 @@ namespace FIFE
                                 }
                             }
                             auto& definition = trigger->getDefinition();
-                            int enabled = 1;
+                            int enabled      = 1;
                             triggerElement->QueryIntAttribute("enabled", &enabled);
                             definition.startEnabled = enabled != 0;
-                            int resetOnMapLoad = 0;
+                            int resetOnMapLoad      = 0;
                             triggerElement->QueryIntAttribute("reset_on_map_load", &resetOnMapLoad);
                             definition.resetOnMapLoad = resetOnMapLoad != 0;
 
-                            int once = 1;
+                            int once   = 1;
                             int repeat = 0;
                             triggerElement->QueryIntAttribute("once", &once);
                             triggerElement->QueryIntAttribute("repeat", &repeat);
                             definition.policy.firePolicy =
                                 (once == 0 || repeat != 0) ? TriggerFirePolicy::REPEAT : TriggerFirePolicy::ONCE;
-                            unsigned int delay = 0;
+                            unsigned int delay    = 0;
                             unsigned int cooldown = 0;
                             unsigned int maxFires = 0;
                             triggerElement->QueryUnsignedAttribute("delay", &delay);
@@ -676,7 +689,7 @@ namespace FIFE
                             definition.policy.delayMs    = delay;
                             definition.policy.cooldownMs = cooldown;
                             if (maxFires > 0) {
-                                definition.policy.maxFires = maxFires;
+                                definition.policy.maxFires   = maxFires;
                                 definition.policy.firePolicy = TriggerFirePolicy::REPEAT;
                             }
 
@@ -684,7 +697,7 @@ namespace FIFE
                                  conditionElement != nullptr;
                                  conditionElement = conditionElement->NextSiblingElement("condition")) {
                                 char const * type = XML::Attribute(conditionElement, "type");
-                                int conditionId = -1;
+                                int conditionId   = -1;
                                 conditionElement->QueryIntAttribute("id", &conditionId);
                                 if (type == nullptr && conditionId == -1) {
                                     FL_WARN(_log(), "MapLoader: trigger condition has neither type nor id; skipping");
@@ -718,13 +731,16 @@ namespace FIFE
                                 } else if (typeName == "script") {
                                     spec.type = TriggerConditionType::SCRIPT;
                                 } else {
-                                    FL_WARN(_log(), std::format("MapLoader: unknown trigger condition type '{}'; skipping", typeName));
+                                    FL_WARN(
+                                        _log(),
+                                        std::format(
+                                            "MapLoader: unknown trigger condition type '{}'; skipping", typeName));
                                     continue;
                                 }
 
-                                char const * subject = XML::Attribute(conditionElement, "subject");
+                                char const * subject  = XML::Attribute(conditionElement, "subject");
                                 char const * instance = XML::Attribute(conditionElement, "instance");
-                                char const * target = XML::Attribute(conditionElement, "target");
+                                char const * target   = XML::Attribute(conditionElement, "target");
                                 spec.subjectName = subject != nullptr ? subject : (instance != nullptr ? instance : "");
                                 spec.targetName  = target != nullptr ? target : "";
                                 if (XML::Attribute(conditionElement, "radius") != nullptr) {
@@ -740,18 +756,18 @@ namespace FIFE
                                 }
                                 int timerRepeat = 0;
                                 conditionElement->QueryIntAttribute("repeat", &timerRepeat);
-                                spec.timerRepeat = timerRepeat != 0;
+                                spec.timerRepeat     = timerRepeat != 0;
                                 char const * handler = XML::Attribute(conditionElement, "handler");
-                                spec.scriptHandler = handler != nullptr ? handler : "";
-                                char const * layer = XML::Attribute(conditionElement, "layer");
-                                spec.layerName = layer != nullptr ? layer : "";
-                                double x = 0.0;
-                                double y = 0.0;
-                                double z = 0.0;
+                                spec.scriptHandler   = handler != nullptr ? handler : "";
+                                char const * layer   = XML::Attribute(conditionElement, "layer");
+                                spec.layerName       = layer != nullptr ? layer : "";
+                                double x             = 0.0;
+                                double y             = 0.0;
+                                double z             = 0.0;
                                 conditionElement->QueryDoubleAttribute("x", &x);
                                 conditionElement->QueryDoubleAttribute("y", &y);
                                 conditionElement->QueryDoubleAttribute("z", &z);
-                                spec.point = ExactModelCoordinate(x, y, z);
+                                spec.point    = ExactModelCoordinate(x, y, z);
                                 spec.usePoint = spec.type == TriggerConditionType::DISTANCE && spec.targetName.empty();
                                 trigger->addConditionSpec(spec);
                             }

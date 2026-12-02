@@ -40,7 +40,7 @@ def test_trigger_map_round_trip(shared_engine):
     model = shared_engine.getModel()
     source = _write_map(
         "trigger_roundtrip",
-        """<triggers>
+        """<triggers version="1">
              <trigger name="guard" once="1" cooldown="1000" delay="0">
                <condition type="distance" subject="player" target="player" radius="2.5"/>
                <condition type="timer" interval="500" repeat="0"/>
@@ -61,8 +61,10 @@ def test_trigger_map_round_trip(shared_engine):
 
         saver = fife.createDefaultMapSaver(model, shared_engine.getImageManager())
         saver.save(m, str(saved), IMPORTS)
-        assert 'type="distance"' in saved.read_text()
-        assert 'type="timer"' in saved.read_text()
+        saved_text = saved.read_text()
+        assert '<triggers version="1"' in saved_text
+        assert 'type="distance"' in saved_text
+        assert 'type="timer"' in saved_text
         assert "<action " in saved.read_text()
 
         model.deleteMap(m)

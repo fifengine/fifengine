@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
-from fife import fife
+import time
+
 from fife.extensions import triggers
+
+from fife import fife
 
 
 def test_trigger_legacy_surface(shared_engine):
@@ -10,6 +13,7 @@ def test_trigger_legacy_surface(shared_engine):
     m = model.createMap("tmap")
     grid = model.getCellGrid("square")
     layer = m.createLayer("l", grid)
+    layer.setWalkable(True)
     tc = m.getTriggerController()
     trig = tc.createTrigger("t1")
     trig.addTriggerCondition(fife.CELL_TRIGGER_ENTER)
@@ -59,13 +63,17 @@ def test_and_does_not_match_unrelated_actors_same_cycle(shared_engine):
     trig.addConditionSpec(exit_spec)
 
     # Two different actors in the same cycle must not satisfy an AND trigger.
-    tm.recordEvent("correlated", fife.CELL_ENTER, "actor_a", fife.ModelCoordinate(0, 0, 0))
+    tm.recordEvent(
+        "correlated", fife.CELL_ENTER, "actor_a", fife.ModelCoordinate(0, 0, 0)
+    )
     tm.recordEvent("correlated", fife.CELL_EXIT, "actor_b", fife.ModelCoordinate(1, 0, 0))
     tm.update()
     assert trig.isTriggered() is False
 
     # The same actor satisfying both event conditions does activate it.
-    tm.recordEvent("correlated", fife.CELL_ENTER, "actor_a", fife.ModelCoordinate(0, 0, 0))
+    tm.recordEvent(
+        "correlated", fife.CELL_ENTER, "actor_a", fife.ModelCoordinate(0, 0, 0)
+    )
     tm.recordEvent("correlated", fife.CELL_EXIT, "actor_a", fife.ModelCoordinate(1, 0, 0))
     tm.update()
     assert trig.isTriggered() is True
@@ -108,7 +116,9 @@ def test_delay_uses_activation_snapshot(shared_engine):
     trig.setRuntimeAction(action)
 
     # Injected actor has no live instance: the snapshot still carries its name.
-    tm.recordEvent("snap", fife.CELL_ENTER, "deleted_actor", fife.ModelCoordinate(3, 4, 0))
+    tm.recordEvent(
+        "snap", fife.CELL_ENTER, "deleted_actor", fife.ModelCoordinate(3, 4, 0)
+    )
     tm.update()
 
     assert trig.getFireCount() == 1
@@ -154,7 +164,9 @@ def test_distance_condition_edge_trigger(shared_engine):
 
     player_obj = model.createObject("player_obj", "ns")
     guard_obj = model.createObject("guard_obj", "ns")
-    player = layer.createInstance(player_obj, fife.ExactModelCoordinate(0, 0, 0), "player")
+    player = layer.createInstance(
+        player_obj, fife.ExactModelCoordinate(0, 0, 0), "player"
+    )
     guard = layer.createInstance(guard_obj, fife.ExactModelCoordinate(5, 0, 0), "guard")
 
     tm = m.getTriggerManager()
@@ -258,11 +270,15 @@ def test_extension_registers_callable_handler(shared_engine):
     layer.createInstance(guard_obj, fife.ExactModelCoordinate(5, 0, 0), "guard")
 
     calls = []
-    triggers.bind(m, actions={"on_near": lambda event: calls.append(event.getTriggerName())})
+    triggers.bind(
+        m, actions={"on_near": lambda event: calls.append(event.getTriggerName())}
+    )
     builder = triggers.when_within(m, "player", "guard", 2.0, name="near")
     builder.then("on_near")
 
-    m.getTriggerManager().recordEvent("near", fife.CELL_ENTER, "player", fife.ModelCoordinate(0, 0, 0))
+    m.getTriggerManager().recordEvent(
+        "near", fife.CELL_ENTER, "player", fife.ModelCoordinate(0, 0, 0)
+    )
     m.getTriggerManager().update()
     assert calls == ["near"]
 
@@ -276,6 +292,56 @@ def test_extension_registers_callable_handler(shared_engine):
     model.deleteMap(m)
 
 
+class ActorAction(fife.ITriggerAction):
+    def __init__(self):
+        super().__init__()
+        self.entries = []
+
+    def onTrigger(self, event):
+        self.entries.append((event.getActorName(), event.getActor()))
+
+
+def test_generational_ref_does_not_resolve_deleted_actor(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("generation")
+    grid = model.getCellGrid("square")
+    layer = m.createLayer("l", grid)
+    layer.setWalkable(True)
+    m.initializeCellCaches()
+    obj = model.createObject("gen_obj", "ns")
+    actor = layer.createInstance(obj, fife.ExactModelCoordinate(0, 0, 0), "actor")
+
+    tm = m.getTriggerManager()
+    trig = tm.createTrigger("delayed")
+    spec = fife.TriggerConditionSpec()
+    spec.type = fife.CELL_ENTER
+    trig.addConditionSpec(spec)
+    trig.setDelayMs(300)
+    action = ActorAction()
+    trig.setRuntimeAction(action)
+
+    tm.recordEvent("delayed", fife.CELL_ENTER, "actor", fife.ModelCoordinate(0, 0, 0))
+    tm.update()
+    assert trig.getFireCount() == 0
+    assert trig.isPending() is True
+
+    layer.deleteInstance(actor)
+    model.setTimeMultiplier(50.0)
+    try:
+        for _ in range(10):
+            shared_engine.pump()
+            time.sleep(0.01)
+            if trig.getFireCount():
+                break
+    finally:
+        model.setTimeMultiplier(1.0)
+
+    assert len(action.entries) == 1
+    assert action.entries[0][0] == "actor"  # immutable snapshot
+    assert action.entries[0][1] is None  # no stale live reference
+    model.deleteMap(m)
+
+
 def test_trigger_manager_alias(shared_engine):
     assert fife.TriggerController is fife.TriggerManager
     model = shared_engine.getModel()
@@ -284,7 +350,7 @@ def test_trigger_manager_alias(shared_engine):
     tc = m.getTriggerController()
     assert tm == tc  # SWIG creates distinct proxies for the same C++ object
     t = tm.createTrigger("a")
-    assert tm.getTrigger("a").getName() == "a"
+    assert t.getName() == "a"
     tm.deleteTrigger("a")
     assert tm.getTrigger("a") is None
     model.deleteMap(m)

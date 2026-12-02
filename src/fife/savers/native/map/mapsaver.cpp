@@ -46,25 +46,27 @@ namespace FIFE
             return log;
         }
 
+        constexpr int kTriggerSchemaVersion = 1;
+
         char const * conditionTypeName(TriggerConditionType type)
         {
             switch (type) {
-                case TriggerConditionType::CELL_ENTER:
-                    return "cell_enter";
-                case TriggerConditionType::CELL_EXIT:
-                    return "cell_exit";
-                case TriggerConditionType::CELL_BLOCKING_CHANGE:
-                    return "blocking_change";
-                case TriggerConditionType::INSTANCE_CHANGE:
-                    return "instance_change";
-                case TriggerConditionType::INSTANCE_DELETE:
-                    return "instance_delete";
-                case TriggerConditionType::DISTANCE:
-                    return "distance";
-                case TriggerConditionType::TIMER:
-                    return "timer";
-                case TriggerConditionType::SCRIPT:
-                    return "script";
+            case TriggerConditionType::CELL_ENTER:
+                return "cell_enter";
+            case TriggerConditionType::CELL_EXIT:
+                return "cell_exit";
+            case TriggerConditionType::CELL_BLOCKING_CHANGE:
+                return "blocking_change";
+            case TriggerConditionType::INSTANCE_CHANGE:
+                return "instance_change";
+            case TriggerConditionType::INSTANCE_DELETE:
+                return "instance_delete";
+            case TriggerConditionType::DISTANCE:
+                return "distance";
+            case TriggerConditionType::TIMER:
+                return "timer";
+            case TriggerConditionType::SCRIPT:
+                return "script";
             }
             return "unknown";
         }
@@ -362,18 +364,17 @@ namespace FIFE
         if (!triggers.empty()) {
             // add triggers tag to document
             XML::Element* triggersElement = doc.NewElement("triggers");
+            triggersElement->SetAttribute("version", kTriggerSchemaVersion);
             mapElement->InsertEndChild(triggersElement);
             for (auto& trigger : triggers) {
                 // add trigger tag to document
                 XML::Element* triggerElement = doc.NewElement("trigger");
-                auto const & definition = trigger->getDefinition();
+                auto const & definition      = trigger->getDefinition();
                 triggerElement->SetAttribute("name", trigger->getName().c_str());
                 triggerElement->SetAttribute("enabled", definition.startEnabled);
                 triggerElement->SetAttribute("reset_on_map_load", definition.resetOnMapLoad);
-                triggerElement->SetAttribute(
-                    "once", definition.policy.firePolicy == TriggerFirePolicy::ONCE);
-                triggerElement->SetAttribute(
-                    "repeat", definition.policy.firePolicy == TriggerFirePolicy::REPEAT);
+                triggerElement->SetAttribute("once", definition.policy.firePolicy == TriggerFirePolicy::ONCE);
+                triggerElement->SetAttribute("repeat", definition.policy.firePolicy == TriggerFirePolicy::REPEAT);
                 triggerElement->SetAttribute("delay", definition.policy.delayMs);
                 triggerElement->SetAttribute("cooldown", definition.policy.cooldownMs);
                 if (definition.policy.maxFires.has_value()) {

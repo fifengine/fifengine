@@ -227,66 +227,66 @@ namespace FIFE
         // them; the old listener path remains for backwards compatibility.
         TriggerConditionSpec spec;
         switch (type) {
-            case CELL_TRIGGER_ENTER:
-                spec.type = TriggerConditionType::CELL_ENTER;
-                break;
-            case CELL_TRIGGER_EXIT:
-                spec.type = TriggerConditionType::CELL_EXIT;
-                break;
-            case CELL_TRIGGER_BLOCKING_CHANGE:
-                spec.type = TriggerConditionType::CELL_BLOCKING_CHANGE;
-                break;
-            case INSTANCE_TRIGGER_DELETE:
-                spec.type = TriggerConditionType::INSTANCE_DELETE;
-                break;
-            case INSTANCE_TRIGGER_LOCATION:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_LOC);
-                break;
-            case INSTANCE_TRIGGER_ROTATION:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_ROTATION);
-                break;
-            case INSTANCE_TRIGGER_SPEED:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_SPEED);
-                break;
-            case INSTANCE_TRIGGER_ACTION:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_ACTION);
-                break;
-            case INSTANCE_TRIGGER_TIME_MULTIPLIER:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_TIME_MULTIPLIER);
-                break;
-            case INSTANCE_TRIGGER_SAYTEXT:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_SAYTEXT);
-                break;
-            case INSTANCE_TRIGGER_BLOCK:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_BLOCK);
-                break;
-            case INSTANCE_TRIGGER_CELL:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_CELL);
-                break;
-            case INSTANCE_TRIGGER_TRANSPARENCY:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_TRANSPARENCY);
-                break;
-            case INSTANCE_TRIGGER_VISIBLE:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_VISIBLE);
-                break;
-            case INSTANCE_TRIGGER_STACKPOS:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_STACKPOS);
-                break;
-            case INSTANCE_TRIGGER_VISUAL:
-                spec.type = TriggerConditionType::INSTANCE_CHANGE;
-                spec.changeMask = static_cast<std::uint32_t>(ICHANGE_VISUAL);
-                break;
+        case CELL_TRIGGER_ENTER:
+            spec.type = TriggerConditionType::CELL_ENTER;
+            break;
+        case CELL_TRIGGER_EXIT:
+            spec.type = TriggerConditionType::CELL_EXIT;
+            break;
+        case CELL_TRIGGER_BLOCKING_CHANGE:
+            spec.type = TriggerConditionType::CELL_BLOCKING_CHANGE;
+            break;
+        case INSTANCE_TRIGGER_DELETE:
+            spec.type = TriggerConditionType::INSTANCE_DELETE;
+            break;
+        case INSTANCE_TRIGGER_LOCATION:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_LOC);
+            break;
+        case INSTANCE_TRIGGER_ROTATION:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_ROTATION);
+            break;
+        case INSTANCE_TRIGGER_SPEED:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_SPEED);
+            break;
+        case INSTANCE_TRIGGER_ACTION:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_ACTION);
+            break;
+        case INSTANCE_TRIGGER_TIME_MULTIPLIER:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_TIME_MULTIPLIER);
+            break;
+        case INSTANCE_TRIGGER_SAYTEXT:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_SAYTEXT);
+            break;
+        case INSTANCE_TRIGGER_BLOCK:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_BLOCK);
+            break;
+        case INSTANCE_TRIGGER_CELL:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_CELL);
+            break;
+        case INSTANCE_TRIGGER_TRANSPARENCY:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_TRANSPARENCY);
+            break;
+        case INSTANCE_TRIGGER_VISIBLE:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_VISIBLE);
+            break;
+        case INSTANCE_TRIGGER_STACKPOS:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_STACKPOS);
+            break;
+        case INSTANCE_TRIGGER_VISUAL:
+            spec.type       = TriggerConditionType::INSTANCE_CHANGE;
+            spec.changeMask = static_cast<std::uint32_t>(ICHANGE_VISUAL);
+            break;
         }
         addConditionSpec(spec);
     }
@@ -657,6 +657,8 @@ namespace FIFE
             EntityRef ref;
             if (instance != nullptr) {
                 ref.id = instance->getId();
+                // The manager assigns the real generation when an activation is
+                // captured; specs are serializable descriptors, not snapshots.
                 ref.generation = 1;
             }
             return ref;

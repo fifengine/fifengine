@@ -7,8 +7,8 @@
 import os
 import uuid
 
-from fife.extensions.serializers.simplexml import SimpleXMLSerializer
 from fife.extensions import triggers
+from fife.extensions.serializers.simplexml import SimpleXMLSerializer
 
 from fife import fife
 from scripts.actors.baseactor import Actor

@@ -58,7 +58,7 @@ class _Registry:
 
 
 # Keyed by manager id; keeps directors alive for as long as C++ borrows them.
-_REGISTRIES = {}
+_REGISTRIES: dict[int, list] = {}
 
 
 def _manager(map_obj):
@@ -115,19 +115,54 @@ class TriggerBuilder:
         self.trigger = trigger
 
     def delay(self, milliseconds):
+        """Set the trigger delay in milliseconds.
+
+        Args:
+            milliseconds: The delay duration in milliseconds.
+
+        Returns
+        -------
+            self, for method chaining.
+        """
         self.trigger.setDelayMs(int(milliseconds))
         return self
 
     def cooldown(self, milliseconds):
+        """Set the trigger cooldown in milliseconds.
+
+        Args:
+            milliseconds: The cooldown duration in milliseconds.
+
+        Returns
+        -------
+            self, for method chaining.
+        """
         self.trigger.setCooldownMs(int(milliseconds))
         return self
 
     def max_fires(self, count):
+        """Set the maximum number of times the trigger can fire.
+
+        Args:
+            count: The maximum number of fires allowed.
+
+        Returns
+        -------
+            self, for method chaining.
+        """
         self.trigger.setMaxFires(int(count))
         return self
 
     def then(self, handler):
-        """Attach an action by registered name or Python callable."""
+        """Attach an action by registered name or Python callable.
+
+        Args:
+            handler: A Python callable or a registered action name.
+
+        Returns
+        -------
+            self, for method chaining.
+        """
         if callable(handler):
             name = f"py_action_{uuid.uuid4().hex}"
             bind(self._map, actions={name: handler})
@@ -140,7 +175,19 @@ class TriggerBuilder:
 
 
 def when_within(map_obj, subject, target, radius, name=None):
-    """Build a trigger that fires when ``subject`` is within ``radius`` of ``target``."""
+    """Build a trigger that fires when ``subject`` is within ``radius`` of ``target``.
+
+    Args:
+        map_obj: The map object.
+        subject: The subject instance.
+        target: The target instance.
+        radius: The radius within which the subject must be.
+        name: Optional trigger name.
+
+    Returns
+    -------
+        A TriggerBuilder instance configured with a distance condition.
+    """
     trigger = _manager(map_obj).createTrigger(name or f"distance_{uuid.uuid4().hex}")
     subject_instance = _find_instance(map_obj, subject)
     target_instance = _find_instance(map_obj, target)
@@ -149,7 +196,17 @@ def when_within(map_obj, subject, target, radius, name=None):
 
 
 def after(map_obj, interval_ms, name=None):
-    """Build a trigger that fires once after ``interval_ms`` of map game time."""
+    """Build a trigger that fires once after ``interval_ms`` of map game time.
+
+    Args:
+        map_obj: The map object.
+        interval_ms: The interval in milliseconds after which the trigger fires.
+        name: Optional trigger name.
+
+    Returns
+    -------
+        A TriggerBuilder instance configured with a timer condition.
+    """
     trigger = _manager(map_obj).createTrigger(name or f"timer_{uuid.uuid4().hex}")
     trigger.addTimerCondition(int(interval_ms), False)
     return TriggerBuilder(map_obj, trigger)

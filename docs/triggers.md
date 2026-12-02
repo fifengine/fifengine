@@ -65,7 +65,7 @@ profiling.
 Map XML stores the definition only; runtime state belongs in save-game data.
 
 ```xml
-<triggers>
+<triggers version="1">
   <trigger name="guard_greeting" once="1" cooldown="2000" delay="0">
     <condition type="distance" subject="player" target="guard" radius="2.5"/>
     <condition type="timer" interval="500" repeat="0"/>
@@ -77,6 +77,10 @@ Map XML stores the definition only; runtime state belongs in save-game data.
 Legacy `<condition id="N"/>` values are still accepted. The saver writes the
 new string form. Multiple `<condition>` elements are ANDed; multiple
 `<action>` elements run in document order.
+
+`<triggers version="1">` identifies the current trigger schema. A missing
+`version` is treated as the original schema; a newer version is loaded with a
+warning and unknown fields are ignored.
 
 ## Save-game state
 
