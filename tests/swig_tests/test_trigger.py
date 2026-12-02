@@ -188,6 +188,62 @@ def test_timer_condition_uses_map_game_time(shared_engine):
     model.deleteMap(m)
 
 
+class TrueCondition(fife.IScriptCondition):
+    def __init__(self):
+        super().__init__()
+        self.polls = 0
+
+    def poll(self, trigger):
+        self.polls += 1
+        return True
+
+
+def test_script_condition_is_opt_in(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("script_cond")
+    tm = m.getTriggerManager()
+    cond = TrueCondition()
+    tm.registerCondition("quest_done", cond)
+
+    plain = tm.createTrigger("plain")
+    c1 = fife.TriggerConditionSpec()
+    c1.type = fife.CELL_ENTER
+    plain.addConditionSpec(c1)
+
+    scripted = tm.createTrigger("scripted")
+    c2 = fife.TriggerConditionSpec()
+    c2.type = fife.SCRIPT
+    c2.scriptHandler = "quest_done"
+    scripted.addConditionSpec(c2)
+
+    tm.update()
+    assert cond.polls == 1  # only the opted-in trigger polls Python
+    assert scripted.isTriggered() is True
+    assert plain.isTriggered() is False
+    model.deleteMap(m)
+
+
+def test_named_action_handler_runs(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("named_action")
+    tm = m.getTriggerManager()
+    action = RecordingAction()
+    tm.registerAction("on_near", action)
+
+    trig = tm.createTrigger("named")
+    spec = fife.TriggerConditionSpec()
+    spec.type = fife.CELL_ENTER
+    trig.addConditionSpec(spec)
+    action_spec = fife.TriggerActionSpec()
+    action_spec.handler = "on_near"
+    trig.addActionSpec(action_spec)
+
+    tm.recordEvent("named", fife.CELL_ENTER, "actor", fife.ModelCoordinate(0, 0, 0))
+    tm.update()
+    assert len(action.events) == 1
+    model.deleteMap(m)
+
+
 def test_trigger_manager_alias(shared_engine):
     assert fife.TriggerController is fife.TriggerManager
     model = shared_engine.getModel()

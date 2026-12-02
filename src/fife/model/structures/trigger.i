@@ -45,6 +45,14 @@ namespace FIFE {
 
 	class TriggerEvent;
 
+	%feature("director") IScriptCondition;
+	class IScriptCondition {
+	public:
+		virtual ~IScriptCondition() {};
+		virtual bool poll(Trigger& trigger) = 0;
+		virtual void reset();
+	};
+
 	%feature("director") ITriggerAction;
 	class ITriggerAction {
 	public:
@@ -63,6 +71,8 @@ namespace FIFE {
 		const std::string& getActorName() const;
 		const std::string& getSourceName() const;
 		const std::string& getEventLayerName() const;
+		const ExactModelCoordinate& getEventPosition() const;
+		const ModelCoordinate& getEventCell() const;
 		TriggerConditionType getReason() const;
 		unsigned int getConditionIndex() const;
 		unsigned long long getActivationTime() const;
@@ -112,6 +122,11 @@ namespace FIFE {
 		std::string scriptHandler;
 	};
 
+	%feature("docstring") Trigger::reset "Re-arm a trigger: clear the fired flag, fire count and any pending activation.";
+	%feature("docstring") Trigger::setDelayMs "Set the map-game-time delay between activation and execution (milliseconds).";
+	%feature("docstring") Trigger::setCooldownMs "Set the map-game-time cooldown after the action list completes (milliseconds).";
+	%feature("docstring") Trigger::setMaxFires "Set the maximum number of executions; 0 means unlimited.";
+
 	class Trigger : public FifeClass {
 	public:
 		virtual ~Trigger();
@@ -142,7 +157,14 @@ namespace FIFE {
 		bool isPending() const;
 		void setRuntimeAction(ITriggerAction* action);
 		void setDelayMs(unsigned int delayMs);
+		unsigned int getDelayMs() const;
 		void setCooldownMs(unsigned int cooldownMs);
+		unsigned int getCooldownMs() const;
+		void setMaxFires(unsigned int maxFires);
+		unsigned int getMaxFires() const;
+		void setStartEnabled(bool enabled);
+		bool isStartEnabled() const;
+		TriggerExecutionState getExecutionState() const;
 		void removeTriggerCondition(TriggerCondition type);
 		void enableForInstance(Instance* instance);
 		const std::vector<Instance*>& getEnabledInstances();
@@ -163,6 +185,10 @@ namespace FIFE {
 		Trigger();
 		Trigger(const std::string& name);
 	};
+
+	%feature("docstring") TriggerManager::update "Evaluate triggers once per simulation step and dispatch due activations at a safe boundary.";
+	%feature("docstring") TriggerManager::registerAction "Register a named ITriggerAction handler. The manager borrows the pointer; keep it alive.";
+	%feature("docstring") TriggerManager::registerCondition "Register a named IScriptCondition handler. Polling is opt-in per trigger.";
 
 	class TriggerManager : public FifeClass {
 	public:
@@ -190,6 +216,10 @@ namespace FIFE {
 		std::vector<Trigger*> getAllTriggers();
 		std::vector<std::string> getAllTriggerNames();
 		void update();
+		void registerAction(const std::string& name, ITriggerAction* action);
+		void unregisterAction(const std::string& name);
+		void registerCondition(const std::string& name, IScriptCondition* condition);
+		void unregisterCondition(const std::string& name);
 		void recordEvent(const std::string& triggerId, TriggerConditionType type, const std::string& actorName, const ModelCoordinate& cell);
 		size_t getEventBatchCount() const;
 		void clearEventBatch();
