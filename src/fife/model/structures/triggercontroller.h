@@ -262,7 +262,7 @@ namespace FIFE
             /** Evaluates a trigger's condition specs against the current event
              *  batch. Exposed for deterministic tests; update() uses the same path.
              */
-            bool evaluateConditions(Trigger const & trigger) const;
+            bool evaluateConditions(Trigger & trigger, std::uint64_t now);
 
             /** Registers a named script action. The manager borrows the pointer;
              *  the caller keeps ownership.
