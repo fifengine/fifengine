@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 from fife import fife
+from fife.extensions import triggers
 
 
 def test_trigger_legacy_surface(shared_engine):
@@ -241,6 +242,37 @@ def test_named_action_handler_runs(shared_engine):
     tm.recordEvent("named", fife.CELL_ENTER, "actor", fife.ModelCoordinate(0, 0, 0))
     tm.update()
     assert len(action.events) == 1
+    model.deleteMap(m)
+
+
+def test_extension_registers_callable_handler(shared_engine):
+    model = shared_engine.getModel()
+    m = model.createMap("extension")
+    grid = model.getCellGrid("square")
+    layer = m.createLayer("l", grid)
+    layer.setWalkable(True)
+    m.initializeCellCaches()
+    player_obj = model.createObject("ext_player", "ns")
+    guard_obj = model.createObject("ext_guard", "ns")
+    layer.createInstance(player_obj, fife.ExactModelCoordinate(4, 0, 0), "player")
+    layer.createInstance(guard_obj, fife.ExactModelCoordinate(5, 0, 0), "guard")
+
+    calls = []
+    triggers.bind(m, actions={"on_near": lambda event: calls.append(event.getTriggerName())})
+    builder = triggers.when_within(m, "player", "guard", 2.0, name="near")
+    builder.then("on_near")
+
+    m.getTriggerManager().recordEvent("near", fife.CELL_ENTER, "player", fife.ModelCoordinate(0, 0, 0))
+    m.getTriggerManager().update()
+    assert calls == ["near"]
+
+    timer_calls = []
+    triggers.after(m, 0, name="later").then(lambda event: timer_calls.append("timer"))
+    m.getTriggerManager().update()
+    m.getTriggerManager().update()
+    assert timer_calls == ["timer"]
+
+    triggers.unbind(m)
     model.deleteMap(m)
 
 

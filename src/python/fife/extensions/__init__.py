@@ -11,6 +11,7 @@ __all__ = [
     "fifelog",
     "pythonize",
     "savers",
+    "triggers",
     "loaders",
     "pychan",
 ]
@@ -29,4 +30,5 @@ with contextlib.suppress(Exception):
         pychan,
         pythonize,
         savers,
+        triggers,
     )
