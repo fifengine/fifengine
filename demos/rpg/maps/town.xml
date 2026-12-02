@@ -159,4 +159,12 @@
   </layer>
   <camera ref_cell_height="32" zoom="1.0" rotation="45.0" ref_cell_width="64" id="camera1" tilt="-60.0">
 	</camera>
+  <triggers>
+    <!-- Demonstrates the #239 trigger system: walk within 2 tiles of Quiller
+         to fire a deferred, named script action once. -->
+    <trigger name="quiller_greeting" once="1" delay="250">
+      <condition type="distance" subject="player" target="Quiller" radius="2.0"/>
+      <action type="script" handler="quiller_greeting"/>
+    </trigger>
+  </triggers>
 </map>
