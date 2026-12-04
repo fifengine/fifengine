@@ -175,12 +175,16 @@ def test_distance_condition_edge_trigger(shared_engine):
 
     tm.update()
     assert trig.isTriggered() is False
+    baseline = tm.getDistanceEvaluationCount()
+    tm.update()
+    assert tm.getDistanceEvaluationCount() == baseline
 
     loc = fife.Location(layer)
     loc.setExactLayerCoordinates(fife.ExactModelCoordinate(4, 0, 0))
     player.setLocation(loc)
     tm.update()
     assert trig.isTriggered() is True
+    assert tm.getDistanceEvaluationCount() == baseline + 1
     model.deleteMap(m)
 
 

@@ -222,6 +222,7 @@ namespace FIFE {
 		void unregisterCondition(const std::string& name);
 		void recordEvent(const std::string& triggerId, TriggerConditionType type, const std::string& actorName, const ModelCoordinate& cell);
 		size_t getEventBatchCount() const;
+		unsigned long long getDistanceEvaluationCount() const;
 		void clearEventBatch();
 		std::vector<TriggerRuntimeSnapshot> exportRuntimeState() const;
 		void importRuntimeState(const std::vector<TriggerRuntimeSnapshot>& snapshots);
