@@ -208,6 +208,19 @@ namespace FIFE
             bool timerConsumed    = false;
             bool timerInitialized = false;
             std::uint64_t nextDue = 0;
+
+            //! Cached DISTANCE evaluation: recompute only when the spec or a
+            //! watched instance actually changes (see TriggerManager's change
+            //! listener). subject/target above double as the resolved pointers.
+            bool distanceInitialized = false;
+            std::string distanceSubjectName;
+            std::string distanceTargetName;
+            bool distanceUsePoint = false;
+            double distanceRadius = 0.0;
+            ExactModelCoordinate distancePoint{};
+            ExactModelCoordinate lastSubjectCoords{};
+            ExactModelCoordinate lastTargetCoords{};
+            Layer* lastSubjectLayer = nullptr;
     };
 
     struct TriggerRuntimeState

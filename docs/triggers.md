@@ -52,13 +52,21 @@ ARMED -> PENDING -> EXECUTING -> COOLDOWN -> ARMED
 |---|---|
 | `cell_enter`, `cell_exit`, `blocking_change` | existing cell change events |
 | `instance_change`, `instance_delete` | existing instance change/delete events |
-| `distance` | C++ squared-distance check, re-armed when leaving the radius |
+| `distance` | C++ squared-distance check, cached and recomputed only when a watched instance moves |
 | `timer` | map game time due-time check; respects pause and time multiplier |
 | `script` | opt-in `IScriptCondition::poll()` once per trigger per step |
 
 Script conditions are the only path that calls Python every step. The manager
 exposes `getEventBatchCount()` and `getPendingActivationCount()` for
-profiling.
+profiling. For C++ profiling, `getDistanceEvaluationCount()` counts actual
+distance narrow-phase evaluations; it stays flat while watched subjects and
+targets do not move. Distance conditions subscribe to instance change
+notifications, so a movement is visible to the same update cycle. A subject
+movement is resolved with one spatial query (the layer's `InstanceTree`, plus a
+cell map for static points) that discovers only nearby watches; watches already
+inside the radius are always rechecked so leaving it is detected. Callers that
+invoke `update()` directly without an engine pump remain correct via a
+coordinate check.
 
 ## Map XML
 

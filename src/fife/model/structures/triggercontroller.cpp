@@ -22,6 +22,7 @@
 #include "instance.h"
 #include "layer.h"
 #include "map.h"
+#include "model/metamodel/grids/cellgrid.h"
 #include "model/metamodel/modelcoords.h"
 #include "trigger.h"
 #include "util/log/logger.h"
@@ -64,6 +65,7 @@ namespace FIFE
 
     TriggerManager::~TriggerManager()
     {
+        clearDistanceWatches();
         for (auto& [id, tracked] : m_entityGenerations) {
             if (tracked.instance != nullptr) {
                 tracked.instance->removeDeleteListener(this);
@@ -81,6 +83,61 @@ namespace FIFE
             // Keep the generation so a recycled numeric id cannot match an old
             // snapshot; only the live pointer becomes invalid.
             it->second.instance = nullptr;
+        }
+
+        // A watched instance can be a subject or a target of several conditions.
+        // Drop the cached pointers so the next evaluation re-resolves by name.
+        auto const clearFor = [this, instance](auto& roleMap) {
+            auto const mapIt = roleMap.find(instance);
+            if (mapIt == roleMap.end()) {
+                return;
+            }
+            for (auto const & key : mapIt->second) {
+                m_dirtyDistances.insert(key);
+                auto const triggerIt = m_triggerNameMap.find(key.first);
+                if (triggerIt != m_triggerNameMap.end()) {
+                    auto& states = triggerIt->second->getRuntimeState().conditionState;
+                    if (key.second < states.size()) {
+                        auto& state = states.at(key.second);
+                        if (state.subject == instance) {
+                            state.subject = nullptr;
+                        }
+                        if (state.target == instance) {
+                            state.target = nullptr;
+                        }
+                        state.distanceInitialized = false;
+                    }
+                }
+                unregisterDistanceWatchInfo(key);
+            }
+            // The instance is being destroyed: do not call removeChangeListener.
+            roleMap.erase(mapIt);
+        };
+        clearFor(m_subjectWatches);
+        clearFor(m_targetWatches);
+        m_movedSubjects.erase(instance);
+        m_subjectMaxRadius.erase(instance);
+    }
+
+    void TriggerManager::onInstanceChanged(Instance* instance, InstanceChangeInfo info)
+    {
+        if (instance == nullptr || (info & (ICHANGE_LOC | ICHANGE_CELL)) == 0) {
+            return;
+        }
+        m_listenerDrivenCycle = true;
+        // A target movement is exact: dirty every condition using this instance
+        // as its target. This is independent of how many conditions use it as a
+        // subject, which is the case the spatial discovery optimizes.
+        auto const targetIt = m_targetWatches.find(instance);
+        if (targetIt != m_targetWatches.end()) {
+            for (auto const & key : targetIt->second) {
+                m_dirtyDistances.insert(key);
+            }
+        }
+        // Subject movement is resolved in one spatial query per subject, after
+        // Layer::update() has finished moving instances.
+        if (m_subjectWatches.find(instance) != m_subjectWatches.end()) {
+            m_movedSubjects.insert(instance);
         }
     }
 
@@ -106,6 +163,304 @@ namespace FIFE
         tracked.instance = instance;
         ref.generation   = tracked.generation;
         return ref;
+    }
+
+    void TriggerManager::subscribeDistanceInstance(Instance* instance, DistanceWatchKey const & key, bool isSubject)
+    {
+        if (instance == nullptr) {
+            return;
+        }
+        bool const hadSubject = m_subjectWatches.find(instance) != m_subjectWatches.end();
+        bool const hadTarget  = m_targetWatches.find(instance) != m_targetWatches.end();
+        if (!hadSubject && !hadTarget) {
+            // Register exactly once per instance, across both roles.
+            instance->addChangeListener(this);
+        }
+        auto& watches = isSubject ? m_subjectWatches[instance] : m_targetWatches[instance];
+        if (std::ranges::find(watches, key) == watches.end()) {
+            watches.push_back(key);
+        }
+    }
+
+    void TriggerManager::registerDistanceWatchInfo(DistanceWatchKey const & key, DistanceWatchInfo const & info)
+    {
+        m_distanceWatchInfo[key] = info;
+        if (info.subject != nullptr) {
+            double& bound = m_subjectMaxRadius[info.subject];
+            bound         = std::max(bound, info.radius);
+        }
+        if (info.target == nullptr && info.layer != nullptr) {
+            m_pointWatchCells[DistancePointCell{info.layer, info.pointCell.x, info.pointCell.y, info.pointCell.z}]
+                .push_back(key);
+        }
+        if (info.crossLayer) {
+            m_crossLayerWatches.insert(key);
+        }
+    }
+
+    void TriggerManager::unregisterDistanceWatchInfo(DistanceWatchKey const & key)
+    {
+        auto const it = m_distanceWatchInfo.find(key);
+        if (it == m_distanceWatchInfo.end()) {
+            return;
+        }
+        DistanceWatchInfo const info = it->second;
+        if (info.target == nullptr && info.layer != nullptr) {
+            auto const cellIt = m_pointWatchCells.find(
+                DistancePointCell{info.layer, info.pointCell.x, info.pointCell.y, info.pointCell.z});
+            if (cellIt != m_pointWatchCells.end()) {
+                auto& keys = cellIt->second;
+                std::erase(keys, key);
+                if (keys.empty()) {
+                    m_pointWatchCells.erase(cellIt);
+                }
+            }
+        }
+        m_crossLayerWatches.erase(key);
+        m_insideDistanceWatches.erase(key);
+        m_dirtyDistances.erase(key);
+        m_distanceWatchInfo.erase(it);
+        // m_subjectMaxRadius is left as an upper bound: a wider query is safe.
+    }
+
+    void TriggerManager::markAllSubjectWatchesDirty(Instance* subject)
+    {
+        auto const it = m_subjectWatches.find(subject);
+        if (it == m_subjectWatches.end()) {
+            return;
+        }
+        for (auto const & key : it->second) {
+            m_dirtyDistances.insert(key);
+        }
+    }
+
+    void TriggerManager::discoverNearbyDistanceWatches()
+    {
+        if (m_movedSubjects.empty()) {
+            return;
+        }
+        for (Instance* subject : m_movedSubjects) {
+            auto const boundIt = m_subjectMaxRadius.find(subject);
+            Layer* layer       = subject->getLocation().getLayer();
+            if (boundIt == m_subjectMaxRadius.end() || layer == nullptr || layer->getCellGrid() == nullptr) {
+                markAllSubjectWatchesDirty(subject);
+                continue;
+            }
+            auto const pos = subject->getLocation().getExactLayerCoordinates();
+            double const r = boundIt->second;
+            auto* grid     = layer->getCellGrid();
+            auto const lo  = grid->toLayerCoordinatesFromExactLayerCoordinates(
+                ExactModelCoordinate(pos.x - r, pos.y - r, pos.z - r));
+            auto const hi = grid->toLayerCoordinatesFromExactLayerCoordinates(
+                ExactModelCoordinate(pos.x + r, pos.y + r, pos.z + r));
+
+            // Broadphase: the layer's InstanceTree is the spatial index over
+            // instance targets. One query discovers all nearby watches.
+            Rect const query(lo.x - 1, lo.y - 1, hi.x - lo.x + 3, hi.y - lo.y + 3);
+            auto const nearby = layer->getInstancesIn(query);
+            for (Instance* candidate : nearby) {
+                auto const targetIt = m_targetWatches.find(candidate);
+                if (targetIt == m_targetWatches.end()) {
+                    continue;
+                }
+                for (auto const & key : targetIt->second) {
+                    auto const infoIt = m_distanceWatchInfo.find(key);
+                    if (infoIt != m_distanceWatchInfo.end() && infoIt->second.subject == subject &&
+                        !infoIt->second.crossLayer) {
+                        m_dirtyDistances.insert(key);
+                    }
+                }
+            }
+
+            // Static point targets are indexed by cell in this manager.
+            for (std::int32_t x = lo.x - 1; x <= hi.x + 1; ++x) {
+                for (std::int32_t y = lo.y - 1; y <= hi.y + 1; ++y) {
+                    for (std::int32_t z = lo.z - 1; z <= hi.z + 1; ++z) {
+                        auto const cellIt = m_pointWatchCells.find(DistancePointCell{layer, x, y, z});
+                        if (cellIt == m_pointWatchCells.end()) {
+                            continue;
+                        }
+                        for (auto const & key : cellIt->second) {
+                            auto const infoIt = m_distanceWatchInfo.find(key);
+                            if (infoIt != m_distanceWatchInfo.end() && infoIt->second.subject == subject) {
+                                m_dirtyDistances.insert(key);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Cross-layer watches cannot be discovered by a single-layer query, and
+        // an inside watch must be rechecked even when its target left the query.
+        for (auto const & key : m_crossLayerWatches) {
+            auto const infoIt = m_distanceWatchInfo.find(key);
+            if (infoIt != m_distanceWatchInfo.end() && m_movedSubjects.contains(infoIt->second.subject)) {
+                m_dirtyDistances.insert(key);
+            }
+        }
+        for (auto const & key : m_insideDistanceWatches) {
+            auto const infoIt = m_distanceWatchInfo.find(key);
+            if (infoIt != m_distanceWatchInfo.end() && m_movedSubjects.contains(infoIt->second.subject)) {
+                m_dirtyDistances.insert(key);
+            }
+        }
+        m_movedSubjects.clear();
+    }
+
+    void TriggerManager::markWatchInside(DistanceWatchKey const & key, bool inside)
+    {
+        if (inside) {
+            m_insideDistanceWatches.insert(key);
+        } else {
+            m_insideDistanceWatches.erase(key);
+        }
+    }
+
+    void TriggerManager::removeDistanceWatch(DistanceWatchKey const & key)
+    {
+        unregisterDistanceWatchInfo(key);
+        auto const eraseFrom = [this, &key](auto& roleMap) {
+            for (auto it = roleMap.begin(); it != roleMap.end();) {
+                auto& watches = it->second;
+                std::erase(watches, key);
+                if (watches.empty()) {
+                    it->first->removeChangeListener(this);
+                    it = roleMap.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        };
+        eraseFrom(m_subjectWatches);
+        eraseFrom(m_targetWatches);
+    }
+
+    void TriggerManager::purgeDistanceWatches(std::string const & triggerName)
+    {
+        std::vector<DistanceWatchKey> keys;
+        for (auto const& [key, info] : m_distanceWatchInfo) {
+            (void)info;
+            if (key.first == triggerName) {
+                keys.push_back(key);
+            }
+        }
+        for (auto const & key : keys) {
+            removeDistanceWatch(key);
+        }
+    }
+
+    void TriggerManager::clearDistanceWatches()
+    {
+        std::vector<DistanceWatchKey> keys;
+        for (auto const& [key, info] : m_distanceWatchInfo) {
+            (void)info;
+            keys.push_back(key);
+        }
+        for (auto const & key : keys) {
+            removeDistanceWatch(key);
+        }
+        for (auto const& [instance, watches] : m_subjectWatches) {
+            (void)watches;
+            instance->removeChangeListener(this);
+        }
+        for (auto const& [instance, watches] : m_targetWatches) {
+            (void)watches;
+            instance->removeChangeListener(this);
+        }
+        m_subjectWatches.clear();
+        m_targetWatches.clear();
+        m_distanceWatchInfo.clear();
+        m_pointWatchCells.clear();
+        m_movedSubjects.clear();
+        m_subjectMaxRadius.clear();
+        m_dirtyDistances.clear();
+        m_insideDistanceWatches.clear();
+        m_crossLayerWatches.clear();
+    }
+
+    void TriggerManager::invalidateDistanceCaches()
+    {
+        m_dirtyDistances.clear();
+        m_movedSubjects.clear();
+        m_insideDistanceWatches.clear();
+        for (auto const& [name, trigger] : m_triggerNameMap) {
+            (void)name;
+            for (auto& state : trigger->getRuntimeState().conditionState) {
+                state.subject             = nullptr;
+                state.target              = nullptr;
+                state.inside              = false;
+                state.distanceInitialized = false;
+                state.lastSubjectLayer    = nullptr;
+            }
+        }
+    }
+
+    void TriggerManager::ensureDistanceWatch(
+        Trigger const & trigger, TriggerConditionSpec const & spec, std::size_t index, ConditionRuntime& condState)
+    {
+        DistanceWatchKey const key{trigger.getName(), index};
+        bool const specChanged = !condState.distanceInitialized || condState.distanceSubjectName != spec.subjectName ||
+                                 condState.distanceTargetName != spec.targetName ||
+                                 condState.distanceUsePoint != spec.usePoint ||
+                                 condState.distanceRadius != spec.radius || condState.distancePoint != spec.point;
+        if (specChanged) {
+            removeDistanceWatch(key);
+            condState.subject             = nullptr;
+            condState.target              = nullptr;
+            condState.distanceInitialized = false;
+        }
+
+        bool watchChanged = specChanged;
+        if (condState.subject == nullptr) {
+            condState.subject = resolveInstance(spec.subjectName);
+            if (condState.subject != nullptr) {
+                entityRefFor(condState.subject);
+                subscribeDistanceInstance(condState.subject, key, true);
+                watchChanged = true;
+            }
+        }
+
+        bool const wantsTarget = !spec.usePoint && !spec.targetName.empty();
+        if (!wantsTarget) {
+            condState.target = nullptr;
+        } else if (condState.target == nullptr) {
+            condState.target = resolveInstance(spec.targetName);
+            if (condState.target != nullptr) {
+                entityRefFor(condState.target);
+                subscribeDistanceInstance(condState.target, key, false);
+                watchChanged = true;
+            }
+        }
+
+        if (watchChanged) {
+            DistanceWatchInfo info;
+            info.subject        = condState.subject;
+            info.target         = condState.target;
+            Layer* subjectLayer = condState.subject != nullptr ? condState.subject->getLocation().getLayer() : nullptr;
+            Layer* otherLayer   = nullptr;
+            if (condState.target != nullptr) {
+                otherLayer = condState.target->getLocation().getLayer();
+            } else if (m_map != nullptr && !spec.layerName.empty()) {
+                otherLayer = m_map->getLayer(spec.layerName);
+            } else {
+                otherLayer = subjectLayer;
+            }
+            info.layer      = condState.target != nullptr ? subjectLayer : otherLayer;
+            info.point      = spec.point;
+            info.radius     = spec.radius;
+            info.crossLayer = otherLayer != nullptr && subjectLayer != nullptr && otherLayer != subjectLayer;
+            if (condState.target == nullptr && info.layer != nullptr && info.layer->getCellGrid() != nullptr) {
+                info.pointCell = info.layer->getCellGrid()->toLayerCoordinatesFromExactLayerCoordinates(spec.point);
+            }
+            registerDistanceWatchInfo(key, info);
+        }
+
+        condState.distanceSubjectName = spec.subjectName;
+        condState.distanceTargetName  = spec.targetName;
+        condState.distanceUsePoint    = spec.usePoint;
+        condState.distanceRadius      = spec.radius;
+        condState.distancePoint       = spec.point;
     }
 
     Trigger* TriggerManager::createTrigger(std::string const & triggerName)
@@ -223,6 +578,7 @@ namespace FIFE
             return;
         }
         m_triggerNameMap.erase(triggerName);
+        purgeDistanceWatches(triggerName);
 
         // Dropping a trigger invalidates every activation that still refers to it.
         auto const dropForTrigger = [&triggerName](std::vector<TriggerActivation>& queue) {
@@ -379,6 +735,11 @@ namespace FIFE
         return m_eventBatch.size();
     }
 
+    std::uint64_t TriggerManager::getDistanceEvaluationCount() const
+    {
+        return m_distanceEvaluations;
+    }
+
     void TriggerManager::clearEventBatch()
     {
         m_recordedEvents.clear();
@@ -417,6 +778,8 @@ namespace FIFE
 
         auto& runtime = trigger.getRuntimeState();
         if (runtime.conditionState.size() != specs.size()) {
+            // Watch keys are (trigger, spec index); stale indices must go.
+            purgeDistanceWatches(trigger.getName());
             runtime.conditionState.resize(specs.size());
         }
 
@@ -442,25 +805,53 @@ namespace FIFE
 
             condState.matchedThisTick = false;
             if (spec.type == TriggerConditionType::DISTANCE) {
-                Instance* subject = resolveInstance(spec.subjectName);
-                if (subject == nullptr) {
-                    return false;
+                DistanceWatchKey const key{trigger.getName(), i};
+                ensureDistanceWatch(trigger, spec, i, condState);
+
+                // The listener marks watches dirty inside Layer::update(), before
+                // this manager runs. The coordinate comparison keeps direct
+                // TriggerManager::update() callers (without an engine pump) correct.
+                bool changed = !condState.distanceInitialized || m_dirtyDistances.contains(key);
+                if (!changed && m_coordinateFallbackEnabled && condState.subject != nullptr) {
+                    Layer const * const subjectLayer = condState.subject->getLocation().getLayer();
+                    if (subjectLayer != condState.lastSubjectLayer) {
+                        // A layer transfer is not expressible as a coordinate delta.
+                        changed = true;
+                    }
+                    auto const & currentSubject = condState.subject->getLocation().getExactLayerCoordinates();
+                    changed                     = changed || currentSubject != condState.lastSubjectCoords;
+                    if (!changed && condState.target != nullptr) {
+                        auto const & currentTarget = condState.target->getLocation().getExactLayerCoordinates();
+                        changed                    = currentTarget != condState.lastTargetCoords;
+                    }
                 }
-                ExactModelCoordinate const a = subject->getLocation().getExactLayerCoordinates();
-                ExactModelCoordinate b       = spec.point;
-                if (!spec.usePoint && !spec.targetName.empty()) {
-                    const Instance* target = resolveInstance(spec.targetName);
-                    if (target == nullptr) {
+
+                if (changed) {
+                    Instance* subject = condState.subject;
+                    if (subject == nullptr) {
                         return false;
                     }
-                    b = target->getLocation().getExactLayerCoordinates();
+                    ExactModelCoordinate const a = subject->getLocation().getExactLayerCoordinates();
+                    ExactModelCoordinate b       = spec.point;
+                    if (!spec.usePoint && !spec.targetName.empty()) {
+                        if (condState.target == nullptr) {
+                            return false;
+                        }
+                        b = condState.target->getLocation().getExactLayerCoordinates();
+                    }
+                    double const dx               = a.x - b.x;
+                    double const dy               = a.y - b.y;
+                    double const dz               = a.z - b.z;
+                    condState.inside              = (dx * dx + dy * dy + dz * dz) <= (spec.radius * spec.radius);
+                    condState.lastSubjectCoords   = a;
+                    condState.lastTargetCoords    = b;
+                    condState.distanceInitialized = true;
+                    condState.lastSubjectLayer    = condState.subject->getLocation().getLayer();
+                    markWatchInside(key, condState.inside);
+                    m_dirtyDistances.erase(key);
+                    ++m_distanceEvaluations;
                 }
-                double const dx   = a.x - b.x;
-                double const dy   = a.y - b.y;
-                double const dz   = a.z - b.z;
-                bool const inside = (dx * dx + dy * dy + dz * dz) <= (spec.radius * spec.radius);
-                condState.inside  = inside;
-                if (!inside) {
+                if (!condState.inside) {
                     return false;
                 }
                 continue;
@@ -706,6 +1097,12 @@ namespace FIFE
             ++m_simulationStep;
         }
 
+        // Listener callbacks ran inside Layer::update() before this point. When
+        // they fired, their dirty set is authoritative: skip the coordinate
+        // safety net so distant watches are not needlessly recomputed.
+        m_coordinateFallbackEnabled = !m_listenerDrivenCycle;
+        m_listenerDrivenCycle       = false;
+
         // Consume the events collected during the gameplay update. Event
         // conditions are never latched across cycles.
         m_eventBatch = std::move(m_recordedEvents);
@@ -716,6 +1113,10 @@ namespace FIFE
         }
 
         std::uint64_t const now = m_map != nullptr ? m_map->getTimeProvider()->getGameTime64() : 0;
+
+        // One spatial query per moved subject discovers only the nearby watches;
+        // the rest keep their cached result without being visited.
+        discoverNearbyDistanceWatches();
 
         for (auto const& [name, trigger] : m_triggerNameMap) {
             auto& runtime = trigger->getRuntimeState();
@@ -770,8 +1171,19 @@ namespace FIFE
 
     void TriggerManager::dispatchReadyBatch()
     {
+        // The guard/flag frame is intentionally retained as scaffolding for the
+        // ready-batch dispatch (see the Tasks 5+ note below): the batch logic is
+        // planned work, not dead code.
+        if (m_dispatching) {
+            return;
+        }
+        m_dispatching = true;
+
         // Tasks 5+ snapshot the ready batch size here, run ordered actions in a
         // fixed batch and append newly queued activations for the next batch.
+
+        // cppcheck-suppress redundantAssignment
+        m_dispatching = false;
     }
 
     void TriggerManager::registerAction(std::string const & name, ITriggerAction* action)
@@ -832,6 +1244,9 @@ namespace FIFE
                 it->second->markTriggered();
             }
         }
+        // Runtime state does not serialize cached condition state; force a
+        // fresh DISTANCE evaluation after restoring a snapshot.
+        invalidateDistanceCaches();
     }
 
 } // namespace FIFE

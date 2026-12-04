@@ -12,8 +12,11 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -54,7 +57,7 @@ namespace FIFE
      *  You should never instantiate this class directly as Map does it
      *  when you create a new map.
      */
-    class FIFE_API TriggerManager : public FifeClass, public InstanceDeleteListener
+    class FIFE_API TriggerManager : public FifeClass, public InstanceDeleteListener, public InstanceChangeListener
     {
         public:
             /** Constructor.
@@ -77,6 +80,10 @@ namespace FIFE
             //! InstanceDeleteListener: retire a tracked instance without
             //! resetting its generation counter.
             void onInstanceDeleted(Instance* instance) override;
+
+            //! InstanceChangeListener: mark cached DISTANCE checks dirty when a
+            //! watched subject or target moves (ICHANGE_LOC/ICHANGE_CELL).
+            void onInstanceChanged(Instance* instance, InstanceChangeInfo info) override;
 
             /** Creates a trigger.
              *
@@ -262,6 +269,11 @@ namespace FIFE
             //! Events collected for the current evaluation cycle.
             std::size_t getEventBatchCount() const;
 
+            //! Number of DISTANCE narrow-phase evaluations performed so far.
+            //! Stays flat while watched instances do not move; useful for
+            //! profiling and deterministic performance tests.
+            std::uint64_t getDistanceEvaluationCount() const;
+
             //! Drops all recorded events (tests and map teardown helpers).
             void clearEventBatch();
 
@@ -289,6 +301,21 @@ namespace FIFE
             void importRuntimeState(std::vector<TriggerRuntimeSnapshot> const & snapshots);
 
         private:
+            using DistanceWatchKey  = std::pair<std::string, std::size_t>;
+            using DistancePointCell = std::tuple<Layer*, std::int32_t, std::int32_t, std::int32_t>;
+
+            //! Endpoints of a distance watch; target == nullptr means a static point.
+            struct DistanceWatchInfo
+            {
+                    Instance* subject = nullptr;
+                    Instance* target  = nullptr;
+                    Layer* layer      = nullptr; //!< subject layer (or the point's layer)
+                    ExactModelCoordinate point{};
+                    ModelCoordinate pointCell{}; //!< cached at registration (safe at teardown)
+                    double radius   = 0.0;
+                    bool crossLayer = false;
+            };
+
             void dispatchReadyBatch();
             void dispatchDueTriggers(std::uint64_t now);
             bool captureActivation(Trigger& trigger, TriggerActivation& activation);
@@ -296,6 +323,23 @@ namespace FIFE
             Instance* resolveEntity(EntityRef const & ref, std::string const & name) const;
             EntityRef entityRefFor(Instance* instance);
             void deferredDelete(std::string const & triggerName);
+
+            //! DISTANCE change-driven evaluation helpers.
+            void subscribeDistanceInstance(Instance* instance, DistanceWatchKey const & key, bool isSubject);
+            void registerDistanceWatchInfo(DistanceWatchKey const & key, DistanceWatchInfo const & info);
+            void unregisterDistanceWatchInfo(DistanceWatchKey const & key);
+            void markAllSubjectWatchesDirty(Instance* subject);
+            void discoverNearbyDistanceWatches();
+            void markWatchInside(DistanceWatchKey const & key, bool inside);
+            void removeDistanceWatch(DistanceWatchKey const & key);
+            void purgeDistanceWatches(std::string const & triggerName);
+            void clearDistanceWatches();
+            void invalidateDistanceCaches();
+            void ensureDistanceWatch(
+                Trigger const & trigger,
+                TriggerConditionSpec const & spec,
+                std::size_t index,
+                ConditionRuntime& condState);
 
             static bool conditionMatches(
                 TriggerId const & triggerId,
@@ -337,6 +381,33 @@ namespace FIFE
                     uint32_t generation = 0;
             };
             std::unordered_map<fifeid_t, TrackedEntity> m_entityGenerations;
+
+            //! Watched instances split by role: a subject movement triggers a
+            //! spatial discovery, while a target movement dirties its watches.
+            std::unordered_map<Instance*, std::vector<DistanceWatchKey>> m_subjectWatches;
+            std::unordered_map<Instance*, std::vector<DistanceWatchKey>> m_targetWatches;
+            //! Static point targets indexed by cell so subject movement discovers them.
+            std::map<DistancePointCell, std::vector<DistanceWatchKey>> m_pointWatchCells;
+            //! Endpoints of each active watch (also tracks point/cross-layer cases).
+            std::map<DistanceWatchKey, DistanceWatchInfo> m_distanceWatchInfo;
+            //! Widest radius seen per subject; bounds the spatial query.
+            std::unordered_map<Instance*, double> m_subjectMaxRadius;
+            //! Subjects that moved since the last update (spatial discovery deferred
+            //! until after Layer::update() finishes).
+            std::unordered_set<Instance*> m_movedSubjects;
+            //! Watches currently satisfied: small set, always checked on movement.
+            std::set<DistanceWatchKey> m_insideDistanceWatches;
+            //! Watches whose target/point lives on another layer (no spatial query).
+            std::set<DistanceWatchKey> m_crossLayerWatches;
+            //! Dirty (trigger, spec index) keys set by movement callbacks.
+            std::set<DistanceWatchKey> m_dirtyDistances;
+            //! Count of actual DISTANCE narrow-phase evaluations (tests/profiling).
+            std::uint64_t m_distanceEvaluations = 0;
+            //! A listener callback observed movement since the last update().
+            bool m_listenerDrivenCycle = false;
+            //! Coordinate safety net; disabled for listener-driven cycles so the
+            //! spatial discovery can leave distant watches untouched.
+            bool m_coordinateFallbackEnabled = true;
 
             //! Dispatch is never re-entered.
             bool m_dispatching = false;
