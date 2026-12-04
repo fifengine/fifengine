@@ -266,6 +266,10 @@ namespace FIFE
                 std::string const & actorName,
                 ModelCoordinate const & cell);
 
+            //! Records a real cell/instance event observed by Trigger's built-in
+            //! listener for a new-style (typed) event condition.
+            void recordEngineEvent(Trigger const & trigger, TriggerConditionType type, Instance* actor, Cell* cell);
+
             //! Events collected for the current evaluation cycle.
             std::size_t getEventBatchCount() const;
 

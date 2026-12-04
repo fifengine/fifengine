@@ -28,6 +28,7 @@ namespace FIFE
     class Trigger;
     class TriggerEvent;
     class TriggerChangeListener;
+    class TriggerManager;
 
     class FIFE_API ITriggerListener
     {
@@ -392,6 +393,14 @@ namespace FIFE
             //! Calls all legacy ITriggerListener callbacks (manager use).
             void notifyListeners();
 
+            //! The owning manager is set by TriggerManager::createTrigger().
+            void setManager(TriggerManager* manager);
+
+            //! Forwards engine cell/instance events to the manager's new-style
+            //! event path when this trigger has typed event specs (and no legacy
+            //! conditions, which keep their direct-latch behavior).
+            void recordEngineEvent(TriggerConditionType type, Instance* actor, Cell* cell);
+
             /** Adds trigger condition.
              *
              * @param type The trigger condition.
@@ -561,6 +570,9 @@ namespace FIFE
 
             //! main change listener (cell and instance listener)
             TriggerChangeListener* m_changeListener;
+
+            //! owning manager (set by TriggerManager::createTrigger)
+            TriggerManager* m_manager = nullptr;
 
             //! cells in which the trigger is assigned
             std::vector<Cell*> m_assigned;

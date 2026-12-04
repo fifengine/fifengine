@@ -466,6 +466,7 @@ namespace FIFE
     Trigger* TriggerManager::createTrigger(std::string const & triggerName)
     {
         std::unique_ptr<Trigger, void (*)(Trigger*)> trigger(new Trigger(triggerName), &trigger_deleter);
+        trigger->setManager(this);
         auto [it, inserted] = m_triggerNameMap.emplace(triggerName, std::move(trigger));
         if (!inserted) {
             // FL_WARN(
@@ -727,6 +728,40 @@ namespace FIFE
         event.position.x = static_cast<double>(cell.x);
         event.position.y = static_cast<double>(cell.y);
         event.position.z = static_cast<double>(cell.z);
+        m_recordedEvents.push_back(event);
+    }
+
+    void TriggerManager::recordEngineEvent(
+        Trigger const & trigger, TriggerConditionType type, Instance* actor, Cell* cell)
+    {
+        TriggerEventRecord event;
+        event.triggerId = trigger.getName();
+        event.type      = type;
+        if (actor != nullptr) {
+            event.actorName = actor->getName();
+            // Do not register a delete listener on an instance that is already
+            // being destroyed; only the recorded name/ref is needed.
+            if (type != TriggerConditionType::INSTANCE_DELETE) {
+                event.actor = entityRefFor(actor);
+            }
+            auto const & location = actor->getLocation();
+            event.cell            = location.getLayerCoordinates();
+            event.position        = location.getExactLayerCoordinates();
+            if (location.getLayer() != nullptr) {
+                event.layerName = location.getLayer()->getName();
+            }
+        }
+        if (cell != nullptr) {
+            event.cell     = cell->getLayerCoordinates();
+            event.position = ExactModelCoordinate(
+                static_cast<double>(event.cell.x),
+                static_cast<double>(event.cell.y),
+                static_cast<double>(event.cell.z));
+            if (cell->getLayer() != nullptr) {
+                event.layerName = cell->getLayer()->getName();
+            }
+        }
+        event.gameTime = m_map != nullptr ? m_map->getTimeProvider()->getGameTime64() : 0;
         m_recordedEvents.push_back(event);
     }
 

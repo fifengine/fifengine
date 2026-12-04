@@ -18,6 +18,7 @@
 #include "instance.h"
 #include "layer.h"
 #include "location.h"
+#include "triggercontroller.h"
 #include "util/base/exception.h"
 
 namespace FIFE
@@ -39,8 +40,9 @@ namespace FIFE
             TriggerChangeListener& operator=(TriggerChangeListener&&)       = delete;
 
             // InstanceDeleteListener callback
-            void onInstanceDeleted([[maybe_unused]] Instance* instance) override
+            void onInstanceDeleted(Instance* instance) override
             {
+                m_trigger->recordEngineEvent(TriggerConditionType::INSTANCE_DELETE, instance, nullptr);
                 std::vector<TriggerCondition> const & types = m_trigger->getTriggerConditions();
                 if (std::ranges::find(types, INSTANCE_TRIGGER_DELETE) != types.end()) {
                     m_trigger->setTriggered();
@@ -49,8 +51,9 @@ namespace FIFE
             }
 
             // CellChangeListener callback
-            void onInstanceEnteredCell([[maybe_unused]] Cell* cell, Instance* instance) override
+            void onInstanceEnteredCell(Cell* cell, Instance* instance) override
             {
+                m_trigger->recordEngineEvent(TriggerConditionType::CELL_ENTER, instance, cell);
                 std::vector<TriggerCondition> const & types = m_trigger->getTriggerConditions();
                 if (std::ranges::find(types, CELL_TRIGGER_ENTER) != types.end()) {
                     std::vector<Instance*> const & restrict = m_trigger->getEnabledInstances();
@@ -62,8 +65,9 @@ namespace FIFE
             }
 
             // CellChangeListener callback
-            void onInstanceExitedCell([[maybe_unused]] Cell* cell, Instance* instance) override
+            void onInstanceExitedCell(Cell* cell, Instance* instance) override
             {
+                m_trigger->recordEngineEvent(TriggerConditionType::CELL_EXIT, instance, cell);
                 std::vector<TriggerCondition> const & types = m_trigger->getTriggerConditions();
                 if (std::ranges::find(types, CELL_TRIGGER_EXIT) != types.end()) {
                     std::vector<Instance*> const & restrict = m_trigger->getEnabledInstances();
@@ -76,8 +80,9 @@ namespace FIFE
 
             // CellChangeListener callback
             void onBlockingChangedCell(
-                [[maybe_unused]] Cell* cell, [[maybe_unused]] CellTypeInfo type, [[maybe_unused]] bool blocks) override
+                Cell* cell, [[maybe_unused]] CellTypeInfo type, [[maybe_unused]] bool blocks) override
             {
+                m_trigger->recordEngineEvent(TriggerConditionType::CELL_BLOCKING_CHANGE, nullptr, cell);
                 std::vector<TriggerCondition> const & types = m_trigger->getTriggerConditions();
                 if (std::ranges::find(types, CELL_TRIGGER_BLOCKING_CHANGE) != types.end()) {
                     m_trigger->setTriggered();
@@ -87,6 +92,9 @@ namespace FIFE
             // InstanceChangeListener callback
             void onInstanceChanged(Instance* instance, InstanceChangeInfo info) override
             {
+                if (info != ICHANGE_NO_CHANGES) {
+                    m_trigger->recordEngineEvent(TriggerConditionType::INSTANCE_CHANGE, instance, nullptr);
+                }
                 std::vector<TriggerCondition> const & types = m_trigger->getTriggerConditions();
                 if (m_trigger->getAttached() == instance && (info & ICHANGE_CELL) == ICHANGE_CELL) {
                     m_trigger->move();
@@ -213,6 +221,28 @@ namespace FIFE
             m_triggered = true;
             notifyListeners();
         }
+    }
+
+    void Trigger::setManager(TriggerManager* manager)
+    {
+        m_manager = manager;
+    }
+
+    void Trigger::recordEngineEvent(TriggerConditionType type, Instance* actor, Cell* cell)
+    {
+        // Legacy conditions use the direct-latch path and are deliberately left
+        // untouched. Only typed (new-style) specs go through the state machine.
+        if (m_manager == nullptr || !m_triggerConditions.empty()) {
+            return;
+        }
+        auto const & specs      = m_definition.conditions;
+        bool const hasTypedSpec = std::ranges::any_of(specs, [type](TriggerConditionSpec const & spec) {
+            return spec.type == type;
+        });
+        if (!hasTypedSpec) {
+            return;
+        }
+        m_manager->recordEngineEvent(*this, type, actor, cell);
     }
 
     void Trigger::addTriggerCondition(TriggerCondition type)
@@ -342,6 +372,10 @@ namespace FIFE
 
     void Trigger::assign(Layer* layer, ModelCoordinate const & pt)
     {
+        // Interact layers have no CellCache; nothing to subscribe to there.
+        if (layer == nullptr || layer->getCellCache() == nullptr) {
+            return;
+        }
         Cell* cell = layer->getCellCache()->getCell(pt);
         if (cell == nullptr) {
             return;

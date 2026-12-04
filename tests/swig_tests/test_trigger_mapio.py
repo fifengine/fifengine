@@ -98,6 +98,43 @@ def test_legacy_condition_id_loads(shared_engine):
         source.unlink(missing_ok=True)
 
 
+def test_map_loaded_typed_cell_event_uses_state_machine(shared_engine):
+    source = _write_map(
+        "trigger_typed_event",
+        """<triggers version="1">
+             <trigger name="typed_instance_change" once="1" delay="0">
+               <condition type="instance_change"/>
+             </trigger>
+           </triggers>""",
+    )
+    try:
+        model = shared_engine.getModel()
+        m = _loader(shared_engine).load(str(source))
+        manager = m.getTriggerManager()
+        trigger = manager.getTrigger("typed_instance_change")
+        assert [spec.type for spec in trigger.getConditionSpecs()] == [
+            fife.INSTANCE_CHANGE
+        ]
+
+        layer = m.getLayer("item_layer")
+        obj = model.createObject("typed_event_obj", "typed_event_ns")
+        actor = layer.createInstance(
+            obj, fife.ExactModelCoordinate(5, 5, 0), "typed_event_actor"
+        )
+        trigger.attach(actor)
+        shared_engine.pump()
+        assert trigger.getFireCount() == 0
+
+        location = fife.Location(layer)
+        location.setExactLayerCoordinates(fife.ExactModelCoordinate(20, 20, 0))
+        actor.setLocation(location)
+        shared_engine.pump()
+        assert trigger.getFireCount() == 1
+        model.deleteMap(m)
+    finally:
+        source.unlink(missing_ok=True)
+
+
 def test_runtime_state_round_trip(shared_engine):
     model = shared_engine.getModel()
     m = model.createMap("trigger_state")
