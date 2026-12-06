@@ -91,8 +91,8 @@ def scan_file(path: Path) -> dict:
 
     scan = strip_comments_and_blocks(raw)
 
-    violations = []   # hard
-    inventory = []    # info
+    violations = []  # hard
+    inventory = []  # info
 
     # --- R1/R2: %newobject ---
     for m in NEWOBJECT_RE.finditer(scan):
@@ -120,9 +120,7 @@ def scan_file(path: Path) -> dict:
             func = tok.split("::")[-2] if "::" in tok else ""
             funcname = func.split("::")[-1]
             if funcname.startswith(NON_OWNING_PREFIXES):
-                violations.append(
-                    f"R4 DISOWN applied to non-owning '{tok}'"
-                )
+                violations.append(f"R4 DISOWN applied to non-owning '{tok}'")
 
     # --- R3: adopting functions taking raw pointer w/o DISOWN & w/o unique_ptr ---
     # find function declarations  Ret name(args);
@@ -131,8 +129,8 @@ def scan_file(path: Path) -> dict:
         re.S,
     )
     disown_blob = " ".join(disown_targets)
-    ignored = set(re.findall(r"%ignore\s+([\w:]+)", scan))          # %ignore'd C++ names
-    non_owning = ("Cell::addInstance",)                              # known NON-owning add*
+    ignored = set(re.findall(r"%ignore\s+([\w:]+)", scan))  # %ignore'd C++ names
+    non_owning = ("Cell::addInstance",)  # known NON-owning add*
 
     fn_re = re.compile(
         r"(?P<ret>[\w:<>,\s\*&]+?)\b(?P<name>[A-Za-z_]\w*)\s*\((?P<args>[^;{}]*)\)\s*(?:const)?\s*;",
@@ -145,14 +143,18 @@ def scan_file(path: Path) -> dict:
         is_adopt = name.startswith(ADOPT_PREFIXES) or name in ADOPT_NAMES
         if not is_adopt or name in ("Model",):
             continue
-        if name == "addInstance" and any(q in scan for q in ("class Cell",)) and "Cell" not in ret:
+        if (
+            name == "addInstance"
+            and any(q in scan for q in ("class Cell",))
+            and "Cell" not in ret
+        ):
             # cannot tell class; rely on known non-owning set check below
             pass
         if name == "addInstance" and ("class Cell" in scan or "m_instances" in scan):
             continue  # Cell::addInstance is NON-owning (cell cache); Layer owns instances
-        takes_raw_ptr = bool(re.search(r"\b\w[\w:<>,\s]*\*\s*\w+", args)) and not re.search(
-            r"unique_ptr|shared_ptr", args
-        )
+        takes_raw_ptr = bool(
+            re.search(r"\b\w[\w:<>,\s]*\*\s*\w+", args)
+        ) and not re.search(r"unique_ptr|shared_ptr", args)
         if not takes_raw_ptr:
             continue
         # `%apply SWIGTYPE *DISOWN { FIFE::Instance *instance }` covers `*instance`
@@ -163,8 +165,19 @@ def scan_file(path: Path) -> dict:
         has_disown = (
             name in disown_blob
             or f"::{name}" in disown_blob
-            or (name == "addInstance" and disown_param and re.search(r"\*\s*instance\b", args))
-            or (param_name and bool(re.search(r"DISOWN\s*\{[^}]*\*\s*" + re.escape(param_name) + r"\b", scan)))
+            or (
+                name == "addInstance"
+                and disown_param
+                and re.search(r"\*\s*instance\b", args)
+            )
+            or (
+                param_name
+                and bool(
+                    re.search(
+                        r"DISOWN\s*\{[^}]*\*\s*" + re.escape(param_name) + r"\b", scan
+                    )
+                )
+            )
         )
         if name in ignored or any(q.endswith("::" + name) for q in ignored):
             continue  # %ignore'd raw C++ name; rely on explicit %extend wrapping
@@ -187,8 +200,12 @@ def scan_file(path: Path) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description="SWIG ownership lint")
     ap.add_argument("roots", nargs="*", default=["src/fife"], help="dirs/files to scan")
-    ap.add_argument("--strict", action="store_true", help="exit nonzero on hard violations")
-    ap.add_argument("--inventory", action="store_true", help="print full ownership inventory")
+    ap.add_argument(
+        "--strict", action="store_true", help="exit nonzero on hard violations"
+    )
+    ap.add_argument(
+        "--inventory", action="store_true", help="print full ownership inventory"
+    )
     ap.add_argument("--shims", action="store_true", help="print %%pythoncode shims")
     args = ap.parse_args()
 
@@ -212,9 +229,11 @@ def main() -> int:
             print(f"VIOLATION {f}: {v}")
 
     print(f"\nscanned {len(files)} .i files; hard violations: {total_viol}")
-    print(f"%newobject: {sum(1 for x in agg_inv if x.split(': ',1)[1].startswith('%newobject'))}, "
-          f"DISOWN targets: {sum(1 for x in agg_inv if x.split(': ',1)[1].startswith('DISOWN'))}, "
-          f"%pythoncode shims: {len(agg_shims)}")
+    print(
+        f"%newobject: {sum(1 for x in agg_inv if x.split(': ',1)[1].startswith('%newobject'))}, "
+        f"DISOWN targets: {sum(1 for x in agg_inv if x.split(': ',1)[1].startswith('DISOWN'))}, "
+        f"%pythoncode shims: {len(agg_shims)}"
+    )
     if args.inventory:
         for x in agg_inv:
             print("  ", x)

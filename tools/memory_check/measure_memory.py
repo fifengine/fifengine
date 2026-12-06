@@ -105,11 +105,14 @@ def churn_adopted(fife, layer, obj, n: int) -> None:
 
 def churn_directors(fife, n: int) -> None:
     """Director churn (SWIG -dirvtable): create/destroy script-implemented listeners."""
+
     class _Listener(fife.LayerChangeListener):
         def onLayerChanged(self, layer, changed):
             pass
+
         def onInstanceCreate(self, layer, instance):
             pass
+
         def onInstanceDelete(self, layer, instance):
             pass
 
@@ -126,8 +129,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--iterations", type=int, default=20000)
     ap.add_argument("--warmup", type=int, default=1000)
-    ap.add_argument("--max-slope-kb-per-10k", type=float, default=512.0,
-                    help="max RSS growth per 10k iterations (kB) in --strict")
+    ap.add_argument(
+        "--max-slope-kb-per-10k",
+        type=float,
+        default=512.0,
+        help="max RSS growth per 10k iterations (kB) in --strict",
+    )
     ap.add_argument("--strict", action="store_true")
     args = ap.parse_args()
 
@@ -173,7 +180,9 @@ def main() -> int:
     slope_kb_per_10k = (rss1 - rss0) * 10000 / max(args.iterations, 1)
     print("=== memory measurement ===")
     print(f"iterations (per scenario): {args.iterations}  warmup: {args.warmup}")
-    print(f"RSS kB: {rss0} -> {rss1}  delta={rss1 - rss0}  slope={slope_kb_per_10k:.1f} kB/10k")
+    print(
+        f"RSS kB: {rss0} -> {rss1}  delta={rss1 - rss0}  slope={slope_kb_per_10k:.1f} kB/10k"
+    )
     print(f"sys.getallocatedblocks: {blocks0} -> {blocks1}  delta={blocks1 - blocks0}")
     print(f"gc tracked objects: {gc0} -> {gc1}  delta={gc1 - gc0}")
     print(f"live Instances in Layer: {live0} -> {live1}")
@@ -183,7 +192,9 @@ def main() -> int:
 
     problems = []
     if slope_kb_per_10k > args.max_slope_kb_per_10k:
-        problems.append(f"RSS slope {slope_kb_per_10k:.1f} > {args.max_slope_kb_per_10k} kB/10k")
+        problems.append(
+            f"RSS slope {slope_kb_per_10k:.1f} > {args.max_slope_kb_per_10k} kB/10k"
+        )
     if live1 != live0:
         problems.append(f"live Instances {live0} -> {live1}")
     if not invalidated_raises:
