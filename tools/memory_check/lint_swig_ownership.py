@@ -189,7 +189,7 @@ def main() -> int:
     ap.add_argument("roots", nargs="*", default=["src/fife"], help="dirs/files to scan")
     ap.add_argument("--strict", action="store_true", help="exit nonzero on hard violations")
     ap.add_argument("--inventory", action="store_true", help="print full ownership inventory")
-    ap.add_argument("--shims", action="store_true", help="print %pythoncode shims")
+    ap.add_argument("--shims", action="store_true", help="print %%pythoncode shims")
     args = ap.parse_args()
 
     files: list[Path] = []
