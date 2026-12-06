@@ -33,7 +33,7 @@ namespace FIFE
     class Map;
     class Camera;
     class Instance;
-    class TriggerController;
+    class TriggerManager;
 
     /** Listener interface for changes happening on map
      */
@@ -130,10 +130,22 @@ namespace FIFE
              */
             void getMinMaxCoordinates(ExactModelCoordinate& min, ExactModelCoordinate& max);
 
-            /** Called periodically to update events on map
+            /** Called once per simulation step to update gameplay state on the map
+             *  (instance transfers, layers, cell caches and change notifications).
+             *  This does not depend on any camera being active.
              * @returns true, if map was changed
              */
             bool update();
+
+            /** Evaluates and dispatches this map's triggers. Called once per
+             *  simulation step after update(), independently of rendering.
+             */
+            void updateTriggers();
+
+            /** Updates and renders enabled cameras. Camera-dependent; called only
+             *  from the rendering part of the frame.
+             */
+            void render();
 
             /** Sets speed for the map. See Model::setTimeMultiplier.
              */
@@ -229,11 +241,18 @@ namespace FIFE
              */
             void finalizeCellCaches();
 
-            /**
+            /** Returns the map's trigger manager.
              */
-            TriggerController* getTriggerController() const
+            TriggerManager* getTriggerManager() const
             {
-                return m_triggerController.get();
+                return m_triggerManager.get();
+            };
+
+            /** Legacy accessor; returns the same object as getTriggerManager().
+             */
+            TriggerManager* getTriggerController() const
+            {
+                return getTriggerManager();
             };
 
         private:
@@ -267,7 +286,7 @@ namespace FIFE
             //! holds instances which should be transferred on the next update
             std::map<Instance*, Location> m_transferInstances;
 
-            std::unique_ptr<TriggerController> m_triggerController;
+            std::unique_ptr<TriggerManager> m_triggerManager;
     };
 
 } // namespace FIFE

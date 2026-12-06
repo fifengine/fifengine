@@ -21,7 +21,7 @@ namespace FIFE {
 
 	class Map;
 	class Rect;
-	class TriggerController;
+	class TriggerManager;
 
 	%feature("director") MapChangeListener;
 	class MapChangeListener {
@@ -71,7 +71,12 @@ namespace FIFE {
 			void initializeCellCaches();
 			void finalizeCellCaches();
 
-			TriggerController* getTriggerController() const;
+			bool update();
+			void updateTriggers();
+			void render();
+
+			TriggerManager* getTriggerManager() const;
+			TriggerManager* getTriggerController() const;
 	};
 
 	%extend Map {

@@ -20,6 +20,7 @@ status=0
 # though they are not findings.
 "${CPPCHECK_CMD[@]}" \
     --enable=warning,style,performance,portability \
+    --force \
     --std=c++20 \
     --check-level=exhaustive \
     --quiet \

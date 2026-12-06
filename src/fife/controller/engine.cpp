@@ -1105,6 +1105,18 @@ namespace FIFE
             }
         } else {
 #endif
+            {
+                // Gameplay simulation and trigger evaluation are independent of
+                // rendering; run them once per simulation step, with or without
+                // an active camera.
+                FIFE_PROFILE_ZONE_N(FIFE::kPhaseWorld);
+                FIFE::TracyGPUPhase const gpuPhase(*m_diagnostics->GetGPUProfiler(), FIFE::kPhaseWorld);
+                m_diagnostics->BeginPhase(FIFE::kPhaseWorld);
+                m_model->update();
+                m_model->updateTriggers();
+                m_diagnostics->EndPhase();
+            }
+
             if (m_model->getActiveCameraCount() == 0) {
                 m_renderbackend->clearBackBuffer();
                 {
@@ -1115,13 +1127,7 @@ namespace FIFE
                     m_diagnostics->EndPhase();
                 }
             } else {
-                {
-                    FIFE_PROFILE_ZONE_N(FIFE::kPhaseWorld);
-                    FIFE::TracyGPUPhase const gpuPhase(*m_diagnostics->GetGPUProfiler(), FIFE::kPhaseWorld);
-                    m_diagnostics->BeginPhase(FIFE::kPhaseWorld);
-                    m_model->update();
-                    m_diagnostics->EndPhase();
-                }
+                m_model->render();
             }
 #ifdef HAVE_MOVIE
         }

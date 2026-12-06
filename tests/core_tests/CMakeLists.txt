@@ -34,6 +34,8 @@ set(
   test_point.cpp
   test_rect.cpp
   test_sharedptr.cpp
+  test_trigger_distance.cpp
+  test_trigger_events.cpp
   test_text_layout.cpp
   test_utf.cpp
   test_vfs.cpp

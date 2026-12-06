@@ -141,9 +141,19 @@ namespace FIFE
              */
             void removeCellGrid(CellGrid* grid);
 
-            /** Called periodically to update events on model
+            /** Called once per simulation step to update gameplay state on all
+             *  maps and pathfinders. Camera-independent.
              */
             void update();
+
+            /** Evaluates and dispatches triggers on all maps. Called once per
+             *  simulation step after update(), independently of rendering.
+             */
+            void updateTriggers();
+
+            /** Updates and renders cameras on all maps. Camera-dependent.
+             */
+            void render();
 
             /** Sets speed for the model. With speed 1.0, everything runs with normal speed.
              * With speed 2.0, clock is ticking twice as fast. With 0, everything gets paused.

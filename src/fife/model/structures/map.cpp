@@ -45,7 +45,7 @@ namespace FIFE
         m_renderBackend(renderBackend),
         m_renderers(renderers),
         m_changed(false),
-        m_triggerController(std::make_unique<TriggerController>(this))
+        m_triggerManager(std::make_unique<TriggerManager>(this))
     {
     }
 
@@ -210,6 +210,18 @@ namespace FIFE
             }
         }
 
+        bool const retval = m_changed;
+        m_changed         = false;
+        return retval;
+    }
+
+    void Map::updateTriggers()
+    {
+        m_triggerManager->update();
+    }
+
+    void Map::render()
+    {
         // loop over cameras and update if enabled
         auto camIter = m_cameras.begin();
         for (; camIter != m_cameras.end(); ++camIter) {
@@ -224,10 +236,6 @@ namespace FIFE
                 }
             }
         }
-
-        bool const retval = m_changed;
-        m_changed         = false;
-        return retval;
     }
 
     void Map::addChangeListener(MapChangeListener* listener)

@@ -7,6 +7,7 @@
 import os
 import uuid
 
+from fife.extensions import triggers
 from fife.extensions.serializers.simplexml import SimpleXMLSerializer
 
 from fife import fife
@@ -155,6 +156,10 @@ class Scene(Serializer):
         self._loader.loadImportFile(modeldict["file"])
         self._player = Player(self._gamecontroller, self.actorlayer, "warrior")
 
+        # Spawn away from Quiller so the walk-up trigger is visible in the demo.
+        # A saved position, if present, overrides this below.
+        self._player.position = (-3.0, -3.0)
+
         playerfilename = os.path.join("saves", "player_save.xml")
 
         if os.path.isfile(playerfilename):
@@ -205,8 +210,20 @@ class Scene(Serializer):
         # finally load the player
         self.createPlayerObject()
 
+        # Bind map-authored trigger handlers. The helper owns the Python
+        # directors while the engine holds the borrowed handler pointers.
+        triggers.bind(
+            self._map,
+            actions={
+                "quiller_greeting": lambda event: self._player.say("Hello, Quiller!"),
+            },
+        )
+
     def destroyScene(self):
         """Destroy the current scene and clean up loaded resources."""
+        if self._map is not None:
+            triggers.unbind(self._map)
+
         for obj in list(self._objectlist.values()):
             obj.destroy()
 
