@@ -148,15 +148,17 @@ jobs:
 
       # Python itself is not ASan-instrumented; preloading the runtime makes
       # the ASan-instrumented extension loadable and LSan active at exit.
-      - name: Preload ASan runtime
-        run: echo "LD_PRELOAD=$(clang++-22 -print-file-name=libclang_rt.asan-x86_64.so)" >> "$GITHUB_ENV"
+      # But we load the ASan-instrumented extension only for steps that need it.
+      - name: Locate ASan runtime
+        id: asan
+        run: echo "runtime=$(clang++-22 -print-file-name=libclang_rt.asan-x86_64.so)" >> "$GITHUB_OUTPUT"
 
       - name: Ownership lint (swig annotations)
         run: python3 tools/memory_check/lint_swig_ownership.py src/fife --strict
 
       - name: Check generated wrapper ownership (no SWIG_POINTER_OWN on fixed sites)
         run: |
-          WRAP=$(find "$BUILD_DIR" -name 'fifePYTHON_wrap.cxx' | head -n1)
+          WRAP=$(find "$BUILD_DIR" -name 'fifePYTHON_wrap.cxx' -print -quit)
           test -n "$WRAP"
           # `Window::getDisplay` is a non-owning member reference: must be 0, not SWIG_POINTER_OWN.
           python3 - "$WRAP" <<'PY'
@@ -170,6 +172,7 @@ jobs:
 
       - name: SWIG tests (ASan+LSan, PYTHONMALLOC=debug)
         env:
+          LD_PRELOAD: ${{ steps.asan.outputs.runtime }}
           LD_LIBRARY_PATH: ${{ env.BUILD_DIR }}:${{ env.DEPS_DIR }}/install/lib:${{ env.VCPKG_INSTALLED_DIR }}/x64-linux/lib
           PYTHONPATH: ${{ env.SOURCE_DIR }}/src/python
         run: |
@@ -182,6 +185,7 @@ jobs:
 
       - name: Steady-state memory measurement (slope / thisown inventory)
         env:
+          LD_PRELOAD: ${{ steps.asan.outputs.runtime }}
           LD_LIBRARY_PATH: ${{ env.BUILD_DIR }}:${{ env.DEPS_DIR }}/install/lib:${{ env.VCPKG_INSTALLED_DIR }}/x64-linux/lib
           PYTHONPATH: ${{ env.SOURCE_DIR }}/src/python
         run: |
