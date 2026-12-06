@@ -91,3 +91,11 @@ def Model_adoptPather(self, pather):
     return self.adoptPatherOwned(pather)
 Model.adoptPather = Model_adoptPather
 %}
+// Invalidate the Python proxy of a destroyed Map.
+%pythoncode %{
+def Model_deleteMap_py(self, obj):
+    """Delete `obj` map; then invalidate its Python proxy."""
+    _fife_swig.Model_deleteMap(self, obj)
+    fife_invalidate_proxy(obj)
+Model.deleteMap = Model_deleteMap_py
+%}

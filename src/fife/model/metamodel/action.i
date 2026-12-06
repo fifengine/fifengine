@@ -4,10 +4,17 @@
 %module fife
 %{
 #include "model/metamodel/action.h"
+#include "audio/actionaudio.h"
 %}
 
 %include "util/base/utilbase.i"
 %include "model/metamodel/ivisual.i"
+
+// Adopting calls are explicit + DISOWN.
+// Action::adoptVisual transfers ownership of IVisual*; Action::adoptAudio transfers ActionAudio*;
+// ~Action destroys both. clear proxy thisown.
+%apply SWIGTYPE *DISOWN { FIFE::IVisual *visual };
+%apply SWIGTYPE *DISOWN { FIFE::ActionAudio *audio };
 
 namespace FIFE {
 
@@ -17,6 +24,8 @@ namespace FIFE {
 		virtual ~Action();
 		const std::string& getName();
 		void adoptVisual(IVisual* visual);
+		// Transfers ownership of `audio`; ~Action destroys it. DISOWN.
+		void adoptAudio(FIFE::ActionAudio* audio);
 		template<typename T> T* getVisual() const;
 		void setDuration(uint32_t duration);
 		uint32_t getDuration();

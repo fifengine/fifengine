@@ -17,7 +17,7 @@ namespace FIFE {
 	};
 	
 	%feature("director") IPather;
-	class IPather {
+	class IPather : public FifeClass {
 	public:
 		virtual ~IPather();
 		virtual Route* createRoute(const Location& start, const Location& end, bool immediate = false, const std::string& cost_id = "") = 0;

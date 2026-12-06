@@ -96,10 +96,24 @@ option(BUILD_SHARED_LIBS      "Build using shared libraries"                 ON)
 option(ENABLE_OPENGL          "Enable OpenGL support"                        ON)
 option(ENABLE_OPENGL_CORE     "Enable OpenGL 3.3 core backend"               ON)
 option(ENABLE_OPENGL_ES2      "Enable OpenGL ES 2.0 backend"                OFF)
-option(ENABLE_OPENGL_43       "Enable the GL 4.3 core profile"                OFF)
-option(ENABLE_OPENGLES_31     "Enable the OpenGL ES 3.1 profile"              OFF)
+option(ENABLE_OPENGL_43       "Enable OpenGL 4.3 core profile"              OFF)
+option(ENABLE_OPENGL_ES31     "Enable OpenGL ES 3.1 profile"                OFF)
 
 option(ENABLE_FIFEGUI         "Enable FifeGUI subsystem"                     ON)
+option(ENABLE_LOGGING         "Enable Logging"                               ON)
+option(ENABLE_TRACY           "Enable Tracy profiling"                      OFF)
+set(FIFE_TRACY_TARGET "")
+
+option(BUILD_PYTHON_BINDINGS  "Build Python bindings"                        ON)
+option(BUILD_LIBRARY          "Build C++ library"                            ON)
+option(BUILD_TESTS            "Build C++ tests"                              ON)
+
+# Reminder: The variable USE_VCPKG exists, which controls SetupVcpkg.
+# It is not a build option, because it must be set before project().
+
+#------------------------------------------------------------------------------
+# Option Sanity Checks
+#------------------------------------------------------------------------------
 
 if(ENABLE_OPENGL_CORE AND ENABLE_OPENGL_ES2)
   message(FATAL_ERROR "ENABLE_OPENGL_CORE and ENABLE_OPENGL_ES2 are mutually exclusive")
@@ -107,40 +121,28 @@ endif()
 if((ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2) AND NOT ENABLE_OPENGL)
   message(FATAL_ERROR "The GLCore backends require ENABLE_OPENGL=ON")
 endif()
-if(ENABLE_OPENGL_43 AND ENABLE_OPENGLES_31)
-  message(FATAL_ERROR "ENABLE_OPENGL_43 and ENABLE_OPENGLES_31 are mutually exclusive")
+if(ENABLE_OPENGL_43 AND ENABLE_OPENGL_ES31)
+  message(FATAL_ERROR "ENABLE_OPENGL_43 and ENABLE_OPENGL_ES31 are mutually exclusive")
 endif()
-if((ENABLE_OPENGL_43 OR ENABLE_OPENGLES_31) AND NOT ENABLE_OPENGL)
+if((ENABLE_OPENGL_43 OR ENABLE_OPENGL_ES31) AND NOT ENABLE_OPENGL)
   message(FATAL_ERROR "The Tier B profiles require ENABLE_OPENGL=ON")
 endif()
-if((ENABLE_OPENGL_43 OR ENABLE_OPENGLES_31) AND NOT (ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2))
+if((ENABLE_OPENGL_43 OR ENABLE_OPENGL_ES31) AND NOT (ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2))
   message(FATAL_ERROR "The Tier B profiles require a Tier A backend option (ENABLE_OPENGL_CORE or ENABLE_OPENGL_ES2)")
 endif()
 # One glad loader per build: the desktop and ES families cannot be mixed.
 if(ENABLE_OPENGL_43 AND ENABLE_OPENGL_ES2)
   message(FATAL_ERROR "ENABLE_OPENGL_43 (desktop family) cannot be combined with ENABLE_OPENGL_ES2 (ES family)")
 endif()
-if(ENABLE_OPENGLES_31 AND ENABLE_OPENGL_CORE)
-  message(FATAL_ERROR "ENABLE_OPENGLES_31 (ES family) cannot be combined with ENABLE_OPENGL_CORE (desktop family)")
+if(ENABLE_OPENGL_ES31 AND ENABLE_OPENGL_CORE)
+  message(FATAL_ERROR "ENABLE_OPENGL_ES31 (ES family) cannot be combined with ENABLE_OPENGL_CORE (desktop family)")
 endif()
-option(ENABLE_LOGGING         "Enable Logging"                               ON)
-option(ENABLE_TRACY           "Enable Tracy profiling"                       OFF)
-set(FIFE_TRACY_TARGET "")
-
-option(BUILD_PYTHON_BINDINGS  "Build Python bindings"                        ON)
-option(BUILD_LIBRARY          "Build C++ library"                            ON)
-option(BUILD_TESTS            "Build C++ tests"                              ON)
-
 if(ENABLE_OPENGL_CORE AND ENABLE_OPENGL_ES2)
   message(FATAL_ERROR "ENABLE_OPENGL_CORE and ENABLE_OPENGL_ES2 are mutually exclusive")
 endif()
-
 if((ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2) AND NOT ENABLE_OPENGL)
   message(FATAL_ERROR "The backends OPENGL_CORE and OPENGL_ES2 require ENABLE_OPENGL=ON")
 endif()
-
-# Reminder: The variable USE_VCPKG exists, which controls SetupVcpkg.
-# It is not a build option, because it must be set before project().
 
 #------------------------------------------------------------------------------
 # Configure
@@ -213,7 +215,7 @@ endif()
 if(ENABLE_OPENGL_43)
   target_compile_definitions(fife_options INTERFACE HAVE_OPENGL_43)
 endif()
-if(ENABLE_OPENGLES_31)
+if(ENABLE_OPENGL_ES31)
   target_compile_definitions(fife_options INTERFACE HAVE_OPENGLES_31)
 endif()
 
@@ -379,6 +381,35 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g2 -Wall -Wextra -Wunused")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wconversion -Wsign-conversion")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wold-style-cast -Wdeprecated -Wdeprecated-declarations")
+  endif()
+endif()
+
+# -----------------------------------------------------------------------------
+# Sanitizers
+# `CMake/presets/base.json` defines SANITIZE_ADDRESS/-THREAD/-UNDEFINED but no
+# CMake code consumed them: the *-asan presets built without instrumentation.
+# Wire them up so the memory-management CI gate is a real ASan/LSan
+# build. Off by default; only the sanitizer presets set these cache variables.
+# -----------------------------------------------------------------------------
+option(SANITIZE_ADDRESS "Instrument with AddressSanitizer + LeakSanitizer" OFF)
+option(SANITIZE_THREAD "Instrument with ThreadSanitizer" OFF)
+option(SANITIZE_UNDEFINED "Instrument with UndefinedBehaviorSanitizer" OFF)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  if(SANITIZE_ADDRESS)
+    add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address)
+    message(STATUS "AddressSanitizer enabled (SANITIZE_ADDRESS=ON)")
+  endif()
+  if(SANITIZE_THREAD)
+    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=thread)
+    message(STATUS "ThreadSanitizer enabled (SANITIZE_THREAD=ON)")
+  endif()
+  if(SANITIZE_UNDEFINED)
+    add_compile_options(-fsanitize=undefined)
+    add_link_options(-fsanitize=undefined)
+    message(STATUS "UndefinedBehaviorSanitizer enabled (SANITIZE_UNDEFINED=ON)")
   endif()
 endif()
 
@@ -622,7 +653,7 @@ set_source_files_properties(
 # Shader-based GLCore backend (optional, mutually exclusive profiles).
 set(FIFE_GLCORE_SOURCES)
 set(FIFE_GLCORE_HEADERS)
-if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGLES_31)
+if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGL_ES31)
   list(APPEND FIFE_GLCORE_SOURCES
     src/fife/video/glcore/glcontext.cpp
     src/fife/video/glcore/glad/glcore_loader.cpp
@@ -652,13 +683,13 @@ if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGLE
   if(ENABLE_OPENGL_CORE AND NOT ENABLE_OPENGL_43)
     list(APPEND FIFE_GLCORE_SOURCES src/fife/video/glcore/glad/core/glad.cpp)
   endif()
-  if(ENABLE_OPENGL_ES2 AND NOT ENABLE_OPENGLES_31)
+  if(ENABLE_OPENGL_ES2 AND NOT ENABLE_OPENGL_ES31)
     list(APPEND FIFE_GLCORE_SOURCES src/fife/video/glcore/glad/es2/glad.cpp)
   endif()
   if(ENABLE_OPENGL_43)
     list(APPEND FIFE_GLCORE_SOURCES src/fife/video/glcore/glad/core43/glad.cpp)
   endif()
-  if(ENABLE_OPENGLES_31)
+  if(ENABLE_OPENGL_ES31)
     list(APPEND FIFE_GLCORE_SOURCES src/fife/video/glcore/glad/es31/glad.cpp)
   endif()
   source_group("fife.video.glcore" FILES ${FIFE_GLCORE_SOURCES} ${FIFE_GLCORE_HEADERS})
@@ -1448,6 +1479,9 @@ if(BUILD_PYTHON_BINDINGS)
     -dirvtable
     -fastproxy
     -keyword
+    # Enable all SWIG warnings (ownership contract); specific known
+    # noise is suppressed with -wNNN below. Lint ownership separately.
+    -Wall
     -w511
     -w473
     -w404
@@ -1685,7 +1719,7 @@ if(BUILD_LIBRARY)
   )
 
   # The generated glad headers have their own export mechanism: GLAD uses GLAPI.
-  if(BUILD_SHARED_LIBS AND (ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGLES_31))
+  if(BUILD_SHARED_LIBS AND (ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGL_ES31))
     target_compile_definitions(fife_lib PRIVATE GLAD_GLAPI_EXPORT GLAD_GLAPI_EXPORT_BUILD)
   endif()
 
@@ -1703,7 +1737,7 @@ if(BUILD_LIBRARY)
   # Provide a namespace alias for the library (fife::fife)
   add_library(fife::fife ALIAS fife)
 
-  if(BUILD_SHARED_LIBS AND (ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGLES_31))
+  if(BUILD_SHARED_LIBS AND (ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGL_ES31))
     target_compile_definitions(fife PUBLIC GLAD_GLAPI_EXPORT)
   endif()
   if(ENABLE_TRACY)
