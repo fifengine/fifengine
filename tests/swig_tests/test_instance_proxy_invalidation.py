@@ -60,7 +60,10 @@ def test_deleteInstance_invalidates_retained_proxy():
     kept = inst  # retained reference
     assert getattr(kept, "__swig_invalidated", False) is False
     assert kept.thisown is False  # engine-owned
+    # stable FifeClass identity captured while the proxy is still valid:
     iid = kept.getId()
+    assert isinstance(iid, int)  # fifeid_t (std::size_t)
+    assert hash(kept) == iid  # FifeClass::__hash__ keyed on getId()
 
     layer.deleteInstance(inst)
     assert len(layer.getInstances()) == 0
@@ -107,6 +110,46 @@ def test_ipather_is_a_fifeclass():
     gc.collect()
     del engine
     gc.collect()
+
+
+def test_invalidated_proxy_eq_ne_hash_consistent():
+    """Invalidated proxy: not equal to anything (incl. itself); __ne__ negates; unhashable."""
+    engine = _make_engine()
+    layer, obj = _make_layer(engine)
+
+    inst = layer.createInstance(obj, fife.ModelCoordinate(0, 0), "inst1")
+
+    # valid proxy: identity + id-based equality + __hash__ keyed on getId()
+    assert inst == inst
+    assert inst != obj
+    assert hash(inst) == inst.getId()
+
+    iid = inst.getId()
+    layer.deleteInstance(inst)
+    assert getattr(inst, "__swig_invalidated", False) is True
+    assert fife.fife_is_valid(inst) is False
+
+    # not equal to anything, including itself; __ne__ is its negation
+    assert (inst == inst) is False
+    assert (inst != inst) is True
+    assert (inst == obj) is False
+    assert (inst != obj) is True
+    assert inst.__eq__(None) is False
+    assert inst.__ne__(None) is True
+    assert inst.__eq__(iid) is False  # a bare int id is not the proxy
+    assert inst.__ne__(iid) is True
+
+    # unhashable while invalidated (and proxy can't leak its id)
+    with pytest.raises(TypeError):
+        hash(inst)
+    with pytest.raises(TypeError):
+        {inst}  # noqa: B018
+    with pytest.raises((TypeError, AttributeError)):
+        inst.getId()
+
+    del engine
+    gc.collect()
+
 
 def test_fifeclass_isValid_and_fife_is_valid():
     """FifeClass::isValid (C++) + fife.fife_is_valid (Python) + proxy invalidation."""

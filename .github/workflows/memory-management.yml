@@ -85,10 +85,15 @@ jobs:
       - name: 🔽 Setup UV
         uses: astral-sh/setup-uv@v10.4.0 # https://github.com/astral-sh/setup-uv
 
+      # Install dev tooling (pytest, ruff, black, mypy, …) WITHOUT building `libfife`,
+      # scikit-build would implicitly rebuild everything and can't find `fifechan`.
+      # The C++ engine + SWIG bindings are built the classic way below.
+      # The generated bindings are staged into src/python/fife and exposed via PYTHONPATH=src/python.
+      # Run tests with `uv run --no-sync`.
       - name: Setup Python venv (uv)
         run: |
           uv --version
-          uv sync
+          uv sync --no-install-project
 
       - name: Setup VCPKG
         run: |

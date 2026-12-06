@@ -109,8 +109,6 @@ namespace FIFE
             /** Gets the name of this pather
              */
             virtual std::string getName() const = 0;
-
-
     };
 } // namespace FIFE
 

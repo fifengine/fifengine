@@ -71,5 +71,33 @@ def fife_is_valid(obj):
     if this is None: return False
     if isinstance(this, _SwigInvalidatedThis): return False
     return True
+
+# --- consistent equality/hash on invalidated proxies ----------------------
+# SWIG cannot convert an invalidated proxy's `this` to `FifeClass *`, so the
+# generated C++ __eq__/__ne__/__hash__ would return Py_NotImplemented (and
+# Python would fall back to identity -> x == x) or raise. Override at Python
+# level: an invalidated proxy is not equal to anything (incl. itself), __ne__
+# is its negation, and an invalidated proxy is unhashable (TypeError).
+def _fife___eq__(self, other):
+    if not isinstance(other, FifeClass):
+        return False
+    if not fife_is_valid(self) or not fife_is_valid(other):
+        return False
+    try:
+        return self.getId() == other.getId()
+    except TypeError:
+        return False
+
+def _fife___ne__(self, other):
+    return not _fife___eq__(self, other)
+
+def _fife___hash__(self):
+    if not fife_is_valid(self):
+        raise TypeError("unhashable type: invalidated SWIG proxy '%s'" % type(self).__name__)
+    return self.getId()
+
+FifeClass.__eq__ = _fife___eq__
+FifeClass.__ne__ = _fife___ne__
+FifeClass.__hash__ = _fife___hash__
 %}
 }
