@@ -19,6 +19,7 @@ name: Memory Management
 on:
   - push
   - pull_request
+  # You can manually run this workflow.
   - workflow_dispatch
 
 concurrency:
@@ -47,7 +48,13 @@ env:
   LSAN_OPTIONS: report_objects=1:print_suppressions=0:suppressions=${{ github.workspace }}/tools/memory_check/lsan.suppressions
 
 jobs:
+
+# ---------------------------------------------------------------------------------------
+
   memory-gate:
+
+# ---------------------------------------------------------------------------------------
+
     name: "Linux | Clang 22 | ASan/LSan | Python bindings"
     runs-on: ubuntu-26.04
 
@@ -74,6 +81,9 @@ jobs:
         with:
           cmakeVersion: latest
           ninjaVersion: latest
+
+      - name: 🔽 Setup UV
+        uses: astral-sh/setup-uv@v10.4.0 # https://github.com/astral-sh/setup-uv
 
       - name: Setup Python venv (uv)
         run: |
