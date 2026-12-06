@@ -145,7 +145,8 @@ namespace FIFE
         m_enabledAll(false),
         m_changeListener(new TriggerChangeListener(this)),
         m_attached(nullptr),
-        m_definition(m_name),
+        // GCC/Clang -Werror=missing-field-initializers: initialize all aggregate members.
+        m_definition{m_name, true, false, ActivationPolicy{}, {}, {}},
         m_runtimeState(),
         m_runtimeAction(nullptr)
     {

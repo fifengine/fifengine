@@ -69,7 +69,9 @@ public:
 
     void updateDPIScaleIfNeeded();
 
-    %newobject getDisplay;
+    // Non-owning: returns a reference to a member owned by this Window.
+    // The Python proxy must NOT take ownership (thisown=false); never %newobject this.
+    // `Display` itself is a stateless, static-only utility (see display.h).
     FIFE::Display const& getDisplay() const;
 
 private:

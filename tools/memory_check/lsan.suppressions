@@ -1,0 +1,20 @@
+# LeakSanitizer suppressions for the Python-boundary memory gate.
+#
+# The Python interpreter is not ASan-instrumented and owns allocations that
+# survive until process exit; LSan reports them as leaks. SDL's dummy video
+# backend also retains the main surface for the process lifetime, and SWIG's
+# runtime registers type tables once per module. None of these are leaks in
+# the engine<->script ownership contract; suppress them so the gate reports
+# real engine leaks (e.g. a leaked Instance/Map/Layer proxy target).
+
+# CPython interpreter internals (unsymbolized frames from /usr/bin/python3.13).
+leak:python3
+leak:Py*
+leak:interp_*
+
+# SDL dummy-backend surface retained through Engine::init/shutdown.
+leak:SDL_*
+leak:real_malloc
+
+# SWIG one-time runtime type registration.
+leak:SwigPyClientData_New

@@ -997,8 +997,8 @@ namespace FIFE
     std::vector<Cell*> CellCache::getCellsInCircle(ModelCoordinate const & center, uint16_t radius)
     {
         std::vector<Cell*> cells;
-        // radius power 2
-        uint16_t const radiusp2 = (radius + 1) * radius;
+        // radius power 2 (use a wider type: uint16_t can overflow for large radii)
+        uint32_t const radiusp2 = static_cast<uint32_t>(radius + 1) * radius;
 
         ModelCoordinate current(center.x - radius, center.y - radius);
         ModelCoordinate const target(center.x + radius, center.y + radius);
@@ -1009,7 +1009,7 @@ namespace FIFE
                 if (c != nullptr) {
                     uint16_t const dx       = static_cast<uint16_t>(center.x - current.x);
                     uint16_t const dy       = static_cast<uint16_t>(center.y - current.y);
-                    uint16_t const distance = (dx * dx) + (dy * dy);
+                    uint32_t const distance = static_cast<uint32_t>(dx) * dx + static_cast<uint32_t>(dy) * dy;
                     if (distance <= radiusp2) {
                         cells.push_back(c);
 

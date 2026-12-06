@@ -16,6 +16,7 @@
 // 3rd party library includes
 
 // FIFE includes
+#include "util/base/fifeclass.h"
 
 namespace FIFE
 {
@@ -32,25 +33,12 @@ namespace FIFE
         LOW_PRIORITY
     };
 
-    class FIFE_API IPather
+    class FIFE_API IPather : public FifeClass
     {
         public:
-            IPather() : m_lifetimeToken(std::make_shared<int>(0))
-            {
-            }
+            IPather() = default;
 
             virtual ~IPather() = default;
-
-            /** Returns a weak token that expires when this pather is destroyed.
-             *
-             * Actions keep a non-owning pather pointer. They use this token to
-             * avoid dereferencing a pather that was released before the action
-             * was finalized.
-             */
-            std::weak_ptr<void> lifetimeToken() const
-            {
-                return m_lifetimeToken;
-            }
 
             /** Creates a route between the start and end location that needs be solved.
              *
@@ -121,9 +109,6 @@ namespace FIFE
             /** Gets the name of this pather
              */
             virtual std::string getName() const = 0;
-
-        private:
-            std::shared_ptr<void> m_lifetimeToken;
     };
 } // namespace FIFE
 

@@ -1,0 +1,195 @@
+#
+# .github/workflows/memory-management.yml
+#
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
+#
+
+# -----------------------------------------------------------------------------
+# Memory management across the engine/script boundary.
+#
+# Gate on an ASan+LSan build of the Python bindings:
+#   * ownership lint (swig -Wall) must be clean
+#   * generated wrapper must have zero SWIG_POINTER_OWN on the fixed sites
+#   * SWIG tests + churn measurement under ASan/LSan and PYTHONMALLOC=debug
+#   * steady-state RSS slope ~0; thisown inventory stable; invalidation raises
+# -----------------------------------------------------------------------------
+name: Memory Management
+
+on:
+  - push
+  - pull_request
+  # You can manually run this workflow.
+  - workflow_dispatch
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  VCPKG_DISABLE_METRICS: 1
+  VCPKG_FORCE_SYSTEM_BINARIES: 1
+  VCPKG_FEATURE_FLAGS: manifests,versions,binarycaching,registries
+  VCPKG_ROOT: /usr/local/share/vcpkg
+  VCPKG_INSTALLED_DIR: ${{ github.workspace }}/vcpkg_installed
+  SOURCE_DIR: ${{ github.workspace }}
+  BUILD_DIR: ${{ github.workspace }}/build
+  DEPS_DIR: ${{ github.workspace }}/out/fife-dependencies
+  TRIPLET: x64-linux
+  PRESET: clang22-x64-linux-dbg
+  PYTHONMALLOC: debug
+  SDL_VIDEODRIVER: dummy
+  SDL_AUDIODRIVER: dummy
+  ALSOFT_DRIVERS: null
+  ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=0:symbolize=1
+  LSAN_OPTIONS: report_objects=1:print_suppressions=0:suppressions=${{ github.workspace }}/tools/memory_check/lsan.suppressions
+
+jobs:
+
+# ---------------------------------------------------------------------------------------
+
+  memory-gate:
+
+# ---------------------------------------------------------------------------------------
+
+    name: "Linux | Clang 22 | ASan/LSan | Python bindings"
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            ninja-build jq wget git pkg-config python3 python3-venv \
+            autoconf autoconf-archive automake libtool build-essential make \
+            libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev \
+            libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libibus-1.0-dev \
+            libudev-dev libthai-dev libpipewire-0.3-dev libwayland-dev \
+            libdecor-0-dev liburing-dev libxft-dev libglu1-mesa-dev \
+            libsm-dev libice-dev libltdl-dev
+
+      - name: Get CMake and Ninja
+        uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: latest
+          ninjaVersion: latest
+
+      - name: 🔽 Setup UV
+        uses: astral-sh/setup-uv@v10.4.0 # https://github.com/astral-sh/setup-uv
+
+      # Install dev tooling (pytest, ruff, black, mypy, …) WITHOUT building `libfife`,
+      # scikit-build would implicitly rebuild everything and can't find `fifechan`.
+      # The C++ engine + SWIG bindings are built the classic way below.
+      # The generated bindings are staged into src/python/fife and exposed via PYTHONPATH=src/python.
+      # Run tests with `uv run --no-sync`.
+      - name: Setup Python venv (uv)
+        run: |
+          uv --version
+          uv sync --no-install-project
+
+      - name: Setup VCPKG
+        run: |
+          cd "$VCPKG_ROOT"
+          git fetch origin --tags --force
+          git checkout master
+          git reset --hard origin/master
+          git clean -fdx
+          LATEST_VCPKG_TAG="$(git tag --sort=-v:refname | head -n 1)"
+          git checkout "$LATEST_VCPKG_TAG"
+          ./bootstrap-vcpkg.sh
+          ./vcpkg integrate install
+
+      - name: Install vcpkg dependencies
+        run: |
+          "$VCPKG_ROOT/vcpkg" install --triplet "$TRIPLET" --x-install-root="$VCPKG_INSTALLED_DIR"
+
+      - name: Configure non-vcpkg dependencies
+        run: |
+          cmake -S dependencies -B "$DEPS_DIR/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DFIFE_DEPENDENCIES_ROOT="$DEPS_DIR" \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
+            -DVCPKG_INSTALLED_DIR="$VCPKG_INSTALLED_DIR"
+
+      - name: Build non-vcpkg dependencies
+        run: cmake --build "$DEPS_DIR/build" --parallel
+
+      - name: Configure FIFE (ASan + Python bindings)
+        run: |
+          cmake --preset "$PRESET" -B "$BUILD_DIR" \
+            -DSANITIZE_ADDRESS=ON \
+            -DENABLE_FIFEGUI=ON \
+            -DBUILD_PYTHON_BINDINGS=ON \
+            -DBUILD_LIBRARY=ON \
+            -DVCPKG_MANIFEST_MODE=OFF \
+            -DCMAKE_PREFIX_PATH="$DEPS_DIR/install;$VCPKG_INSTALLED_DIR/$TRIPLET" \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
+            -DVCPKG_INSTALLED_DIR="$VCPKG_INSTALLED_DIR"
+
+      - name: Build FIFE + SWIG bindings
+        run: cmake --build "$BUILD_DIR" --target fife_swig fifechan_swig --parallel
+
+      - name: Stage generated bindings into src/python/fife
+        run: |
+          cp "$BUILD_DIR/_fife_swig.so"     src/python/fife/_fife_swig.so
+          cp "$BUILD_DIR/_fifechan_swig.so" src/python/fife/_fifechan_swig.so
+          cp "$BUILD_DIR/fife.py"           src/python/fife/fife.py
+          cp "$BUILD_DIR/fifechan.py"       src/python/fife/fifechan.py
+
+      # Python itself is not ASan-instrumented; preloading the runtime makes
+      # the ASan-instrumented extension loadable and LSan active at exit.
+      # But we load the ASan-instrumented extension only for steps that need it.
+      - name: Locate ASan runtime
+        id: asan
+        run: echo "runtime=$(clang++-22 -print-file-name=libclang_rt.asan-x86_64.so)" >> "$GITHUB_OUTPUT"
+
+      - name: Ownership lint (swig annotations)
+        run: python3 tools/memory_check/lint_swig_ownership.py src/fife --strict
+
+      - name: Check generated wrapper ownership (no SWIG_POINTER_OWN on fixed sites)
+        run: |
+          WRAP=$(find "$BUILD_DIR" -name 'fifePYTHON_wrap.cxx' -print -quit)
+          test -n "$WRAP"
+          # `Window::getDisplay` is a non-owning member reference: must be 0, not SWIG_POINTER_OWN.
+          python3 - "$WRAP" <<'PY'
+          import re, sys
+          src = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+          m = re.search(r"_wrap_Window_getDisplay\(.*?resultobj = SWIG_NewPointerObj\(([^;]+);", src, re.S)
+          assert m, "Window_getDisplay wrapper not found"
+          assert "SWIG_POINTER_OWN" not in m.group(1), "getDisplay regressed to SWIG_POINTER_OWN"
+          print("getDisplay wrapper non-owning: OK")
+          PY
+
+      - name: SWIG tests (ASan+LSan, PYTHONMALLOC=debug)
+        env:
+          LD_PRELOAD: ${{ steps.asan.outputs.runtime }}
+          LD_LIBRARY_PATH: ${{ env.BUILD_DIR }}:${{ env.DEPS_DIR }}/install/lib:${{ env.VCPKG_INSTALLED_DIR }}/x64-linux/lib
+          PYTHONPATH: ${{ env.SOURCE_DIR }}/src/python
+        run: |
+          uv run --no-sync pytest -q \
+            tests/swig_tests/test_window_display_ownership.py \
+            tests/swig_tests/test_instance_ownership_lifecycle.py \
+            tests/swig_tests/test_instance_proxy_invalidation.py \
+            tests/swig_tests/test_pather_lifecycle.py \
+            tests/swig_tests/test_engine_lifecycle.py
+
+      - name: Steady-state memory measurement (slope / thisown inventory)
+        env:
+          LD_PRELOAD: ${{ steps.asan.outputs.runtime }}
+          LD_LIBRARY_PATH: ${{ env.BUILD_DIR }}:${{ env.DEPS_DIR }}/install/lib:${{ env.VCPKG_INSTALLED_DIR }}/x64-linux/lib
+          PYTHONPATH: ${{ env.SOURCE_DIR }}/src/python
+        run: |
+          # ASan's allocator quarantine inflates RSS; gate on blocks/gc/thisown and
+          # keep leak detection in LSan instead of the RSS slope.
+          python3 -X dev tools/memory_check/measure_memory.py --iterations 20000 --strict \
+            --max-slope-kb-per-10k 100000

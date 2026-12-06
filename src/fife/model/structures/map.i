@@ -96,4 +96,13 @@ namespace FIFE {
 		return self.getCameraPtrs()
 	Map.getCameras = Map_getCameras
 	%}
+
+	// Invalidate the Python proxy of a destroyed Layer.
+	%pythoncode %{
+def Map_deleteLayer_py(self, obj):
+    """Delete `obj` layer; then invalidate its Python proxy."""
+    _fife_swig.Map_deleteLayer(self, obj)
+    fife_invalidate_proxy(obj)
+Map.deleteLayer = Map_deleteLayer_py
+%}
 }
