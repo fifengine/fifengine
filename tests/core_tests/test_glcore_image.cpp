@@ -20,7 +20,7 @@ namespace
     class CountingGLCore : public FIFE::RenderBackendGL
     {
         public:
-            CountingGLCore() : FIFE::RenderBackendGL({0, 0, 0, 255}, FIFE::makeCore33Config(), "COUNTING")
+            CountingGLCore() : FIFE::RenderBackendGL({0, 0, 0, 255}, glcore_test::testContextConfig(), "COUNTING")
             {
             }
             int addCalls   = 0;

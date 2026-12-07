@@ -32,7 +32,7 @@ TEST_CASE("GLCore upload applies filtering and mipmapping", "[glcore][texture][u
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "upload");
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -67,7 +67,7 @@ TEST_CASE("GLCore upload uses nearest mipmap nearest for pixel art", "[glcore][t
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "upload");
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -95,7 +95,7 @@ TEST_CASE("GLCore upload honors an explicit level cap", "[glcore][texture][uploa
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "upload");
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -129,7 +129,7 @@ TEST_CASE("GLCore dilation is gated by filtering and mipmapping", "[glcore][text
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "upload");
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {

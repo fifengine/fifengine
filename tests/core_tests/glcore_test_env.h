@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "video/glcore/glcontext.h"
 #include <catch2/catch_test_macros.hpp>
 
 namespace glcore_test
@@ -54,6 +55,22 @@ namespace glcore_test
         SKIP(reason);
 #else
         skipOrFail(reason);
+#endif
+    }
+
+    /** The GL context config matching the profile this binary was built for.
+     * Context-dependent tests must use this instead of hardcoding a profile.
+     */
+    inline FIFE::GLContextConfig testContextConfig()
+    {
+#if defined(HAVE_OPENGLES_31)
+        return FIFE::makeES31Config();
+#elif defined(HAVE_OPENGL_ES2)
+        return FIFE::makeES2Config();
+#elif defined(HAVE_OPENGL_43)
+        return FIFE::makeCore43Config();
+#else
+        return FIFE::makeCore33Config();
 #endif
     }
 } // namespace glcore_test

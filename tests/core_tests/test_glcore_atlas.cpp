@@ -26,7 +26,7 @@ TEST_CASE("GLCore copySubimage copies pixels and regenerates once per batch", "[
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "atlas");
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "atlas");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -84,7 +84,7 @@ TEST_CASE("GLCore copySubimage does not regenerate when mipmapping is off", "[gl
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "atlas");
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "atlas");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -111,7 +111,7 @@ TEST_CASE("GLCore shared atlas registration keeps regeneration deferred", "[glco
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "atlas");
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "atlas");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -137,7 +137,10 @@ TEST_CASE("GLCore shared atlas registration keeps regeneration deferred", "[glco
     CHECK(page->mipmapGenerationCount() == afterUpload); // registration must not regenerate
 
     glyph.forceLoadInternal();
-    CHECK(page->mipmapGenerationCount() == afterUpload + 1);
+    // Core ES2 cannot clamp a partial chain, so a capped page is not mipmapped
+    // and the deferred regeneration never runs there.
+    uint32_t const expectedRegenerations = backend.supportsTextureMaxLevel() ? 1U : 0U;
+    CHECK(page->mipmapGenerationCount() == afterUpload + expectedRegenerations);
 }
 
 TEST_CASE("GLCore atlas page stores padded tiles with a gutter mip cap", "[glcore][atlas]")
@@ -148,7 +151,7 @@ TEST_CASE("GLCore atlas page stores padded tiles with a gutter mip cap", "[glcor
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "atlas");
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "atlas");
     backend.init("");
     backend.setWindowObject(&window);
     try {
