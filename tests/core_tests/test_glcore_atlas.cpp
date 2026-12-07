@@ -43,7 +43,7 @@ TEST_CASE("GLCore copySubimage copies pixels and regenerates once per batch", "[
     auto const afterUpload = page.mipmapGenerationCount();
 
     uint8_t red[2 * 2 * 4];
-    std::fill(std::begin(red), std::end(red), 0);
+    std::fill(std::begin(red), std::end(red), uint8_t{0});
     for (size_t i = 0; i < 4; ++i) {
         red[i * 4 + 0] = 255;
         red[i * 4 + 3] = 255;
