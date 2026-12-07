@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "util/base/exception.h"
+#include "video/glcore/glcore_bridge.h"
 #include "video/glcore/glcore_draw.h"
 #include "video/glcore/glcoreimage.h"
 #include "video/window/window.h"
