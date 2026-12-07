@@ -84,6 +84,33 @@ TEST_CASE("Legacy GLImage applies the shared filter policy", "[opengl][texture]"
     CHECK(value == 2);
 }
 
+TEST_CASE("Legacy GLImage updateTexture reapplies the filter policy", "[opengl][texture]")
+{
+    OpenGLContext context;
+    FIFE::RenderBackendOpenGL& backend = context.backend;
+    backend.setTextureFiltering(FIFE::TEXTURE_FILTER_NONE);
+    backend.setMipmappingEnabled(true);
+
+    uint8_t pixels[64]; // 4x4
+    std::fill(std::begin(pixels), std::end(pixels), 255);
+    FIFE::GLImage image(pixels, 4, 4);
+    image.forceLoadInternal();
+
+    backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
+    uint8_t updated[64];
+    std::fill(std::begin(updated), std::end(updated), 128);
+    image.updateTexture(updated, 4, 4);
+
+    backend.bindTexture(image.getTexId());
+    GLint value = 0;
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &value);
+    CHECK(value == GL_LINEAR_MIPMAP_LINEAR);
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &value);
+    CHECK(value == GL_LINEAR);
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, &value);
+    CHECK(value == 2);
+}
+
 TEST_CASE("Legacy GLImage falls back when anisotropy is unavailable", "[opengl][texture]")
 {
     OpenGLContext context;

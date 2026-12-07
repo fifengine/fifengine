@@ -87,6 +87,43 @@ TEST_CASE("GLCore upload uses nearest mipmap nearest for pixel art", "[glcore][t
     CHECK(texParam(GL_TEXTURE_MAG_FILTER) == GL_NEAREST);
 }
 
+TEST_CASE("GLCore updateTexture reapplies filtering and regenerates mipmaps", "[glcore][texture][upload]")
+{
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
+    backend.init("");
+    backend.setWindowObject(&window);
+    try {
+        backend.createMainScreen("upload", "");
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+
+    backend.setTextureFiltering(FIFE::TEXTURE_FILTER_NONE);
+    backend.setMipmappingEnabled(true);
+    std::vector<uint8_t> pixels(8 * 8 * 4, 255);
+    FIFE::GLCoreImage image(pixels.data(), 8, 8);
+    image.forceLoadInternal();
+    uint32_t const generations = image.mipmapGenerationCount();
+    CHECK(generations == 1);
+
+    // Same dimensions keep the texture object, so the policy must be
+    // reapplied explicitly and the chain regenerated after the upload.
+    backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
+    std::vector<uint8_t> updated(8 * 8 * 4, 128);
+    image.updateTexture(updated.data(), 8, 8);
+
+    glBindTexture(GL_TEXTURE_2D, image.texture());
+    CHECK(texParam(GL_TEXTURE_MIN_FILTER) == GL_LINEAR_MIPMAP_LINEAR);
+    CHECK(texParam(GL_TEXTURE_MAG_FILTER) == GL_LINEAR);
+    CHECK(image.mipmapGenerationCount() == generations + 1);
+}
+
 TEST_CASE("GLCore upload honors an explicit level cap", "[glcore][texture][upload]")
 {
     FIFE::Window window;

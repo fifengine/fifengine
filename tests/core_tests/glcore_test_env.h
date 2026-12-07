@@ -60,6 +60,9 @@ namespace glcore_test
 
     /** The GL context config matching the profile this binary was built for.
      * Context-dependent tests must use this instead of hardcoding a profile.
+     *
+     * The profile macros are mutually exclusive per build. ES31 implies ES2,
+     * so the ES31 check must stay first; the remaining order is arbitrary.
      */
     inline FIFE::GLContextConfig testContextConfig()
     {
