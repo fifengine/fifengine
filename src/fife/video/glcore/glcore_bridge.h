@@ -9,6 +9,7 @@
 
 #include "platform.h"
 #include "util/structures/rect.h"
+#include "video/texture_params.h"
 
 namespace FIFE
 {
@@ -24,6 +25,12 @@ namespace FIFE
         float const * st2,
         uint8_t alpha,
         uint8_t const * rgba);
+
+    /** Bridge the active GLCore backend's filtering, mipmapping, level-cap and
+     * anisotropy settings into a resolved texture policy. Makes no GL calls;
+     * implemented in renderbackendgl.cpp.
+     */
+    FIFE_API TextureParams glcoreTextureParams(uint32_t width, uint32_t height, uint32_t levelCap);
 } // namespace FIFE
 
 #endif

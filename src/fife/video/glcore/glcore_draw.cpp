@@ -176,6 +176,22 @@ namespace FIFE::glcore_draw
         return static_cast<int>(glGetError());
     }
 
+    int32_t queryMaxAnisotropy()
+    {
+#if defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGLES_31)
+        if (GLAD_GL_EXT_texture_filter_anisotropic == 0) {
+            return 0;
+        }
+#else
+        if (GLAD_GL_EXT_texture_filter_anisotropic == 0 && GLAD_GL_ARB_texture_filter_anisotropic == 0) {
+            return 0;
+        }
+#endif
+        GLfloat value = 0.0F;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &value);
+        return std::max(1, static_cast<int32_t>(value));
+    }
+
     void clear()
     {
         glClearColor(0.0F, 0.0F, 0.0F, 0.0F);

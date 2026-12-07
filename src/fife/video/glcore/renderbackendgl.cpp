@@ -74,6 +74,7 @@ namespace FIFE
         } else {
             m_context.makeCurrent(window);
         }
+        m_maxAnisotropy = glcore_draw::queryMaxAnisotropy();
 
         uint32_t w = 0;
         uint32_t h = 0;
@@ -184,6 +185,31 @@ namespace FIFE
         if (RenderBackend::exists()) {
             RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
         }
+    }
+
+    TextureParams glcoreTextureParams(uint32_t width, uint32_t height, uint32_t levelCap)
+    {
+        TextureParamsInput input;
+        input.width    = width;
+        input.height   = height;
+        input.levelCap = levelCap;
+
+        RenderBackendGL const * backend =
+            RenderBackend::exists() ? dynamic_cast<RenderBackendGL const *>(RenderBackend::instance()) : nullptr;
+        if (backend == nullptr) {
+            // No GLCore backend behind the singleton: a safe no-op policy.
+            input.filtering  = TEXTURE_FILTER_NONE;
+            input.mipmapping = false;
+            return makeTextureParams(input);
+        }
+
+        int32_t const maxAnisotropy = backend->getMaxAnisotropy();
+        input.filtering             = backend->getTextureFiltering();
+        input.mipmapping            = backend->isMipmappingEnabled();
+        input.anisotropySupported   = maxAnisotropy > 0;
+        input.maxAnisotropy         = maxAnisotropy > 0 ? static_cast<uint32_t>(maxAnisotropy) : 0U;
+        input.supportsMaxLevel      = backend->supportsTextureMaxLevel();
+        return makeTextureParams(input);
     }
 
     std::unique_ptr<Image> RenderBackendGL::createImage(IResourceLoader* loader)

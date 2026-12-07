@@ -5,6 +5,10 @@
 
 #include "glcore_test_env.h"
 #include "util/base/exception.h"
+// renderbackendgl.h pulls in GLEW, which must be the only GL loader in a
+// translation unit; GLEW already provides glGetError(), GL_NO_ERROR and
+// GL_TEXTURE_2D for the anisotropy case below.
+#include "video/glcore/glcore_draw.h"
 #include "video/glcore/glcoreimage.h"
 #include "video/glcore/renderbackendgl.h"
 #include "video/window/window.h"
@@ -76,4 +80,28 @@ TEST_CASE("Image::render batches through the GLCore backend", "[glcore][image]")
     CHECK(backend.addCalls == 5);
     backend.renderVertexArrays();
     CHECK(backend.flushCalls == 1);
+}
+
+TEST_CASE("Anisotropy is queried only after the context exists", "[glcore][texture][anisotropy]")
+{
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    CountingGLCore backend;
+    backend.init("");
+    backend.setWindowObject(&window);
+    try {
+        backend.createMainScreen("anisotropy", "");
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+
+    glGetError();
+    auto const queried = FIFE::glcore_draw::queryMaxAnisotropy();
+    CHECK(queried == backend.getMaxAnisotropy());
+    CHECK(queried >= 0);
+    CHECK(glGetError() == GL_NO_ERROR);
 }

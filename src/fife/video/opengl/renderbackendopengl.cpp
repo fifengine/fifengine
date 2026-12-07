@@ -351,6 +351,14 @@ namespace FIFE
             resetStateCache();
         }
 
+        if (GLEW_EXT_texture_filter_anisotropic) {
+            GLfloat value = 0;
+            glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &value);
+            m_maxAnisotropy = std::max(1, static_cast<int32_t>(value));
+        } else {
+            m_maxAnisotropy = 0;
+        }
+
         int w = 0;
         int h = 0;
         SDL_GetWindowSize(m_window, &w, &h);
