@@ -13,11 +13,13 @@
 #include "video/devicecaps.h"
 #include "video/atlasbook.h"
 #include "video/color.h"
-#include "util/base/sharedptr.h"
 #include "util/base/exception.h"
 %}
 
 %include <attribute.i>
+
+%shared_ptr(FIFE::Image);
+%shared_ptr(FIFE::Animation);
 
 %include "util/base/utilbase.i"
 %include "util/structures/utilstructures.i"
@@ -66,8 +68,7 @@ namespace FIFE {
 		Image(const uint8_t* data, uint32_t width, uint32_t height);
 	};
 
-	typedef SharedPtr<Image> ImagePtr;
-	%template(SharedImagePointer) SharedPtr<Image>;
+	typedef std::shared_ptr<Image> ImagePtr;
 
 	class ImageManager : public IResourceManager {
 	public:
@@ -130,8 +131,7 @@ namespace FIFE {
 		int32_t getDuration();
 	};
 
-	typedef SharedPtr<Animation> AnimationPtr;
-	%template(SharedAnimationPointer) SharedPtr<Animation>;
+	typedef std::shared_ptr<Animation> AnimationPtr;
 
 	class AnimationManager : public IResourceManager {
 	public:

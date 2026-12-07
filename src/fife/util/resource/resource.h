@@ -8,13 +8,14 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <memory>
 #include <string>
 #include <utility>
 
 // 3rd party library includes
 
 // FIFE includes
-#include "util/base/sharedptr.h"
+#include "util/base/fife_stdint.h"
 
 namespace FIFE
 {
@@ -86,7 +87,7 @@ namespace FIFE
             static ResourceHandle m_curhandle;
     };
 
-    using ResourcePtr = SharedPtr<IResource>;
+    using ResourcePtr = std::shared_ptr<IResource>;
 } // namespace FIFE
 
 #endif

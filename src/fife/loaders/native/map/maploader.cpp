@@ -71,12 +71,12 @@ namespace FIFE
 
     {
         auto animTemp = std::make_unique<AnimationLoader>(m_vfs, m_imageManager, m_animationManager);
-        AnimationLoaderPtr const animationLoader(animTemp.release());
+        std::shared_ptr<IAnimationLoader> const animationLoader(animTemp.release());
         auto atlasTemp = std::make_unique<AtlasLoader>(m_model, m_vfs, m_imageManager, m_animationManager);
-        AtlasLoaderPtr const atlasLoader(atlasTemp.release());
+        std::shared_ptr<IAtlasLoader> const atlasLoader(atlasTemp.release());
         auto objTemp = std::make_unique<ObjectLoader>(
             m_model, m_vfs, m_imageManager, m_animationManager, animationLoader, atlasLoader);
-        m_objectLoader = SharedPtr<IObjectLoader>(objTemp.release());
+        m_objectLoader = std::shared_ptr<IObjectLoader>(objTemp.release());
     }
 
     MapLoader::~MapLoader() = default;

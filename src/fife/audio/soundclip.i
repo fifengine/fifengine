@@ -4,10 +4,11 @@
 %module fife
 %{
 #include "audio/soundclip.h"
-#include "util/base/sharedptr.h"
 %}
 
 %include "util/resource/resource.i"
+
+%shared_ptr(FIFE::SoundClip);
 
 namespace FIFE {
 
@@ -18,6 +19,5 @@ namespace FIFE {
 		bool isStream();
 	};
 
-	typedef SharedPtr<SoundClip> SoundClipPtr;
-	%template(SharedSoundClipPointer) SharedPtr<SoundClip>;
+	typedef std::shared_ptr<SoundClip> SoundClipPtr;
 }

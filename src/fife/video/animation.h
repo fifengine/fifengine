@@ -10,6 +10,7 @@
 // Standard C++ library includes
 #include <cassert>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -168,7 +169,7 @@ namespace FIFE
             int32_t m_animation_endtime;
     };
 
-    using AnimationPtr = SharedPtr<Animation>;
+    using AnimationPtr = std::shared_ptr<Animation>;
 } // namespace FIFE
 
 #endif

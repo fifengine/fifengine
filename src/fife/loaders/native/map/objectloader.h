@@ -8,6 +8,7 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <memory>
 #include <string>
 
 // 3rd party library includes
@@ -16,7 +17,6 @@
 #include "ianimationloader.h"
 #include "iatlasloader.h"
 #include "iobjectloader.h"
-#include "util/base/sharedptr.h"
 
 namespace FIFE
 {

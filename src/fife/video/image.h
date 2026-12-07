@@ -9,6 +9,7 @@
 
 // Standard C++ library includes
 #include <array>
+#include <memory>
 #include <stack>
 #include <string>
 
@@ -26,7 +27,7 @@
 namespace FIFE
 {
     class Image;
-    using ImagePtr = SharedPtr<Image>;
+    using ImagePtr = std::shared_ptr<Image>;
     /** Base Class for Images.
      */
     class FIFE_API Image : public IResource

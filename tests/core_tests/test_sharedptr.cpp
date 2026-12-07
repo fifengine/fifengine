@@ -12,10 +12,10 @@
 // 3rd party library includes
 
 // FIFE includes
-#include "util/base/fife_stdint.h"
-#include "util/base/sharedptr.h"
+#include <cstdint>
+#include <memory>
 
-using FIFE::SharedPtr;
+using std::shared_ptr;
 
 class Data
 {
@@ -72,18 +72,17 @@ class SubData : public Data
  * 4. Call reset on the second shared pointer and make sure the dynamic memory is deleted
  **/
 
-TEST_CASE("SharedPtr::operator= preserves data after source reset", "[core][sharedptr]")
+TEST_CASE("shared_ptr::operator= preserves data after source reset", "[core][sharedptr]")
 {
-    SharedPtr<Data> shptr(new Data(5, 10));
+    shared_ptr<Data> shptr(new Data(5, 10));
 
-    SharedPtr<Data> copy = shptr;
-    CHECK((shptr.useCount()) == (2));
+    shared_ptr<Data> copy = shptr;
+    CHECK((shptr.use_count()) == (2));
 
     shptr.reset();
     CHECK(!shptr);
 
-    CHECK((copy.useCount()) == (1));
-    CHECK(copy.unique());
+    CHECK((copy.use_count()) == (1));
 
     CHECK((copy->x) == (5));
     CHECK((copy->y) == (10));
@@ -99,18 +98,17 @@ TEST_CASE("SharedPtr::operator= preserves data after source reset", "[core][shar
  * 4. Call reset on the second shared pointer and make sure the dynamic memory is deleted
  **/
 
-TEST_CASE("SharedPtr::copy constructor preserves data after source reset", "[core][sharedptr]")
+TEST_CASE("shared_ptr::copy constructor preserves data after source reset", "[core][sharedptr]")
 {
-    SharedPtr<Data> shptr(new Data(5, 10));
+    shared_ptr<Data> shptr(new Data(5, 10));
 
-    SharedPtr<Data> copy(shptr);
-    CHECK((shptr.useCount()) == (2));
+    shared_ptr<Data> copy(shptr);
+    CHECK((shptr.use_count()) == (2));
 
     shptr.reset();
     CHECK(!shptr);
 
-    CHECK((copy.useCount()) == (1));
-    CHECK(copy.unique());
+    CHECK((copy.use_count()) == (1));
 
     CHECK((copy->x) == (5));
     CHECK((copy->y) == (10));
@@ -126,23 +124,22 @@ TEST_CASE("SharedPtr::copy constructor preserves data after source reset", "[cor
  * 4. Access underlying dynamic data using the "*" operator and make sure the value is the same as what was set in
  * step 2.
  */
-TEST_CASE("SharedPtr::operator-> and operator* access underlying data", "[core][sharedptr]")
+TEST_CASE("shared_ptr::operator-> and operator* access underlying data", "[core][sharedptr]")
 {
-    SharedPtr<Data> shptr(new Data());
+    shared_ptr<Data> shptr(new Data());
 
     shptr->x = 5;
     shptr->y = 10;
 
-    SharedPtr<Data> copy(shptr);
-    CHECK((shptr.useCount()) == (2));
+    shared_ptr<Data> copy(shptr);
+    CHECK((shptr.use_count()) == (2));
 
     shptr.reset();
     CHECK(!shptr);
 
     Data const d = *copy;
 
-    CHECK((copy.useCount()) == (1));
-    CHECK(copy.unique());
+    CHECK((copy.use_count()) == (1));
 
     CHECK((d.x) == (5));
     CHECK((d.y) == (10));
@@ -153,29 +150,29 @@ TEST_CASE("SharedPtr::operator-> and operator* access underlying data", "[core][
 
 /**
  * 1. Create a shared pointer to new data
- * 2. Check to make sure unique returns true
+ * 2. Check to make sure use_count returns 1
  * 3. Create another shared pointer to same shared data using "=" or copy constructor
- * 4. Make sure unique on both shared pointers return false
+ * 4. Make sure use_count on both shared pointers returns 2
  */
-TEST_CASE("SharedPtr::unique reports single vs shared ownership", "[core][sharedptr]")
+TEST_CASE("shared_ptr::use_count reports single vs shared ownership", "[core][sharedptr]")
 {
-    SharedPtr<Data> const shptr(new Data());
-    CHECK(shptr.unique());
+    shared_ptr<Data> const shptr(new Data());
+    CHECK((shptr.use_count()) == (1));
 
-    // Creating this copy is the point of the test: it must make unique() return false.
-    SharedPtr<Data> const copy(shptr); // NOLINT(performance-unnecessary-copy-initialization)
+    // Creating this copy is the point of the test: it must make use_count() return 2.
+    shared_ptr<Data> const copy(shptr); // NOLINT(performance-unnecessary-copy-initialization)
 
-    CHECK(!shptr.unique());
-    CHECK(!copy.unique());
+    CHECK((shptr.use_count()) == (2));
+    CHECK((copy.use_count()) == (2));
 }
 
 /**
  * 1. Create empty shared pointer using default constructor
  * 2. use shared pointer in condition such as an if statement to make sure it evaluates correctly
  */
-TEST_CASE("SharedPtr::default constructor creates empty (falsy) pointer", "[core][sharedptr]")
+TEST_CASE("shared_ptr::default constructor creates empty (falsy) pointer", "[core][sharedptr]")
 {
-    SharedPtr<Data> const shptr;
+    shared_ptr<Data> const shptr;
 
     CHECK(!shptr);
 }
@@ -184,9 +181,9 @@ TEST_CASE("SharedPtr::default constructor creates empty (falsy) pointer", "[core
  * 1. Create a shared pointer of type base class to a dynamic object of the child class
  * 2. Call a virtual function using the "->" of the shared pointer and make sure the proper function overload is called.
  */
-TEST_CASE("SharedPtr<Base> to Derived calls virtual function correctly", "[core][sharedptr]")
+TEST_CASE("shared_ptr<Base> to Derived calls virtual function correctly", "[core][sharedptr]")
 {
-    SharedPtr<Data> const shptr(new SubData(2, 4, 6));
+    shared_ptr<Data> const shptr(new SubData(2, 4, 6));
 
     CHECK((shptr->total()) == (12));
 }
@@ -198,11 +195,11 @@ TEST_CASE("SharedPtr<Base> to Derived calls virtual function correctly", "[core]
  * 4. Check for equality of the first 2 shared pointers.
  * 5. Check for inequality of the first and 3rd shared pointers.
  */
-TEST_CASE("SharedPtr::operator== and operator!= compare pointers correctly", "[core][sharedptr]")
+TEST_CASE("shared_ptr::operator== and operator!= compare pointers correctly", "[core][sharedptr]")
 {
-    SharedPtr<Data> shptr(new Data(2, 4));
-    SharedPtr<Data> copy(shptr);
-    SharedPtr<Data> shptr2(new Data(4, 8));
+    shared_ptr<Data> shptr(new Data(2, 4));
+    shared_ptr<Data> copy(shptr);
+    shared_ptr<Data> shptr2(new Data(4, 8));
 
     CHECK((shptr) == (copy));
     CHECK((shptr) != (shptr2));
@@ -215,15 +212,15 @@ TEST_CASE("SharedPtr::operator== and operator!= compare pointers correctly", "[c
  * 4. Check the data values of the original shared pointer
  * 5. Check the data values of the copied shared pointer
  */
-TEST_CASE("SharedPtr::reset with new data isolates copies", "[core][sharedptr]")
+TEST_CASE("shared_ptr::reset with new data isolates copies", "[core][sharedptr]")
 {
-    SharedPtr<Data> shptr(new Data(2, 4));
-    SharedPtr<Data> const copy(shptr);
+    shared_ptr<Data> shptr(new Data(2, 4));
+    shared_ptr<Data> const copy(shptr);
 
-    CHECK((copy.useCount()) == (2));
-    // SharedPtr::reset accepts a raw pointer and adopts it; that is the API under test.
+    CHECK((copy.use_count()) == (2));
+    // shared_ptr::reset accepts a raw pointer and adopts it; that is the API under test.
     shptr.reset(new Data(6, 8)); // NOLINT(cppcoreguidelines-owning-memory)
-    CHECK((copy.useCount()) == (1));
+    CHECK((copy.use_count()) == (1));
 
     // shptr holding values we expect?
     CHECK((shptr->x) == (6));

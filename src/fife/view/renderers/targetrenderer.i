@@ -6,6 +6,8 @@
 #include "view/renderers/targetrenderer.h"
 %}
 
+%shared_ptr(FIFE::RenderTarget);
+
 namespace FIFE {
 
 	class RenderTarget {
@@ -30,8 +32,7 @@ namespace FIFE {
 		RenderTarget(const RenderTarget& rhs); /* = delete */
 		RenderTarget& operator=(const RenderTarget& rhs); /* = delete */
 	};
-	typedef SharedPtr<RenderTarget> RenderTargetPtr;
-	%template(SharedRenderTargetPointer) SharedPtr<RenderTarget>;
+	typedef std::shared_ptr<RenderTarget> RenderTargetPtr;
 
 	class TargetRenderer {
 	public:

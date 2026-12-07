@@ -55,14 +55,14 @@ namespace FIFE
             m_animationLoader = animationLoader;
         } else {
             auto animTemp     = std::make_unique<AnimationLoader>(m_vfs, m_imageManager, m_animationManager);
-            m_animationLoader = SharedPtr<IAnimationLoader>(animTemp.release());
+            m_animationLoader = std::shared_ptr<IAnimationLoader>(animTemp.release());
         }
 
         if (atlasLoader) {
             m_atlasLoader = atlasLoader;
         } else {
             auto atlasTemp = std::make_unique<AtlasLoader>(m_model, m_vfs, m_imageManager, m_animationManager);
-            m_atlasLoader  = SharedPtr<IAtlasLoader>(atlasTemp.release());
+            m_atlasLoader  = std::shared_ptr<IAtlasLoader>(atlasTemp.release());
         }
     }
 

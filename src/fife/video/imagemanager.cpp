@@ -233,7 +233,7 @@ namespace FIFE
 
         int32_t count = 0;
         for (; it != itend; ++it) {
-            if (it->second.useCount() == 2 && it->second->getState() != IResource::RES_LOADED) {
+            if (it->second.use_count() == 2 && it->second->getState() != IResource::RES_LOADED) {
                 it->second->load();
                 count++;
             }
@@ -292,7 +292,7 @@ namespace FIFE
 
         int32_t count = 0;
         for (; it != itend; ++it) {
-            if (it->second.useCount() == 2 && it->second->getState() == IResource::RES_LOADED) {
+            if (it->second.use_count() == 2 && it->second->getState() == IResource::RES_LOADED) {
                 it->second->free();
                 count++;
             }
@@ -390,7 +390,7 @@ namespace FIFE
 
         int32_t count = 0;
         for (; it != itend; ++it) {
-            if (it->second.useCount() == 2) {
+            if (it->second.use_count() == 2) {
                 imgHandles.push_back(it->second->getHandle());
                 count++;
             }

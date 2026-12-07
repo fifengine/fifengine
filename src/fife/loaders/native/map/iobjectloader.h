@@ -8,6 +8,7 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <memory>
 #include <string>
 
 // 3rd party library includes
@@ -15,7 +16,6 @@
 // FIFE includes
 #include "ianimationloader.h"
 #include "iatlasloader.h"
-#include "util/base/sharedptr.h"
 
 namespace FIFE
 {
@@ -53,7 +53,7 @@ namespace FIFE
             virtual void load(std::string const & filename) = 0;
     };
 
-    using ObjectLoaderPtr = SharedPtr<FIFE::IObjectLoader>;
+    using ObjectLoaderPtr = std::shared_ptr<FIFE::IObjectLoader>;
 } // namespace FIFE
 
 #endif

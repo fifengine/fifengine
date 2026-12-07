@@ -825,7 +825,6 @@ set(
    src/fife/util/base/exception.h
   src/fife/util/base/fifeclass.h
   src/fife/util/base/fife_stdint.h
-  src/fife/util/base/sharedptr.h
   src/fife/util/base/singleton.h
   src/fife/util/base/stringutils.h
   src/fife/util/log/logger.h

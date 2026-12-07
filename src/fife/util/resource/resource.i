@@ -4,10 +4,11 @@
 %module fife
 
 %{
-#include "util/base/sharedptr.h"
 #include "util/resource/resource.h"
 #include "util/resource/resourcemanager.h"
 %}
+
+%shared_ptr(FIFE::IResource);
 
 namespace FIFE {
 
@@ -52,33 +53,7 @@ namespace FIFE {
 		virtual void free() = 0;
 	};
 
-    template <typename T>
-    class SharedPtr {
-    public:
-        SharedPtr();
-        
-        template <typename U>
-        explicit SharedPtr(U *ptr);
-        
-        SharedPtr(const SharedPtr& rhs);
-        
-        template <typename U>
-        SharedPtr(const SharedPtr<U>& rhs);
-        
-        ~SharedPtr();
-        
-        inline T& operator*() const;
-        inline T* operator->() const;
-        inline T* get() const;
-        inline void reset(T* ptr = 0);
-        inline uint32_t useCount() const;
-        inline uint32_t* useCountPtr() const;
-        inline bool unique() const;
-        operator bool();
-	};
-
-	typedef SharedPtr<IResource> ResourcePtr;
-	%template(SharedResourcePointer) SharedPtr<IResource>;
+    typedef std::shared_ptr<IResource> ResourcePtr;
 	
 	class IResourceManager {
 	public:

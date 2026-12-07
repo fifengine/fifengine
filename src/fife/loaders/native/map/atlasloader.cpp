@@ -251,7 +251,7 @@ namespace FIFE
             // Atlas itself doesn't have appended id
             fs::path const atlasImagePath = atlasPathDirectory / atlasSource;
             auto atlasTemp                = std::make_unique<Atlas>(atlasImagePath.string());
-            atlas                         = SharedPtr<Atlas>(atlasTemp.release());
+            atlas                         = std::shared_ptr<Atlas>(atlasTemp.release());
 
             // End-user could create the same atlas for the second time.
             // Since we don't hold any data for Atlases like ImageManager we need to recreate

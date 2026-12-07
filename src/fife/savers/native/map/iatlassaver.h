@@ -8,12 +8,12 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <memory>
+#include <string>
+
 // 3rd party library includes
 
 // FIFE includes
-#include <string>
-
-#include "util/base/sharedptr.h"
 
 namespace FIFE
 {
@@ -27,7 +27,7 @@ namespace FIFE
             virtual void save(std::string const & filename) = 0;
     };
 
-    using AtlasSaverPtr = SharedPtr<FIFE::IAtlasSaver>;
+    using AtlasSaverPtr = std::shared_ptr<FIFE::IAtlasSaver>;
 } // namespace FIFE
 
 #endif

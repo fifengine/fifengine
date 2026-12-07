@@ -41,3 +41,4 @@ settings.xml
 src/python/fife/_fife_swig.so
 src/python/fife/_fifechan_swig.so
 src/python/fife/fife.py
+src/python/fife/fifechan.py
