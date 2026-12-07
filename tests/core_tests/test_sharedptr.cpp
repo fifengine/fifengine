@@ -83,7 +83,6 @@ TEST_CASE("shared_ptr::operator= preserves data after source reset", "[core][sha
     CHECK(!shptr);
 
     CHECK((copy.use_count()) == (1));
-    CHECK(copy.unique());
 
     CHECK((copy->x) == (5));
     CHECK((copy->y) == (10));
@@ -110,7 +109,6 @@ TEST_CASE("shared_ptr::copy constructor preserves data after source reset", "[co
     CHECK(!shptr);
 
     CHECK((copy.use_count()) == (1));
-    CHECK(copy.unique());
 
     CHECK((copy->x) == (5));
     CHECK((copy->y) == (10));
@@ -142,7 +140,6 @@ TEST_CASE("shared_ptr::operator-> and operator* access underlying data", "[core]
     Data const d = *copy;
 
     CHECK((copy.use_count()) == (1));
-    CHECK(copy.unique());
 
     CHECK((d.x) == (5));
     CHECK((d.y) == (10));
@@ -153,20 +150,20 @@ TEST_CASE("shared_ptr::operator-> and operator* access underlying data", "[core]
 
 /**
  * 1. Create a shared pointer to new data
- * 2. Check to make sure unique returns true
+ * 2. Check to make sure use_count returns 1
  * 3. Create another shared pointer to same shared data using "=" or copy constructor
- * 4. Make sure unique on both shared pointers return false
+ * 4. Make sure use_count on both shared pointers returns 2
  */
-TEST_CASE("shared_ptr::unique reports single vs shared ownership", "[core][sharedptr]")
+TEST_CASE("shared_ptr::use_count reports single vs shared ownership", "[core][sharedptr]")
 {
     shared_ptr<Data> const shptr(new Data());
-    CHECK(shptr.unique());
+    CHECK((shptr.use_count()) == (1));
 
-    // Creating this copy is the point of the test: it must make unique() return false.
+    // Creating this copy is the point of the test: it must make use_count() return 2.
     shared_ptr<Data> const copy(shptr); // NOLINT(performance-unnecessary-copy-initialization)
 
-    CHECK(!shptr.unique());
-    CHECK(!copy.unique());
+    CHECK((shptr.use_count()) == (2));
+    CHECK((copy.use_count()) == (2));
 }
 
 /**
