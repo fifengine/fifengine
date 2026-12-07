@@ -562,6 +562,7 @@ set(
   src/fife/video/animation.cpp
   src/fife/video/animationmanager.cpp
   src/fife/video/atlasbook.cpp
+  src/fife/video/atlas_tile.cpp
   src/fife/video/color.cpp
   src/fife/video/cursor.cpp
   src/fife/video/devicecaps.cpp
@@ -868,6 +869,7 @@ set(
   src/fife/video/animation.h
   src/fife/video/animationmanager.h
   src/fife/video/atlasbook.h
+  src/fife/video/atlas_tile.h
   src/fife/video/color.h
   src/fife/video/cursor.h
   src/fife/video/devicecaps.h

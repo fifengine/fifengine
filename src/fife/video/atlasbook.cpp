@@ -38,29 +38,37 @@ namespace FIFE
         right  = std::max(rect.right, right);
         top    = std::min(rect.top, top);
         bottom = std::max(rect.bottom, bottom);
+
+        content_left   = std::min(rect.content_left, content_left);
+        content_right  = std::max(rect.content_right, content_right);
+        content_top    = std::min(rect.content_top, content_top);
+        content_bottom = std::max(rect.content_bottom, content_bottom);
     }
 
     AtlasBlock* AtlasPage::getBlock(uint32_t blockWidth, uint32_t blockHeight)
     {
-        if (std::cmp_greater(blockWidth * blockHeight * pixelSize, freePixels)) {
+        uint32_t const allocW = blockWidth + 2 * gutter;
+        uint32_t const allocH = blockHeight + 2 * gutter;
+
+        if (std::cmp_greater(allocW * allocH * pixelSize, freePixels)) {
             return nullptr;
         }
 
         blocks.emplace_back(Rect(), 0);
         AtlasBlock* newBlock = &blocks.at(blocks.size() - 1);
 
-        for (uint32_t v = 0; (v + 1) * blockHeight <= this->height; ++v) {
-            newBlock->top    = v * blockHeight;
-            newBlock->bottom = (v + 1) * blockHeight;
+        for (uint32_t v = 0; (v + 1) * allocH <= this->height; ++v) {
+            newBlock->top    = v * allocH;
+            newBlock->bottom = (v + 1) * allocH;
 
-            for (uint32_t u = 0; (u + 1) * blockWidth <= this->width; ++u) {
+            for (uint32_t u = 0; (u + 1) * allocW <= this->width; ++u) {
 
-                newBlock->left  = u * blockWidth;
-                newBlock->right = (u + 1) * blockWidth;
+                newBlock->left  = u * allocW;
+                newBlock->right = (u + 1) * allocW;
 
                 AtlasBlock const * intersection = intersects(newBlock);
                 if (intersection == nullptr) {
-                    freePixels -= blockWidth * blockHeight * pixelSize;
+                    freePixels -= allocW * allocH * pixelSize;
                     assert(freePixels >= 0);
 
                     // try to squeeze a little bit (horizontal)
@@ -139,6 +147,11 @@ namespace FIFE
                         }
                     }
 
+                    newBlock->content_left   = newBlock->left + gutter;
+                    newBlock->content_top    = newBlock->top + gutter;
+                    newBlock->content_right  = newBlock->right - gutter;
+                    newBlock->content_bottom = newBlock->bottom - gutter;
+
                     newBlock->page = this->page;
                     return newBlock;
                 }
@@ -211,15 +224,18 @@ namespace FIFE
 
     AtlasPage* AtlasBook::extendCache(uint32_t minPageWidth, uint32_t minPageHeight)
     {
-        if (minPageWidth > pageWidth || minPageHeight > pageHeight) {
+        uint32_t const allocWidth  = minPageWidth + 2 * gutter;
+        uint32_t const allocHeight = minPageHeight + 2 * gutter;
+
+        if (allocWidth > pageWidth || allocHeight > pageHeight) {
             throw Exception("Texture is too big for this atlas.");
         }
 
-        assert(minPageWidth <= pageWidth);
-        assert(minPageHeight <= pageHeight);
+        assert(allocWidth <= pageWidth);
+        assert(allocHeight <= pageHeight);
 
         assert(pages.size() <= static_cast<size_t>(std::numeric_limits<uint32_t>::max()));
-        pages.emplace_back(pageWidth, pageHeight, pixelSize, static_cast<uint32_t>(pages.size()));
+        pages.emplace_back(pageWidth, pageHeight, pixelSize, static_cast<uint32_t>(pages.size()), gutter);
         return &pages.at(pages.size() - 1);
     }
 

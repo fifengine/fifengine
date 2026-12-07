@@ -20,6 +20,8 @@ set(
   test_image_mipmap_cap.cpp
   test_texture_region.cpp
   test_atlas.cpp
+  test_atlasbook.cpp
+  test_atlas_tile.cpp
   test_asset_resolver.cpp
   test_dat1.cpp
   test_dat2.cpp

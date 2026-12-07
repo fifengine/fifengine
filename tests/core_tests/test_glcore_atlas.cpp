@@ -11,6 +11,7 @@
 
 #include "glcore_test_env.h"
 #include "util/base/exception.h"
+#include "video/atlas_tile.h"
 #include "video/dummy/dummyimage.h"
 #include "video/glcore/glcoreimage.h"
 #include "video/glcore/renderbackendgl.h"
@@ -137,4 +138,58 @@ TEST_CASE("GLCore shared atlas registration keeps regeneration deferred", "[glco
 
     glyph.forceLoadInternal();
     CHECK(page->mipmapGenerationCount() == afterUpload + 1);
+}
+
+TEST_CASE("GLCore atlas page stores padded tiles with a gutter mip cap", "[glcore][atlas]")
+{
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "atlas");
+    backend.init("");
+    backend.setWindowObject(&window);
+    try {
+        backend.createMainScreen("atlas", "");
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+    backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
+    backend.setMipmappingEnabled(true);
+
+    FIFE::GLCoreImage page(std::vector<uint8_t>(64 * 64 * 4, 0).data(), 64, 64);
+    page.setMipmapLevelCap(2);
+    page.invalidate();
+
+    SDL_Surface* source = SDL_CreateSurface(2, 2, SDL_PIXELFORMAT_RGBA32);
+    REQUIRE(source != nullptr);
+    auto* src = static_cast<uint32_t*>(source->pixels);
+    src[0]    = 0xFF0000FFU;
+    src[1]    = 0xFF0000FFU;
+    src[2]    = 0xFF0000FFU;
+    src[3]    = 0xFF0000FFU;
+
+    SDL_Surface* tile = FIFE::buildPaddedAtlasTile(source, 4);
+    SDL_DestroySurface(source);
+    REQUIRE(tile != nullptr);
+
+    // DummyImage takes ownership of the padded tile surface.
+    page.copySubimage(0, 0, std::make_shared<FIFE::DummyImage>(tile));
+    page.forceLoadInternal();
+
+#if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
+    glBindTexture(GL_TEXTURE_2D, page.texture());
+    std::vector<uint8_t> read(64 * 64 * 4, 0);
+    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read.data());
+    auto const at = [&](uint32_t x, uint32_t y) {
+        return &read[(y * 64 + x) * 4];
+    };
+    CHECK(at(4, 4)[0] == 255); // content origin
+    CHECK(at(4, 4)[3] == 255);
+    CHECK(at(0, 0)[0] == 255); // gutter
+    CHECK(at(0, 0)[3] == 255);
+    CHECK(at(63, 63)[3] == 0); // untouched page area
+#endif
 }
