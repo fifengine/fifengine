@@ -31,6 +31,7 @@ set(
   test_gui.cpp
   test_imagepool.cpp
   test_images.cpp
+  test_glimage_texture.cpp
   test_key.cpp
   test_logger.cpp
   test_matrix.cpp
