@@ -42,3 +42,11 @@ src/python/fife/_fife_swig.so
 src/python/fife/_fifechan_swig.so
 src/python/fife/fife.py
 src/python/fife/fifechan.py
+
+# log files of build-tools
+cppcheck.log
+cppcheck_error.log
+cpplint.log
+cpplint_error.log
+tidy.log
+tidy_error.log
