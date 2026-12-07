@@ -8,6 +8,7 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -43,7 +44,7 @@ namespace FIFE
             virtual std::vector<AnimationPtr> loadMultiple(std::string const & filename) = 0;
     };
 
-    using AnimationLoaderPtr = SharedPtr<IAnimationLoader>;
+    using AnimationLoaderPtr = std::shared_ptr<IAnimationLoader>;
 } // namespace FIFE
 
 #endif

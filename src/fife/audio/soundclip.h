@@ -133,7 +133,7 @@ namespace FIFE
             std::string createUniqueClipName();
     };
 
-    using SoundClipPtr = SharedPtr<SoundClip>;
+    using SoundClipPtr = std::shared_ptr<SoundClip>;
 } // namespace FIFE
 
 #endif

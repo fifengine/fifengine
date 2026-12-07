@@ -8,6 +8,7 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,7 +20,7 @@
 namespace FIFE
 {
     class Atlas;
-    using AtlasPtr = SharedPtr<Atlas>;
+    using AtlasPtr = std::shared_ptr<Atlas>;
 
     /**
      * Interface class that all atlas loaders should derive from
@@ -45,7 +46,7 @@ namespace FIFE
             virtual std::vector<AtlasPtr> loadMultiple(std::string const & filename) = 0;
     };
 
-    using AtlasLoaderPtr = SharedPtr<FIFE::IAtlasLoader>;
+    using AtlasLoaderPtr = std::shared_ptr<FIFE::IAtlasLoader>;
 } // namespace FIFE
 
 #endif

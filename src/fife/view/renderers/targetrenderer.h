@@ -92,7 +92,7 @@ namespace FIFE
             RenderBackend* m_renderbackend;
             ImagePtr m_target;
     };
-    using RenderTargetPtr = SharedPtr<RenderTarget>;
+    using RenderTargetPtr = std::shared_ptr<RenderTarget>;
     class FIFE_API TargetRenderer
     {
         public:
