@@ -29,9 +29,13 @@ namespace FIFE
             return nullptr;
         }
 
+        SDL_BlendMode previousBlendMode = SDL_BLENDMODE_NONE;
+        SDL_GetSurfaceBlendMode(source, &previousBlendMode);
         SDL_SetSurfaceBlendMode(source, SDL_BLENDMODE_NONE);
         SDL_Rect dstrect{static_cast<int>(gutter), static_cast<int>(gutter), source->w, source->h};
-        if (!SDL_BlitSurface(source, nullptr, tile, &dstrect)) {
+        bool const blitted = SDL_BlitSurface(source, nullptr, tile, &dstrect);
+        SDL_SetSurfaceBlendMode(source, previousBlendMode);
+        if (!blitted) {
             SDL_DestroySurface(tile);
             return nullptr;
         }

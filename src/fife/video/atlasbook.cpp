@@ -27,6 +27,14 @@ namespace FIFE
 
         if (ret.left > ret.right || ret.top > ret.bottom) {
             ret.setTrivial();
+        } else {
+            // The content fields start out zeroed, which would look like an
+            // empty content rect. At minimum the intersection is its own
+            // content region.
+            ret.content_left   = ret.left;
+            ret.content_top    = ret.top;
+            ret.content_right  = ret.right;
+            ret.content_bottom = ret.bottom;
         }
 
         return ret;
@@ -34,15 +42,26 @@ namespace FIFE
 
     void AtlasBlock::merge(AtlasBlock const & rect)
     {
+        // The allocation box stays anchored at the origin: shrink() asserts
+        // left/top are 0 and only lets right/bottom grow.
         left   = std::min(rect.left, left);
         right  = std::max(rect.right, right);
         top    = std::min(rect.top, top);
         bottom = std::max(rect.bottom, bottom);
 
-        content_left   = std::min(rect.content_left, content_left);
-        content_right  = std::max(rect.content_right, content_right);
-        content_top    = std::min(rect.content_top, content_top);
-        content_bottom = std::max(rect.content_bottom, content_bottom);
+        if (content_right <= content_left || content_bottom <= content_top) {
+            // Empty anchor: adopt the merged block's content instead of
+            // clamping it against (0,0).
+            content_left   = rect.content_left;
+            content_top    = rect.content_top;
+            content_right  = rect.content_right;
+            content_bottom = rect.content_bottom;
+        } else {
+            content_left   = std::min(rect.content_left, content_left);
+            content_right  = std::max(rect.content_right, content_right);
+            content_top    = std::min(rect.content_top, content_top);
+            content_bottom = std::max(rect.content_bottom, content_bottom);
+        }
     }
 
     AtlasBlock* AtlasPage::getBlock(uint32_t blockWidth, uint32_t blockHeight)
