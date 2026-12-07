@@ -115,6 +115,7 @@ namespace FIFE
                 GL_TEXTURE_2D, 0, GL_RGBA, surface->w, surface->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, surface->pixels);
         }
         generateMipmaps(params);
+        m_mipmapsDirty = false;
     }
 
     void GLCoreImage::applyTextureParameters(TextureParams const & params)
@@ -148,6 +149,7 @@ namespace FIFE
             glDeleteTextures(1, &m_texture);
             m_texture = 0;
         }
+        m_mipmapsDirty = false;
         upload();
     }
 
@@ -157,6 +159,7 @@ namespace FIFE
             glDeleteTextures(1, &m_texture);
             m_texture = 0;
         }
+        m_mipmapsDirty = false;
         reset(surface);
         upload();
     }
@@ -232,6 +235,64 @@ namespace FIFE
                 rgba);
         }
         generateMipmaps(params);
+        m_mipmapsDirty = false;
+    }
+
+    void GLCoreImage::copySubimage(uint32_t xoffset, uint32_t yoffset, ImagePtr const & img)
+    {
+        if (!img) {
+            return;
+        }
+        Image::copySubimage(xoffset, yoffset, img);
+        if (m_isShared) {
+            return;
+        }
+        if (m_texture == 0) {
+            upload();
+            return;
+        }
+        uint32_t const width        = img->getWidth();
+        uint32_t const height       = img->getHeight();
+        SDL_Surface const * surface = m_surface;
+        if (width == 0 || height == 0 || surface == nullptr || surface->pixels == nullptr) {
+            return;
+        }
+        // SDL clips the blit; reading the rect back would go out of bounds.
+        if (static_cast<uint64_t>(xoffset) + width > static_cast<uint64_t>(surface->w) ||
+            static_cast<uint64_t>(yoffset) + height > static_cast<uint64_t>(surface->h)) {
+            return;
+        }
+
+        TextureParams const params = glcoreTextureParams(
+            static_cast<uint32_t>(surface->w), static_cast<uint32_t>(surface->h), getMipmapLevelCap());
+        glBindTexture(GL_TEXTURE_2D, m_texture);
+        applyTextureParameters(params);
+
+        // Image::copySubimage already blitted into m_surface; read the
+        // destination rect back row by row because of the surface pitch.
+        size_t const rowBytes = static_cast<size_t>(width) * 4U;
+        std::vector<uint8_t> buffer(static_cast<size_t>(height) * rowBytes, 0);
+        auto const * pixels = static_cast<uint8_t const *>(surface->pixels);
+        auto const pitch    = static_cast<size_t>(surface->pitch);
+        for (uint32_t y = 0; y < height; ++y) {
+            std::memcpy(
+                buffer.data() + (static_cast<size_t>(y) * rowBytes),
+                pixels + (static_cast<size_t>(yoffset + y) * pitch) + (static_cast<size_t>(xoffset) * 4U),
+                rowBytes);
+        }
+        glTexSubImage2D(
+            GL_TEXTURE_2D,
+            0,
+            static_cast<GLint>(xoffset),
+            static_cast<GLint>(yoffset),
+            static_cast<GLsizei>(width),
+            static_cast<GLsizei>(height),
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            buffer.data());
+        if (glGetError() == GL_NO_ERROR) {
+            m_mipmapsDirty = params.generateMipmaps;
+        }
     }
 
     void GLCoreImage::useSharedImage(ImagePtr const & shared, Rect const & region)
@@ -246,7 +307,12 @@ namespace FIFE
         if (source == nullptr) {
             return;
         }
-        source->forceLoadInternal();
+        // GuiImageLoader registers a shared image after every glyph copy; an
+        // unconditional force-load would regenerate the page once per glyph
+        // and defeat the deferred mipmap rule.
+        if (source->texture() == 0) {
+            source->forceLoadInternal();
+        }
 
         m_sharedImage = shared;
         m_region      = region;
@@ -285,6 +351,15 @@ namespace FIFE
         if (m_texture == 0) {
             upload();
         }
+        if (m_mipmapsDirty && m_surface != nullptr) {
+            TextureParams const params = glcoreTextureParams(
+                static_cast<uint32_t>(m_surface->w), static_cast<uint32_t>(m_surface->h), getMipmapLevelCap());
+            if (params.generateMipmaps) {
+                glBindTexture(GL_TEXTURE_2D, m_texture);
+                generateMipmaps(params);
+            }
+            m_mipmapsDirty = false;
+        }
     }
 
     void GLCoreImage::load()
@@ -304,6 +379,7 @@ namespace FIFE
             glDeleteTextures(1, &m_texture);
             m_texture = 0;
         }
+        m_mipmapsDirty = false;
         Image::free();
     }
 } // namespace FIFE

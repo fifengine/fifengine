@@ -37,6 +37,7 @@ namespace FIFE
                 override;
             void renderZ(Rect const & rect, float, uint8_t alpha = 255, uint8_t const * rgb = nullptr) override;
             void updateTexture(uint8_t const * rgba, uint32_t width, uint32_t height) override;
+            void copySubimage(uint32_t xoffset, uint32_t yoffset, ImagePtr const & img) override;
             void useSharedImage(ImagePtr const & shared, Rect const & region) override;
             void forceLoadInternal() override;
             void load() override;
@@ -73,6 +74,7 @@ namespace FIFE
             ImagePtr m_sharedImage;
             Rect m_region{};
             bool m_isShared{false};
+            bool m_mipmapsDirty{false};
             uint32_t m_mipmapGenerationCount{0};
     };
 } // namespace FIFE

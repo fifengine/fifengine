@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <vector>
+
+#include "glcore_test_env.h"
+#include "util/base/exception.h"
+#include "video/dummy/dummyimage.h"
+#include "video/glcore/glcoreimage.h"
+#include "video/glcore/renderbackendgl.h"
+#include "video/window/window.h"
+#include <catch2/catch_test_macros.hpp> // NOLINT(build/include_alpha)
+
+TEST_CASE("GLCore copySubimage copies pixels and regenerates once per batch", "[glcore][atlas]")
+{
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "atlas");
+    backend.init("");
+    backend.setWindowObject(&window);
+    try {
+        backend.createMainScreen("atlas", "");
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+    backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
+    backend.setMipmappingEnabled(true);
+
+    FIFE::GLCoreImage page(std::vector<uint8_t>(64 * 64 * 4, 0).data(), 64, 64);
+    page.setMipmapLevelCap(std::numeric_limits<uint32_t>::max());
+    page.invalidate(); // re-upload with the cap applied
+    auto const afterUpload = page.mipmapGenerationCount();
+
+    uint8_t red[2 * 2 * 4];
+    std::fill(std::begin(red), std::end(red), 0);
+    for (size_t i = 0; i < 4; ++i) {
+        red[i * 4 + 0] = 255;
+        red[i * 4 + 3] = 255;
+    }
+
+    // DummyImage's copy constructor would share the raw SDL_Surface and
+    // double-free it. Construct a fresh image from the pixel buffer per copy.
+    page.copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red, 2, 2));
+    page.copySubimage(8, 4, std::make_shared<FIFE::DummyImage>(red, 2, 2));
+    page.copySubimage(12, 4, std::make_shared<FIFE::DummyImage>(red, 2, 2));
+    CHECK(page.mipmapGenerationCount() == afterUpload);
+
+    page.forceLoadInternal();
+    CHECK(page.mipmapGenerationCount() == afterUpload + 1);
+
+    page.copySubimage(16, 4, std::make_shared<FIFE::DummyImage>(red, 2, 2));
+    CHECK(page.mipmapGenerationCount() == afterUpload + 1);
+    page.forceLoadInternal();
+    CHECK(page.mipmapGenerationCount() == afterUpload + 2);
+
+#if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
+    glBindTexture(GL_TEXTURE_2D, page.texture());
+    std::vector<uint8_t> read(64 * 64 * 4, 0);
+    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read.data());
+    auto const at = [&](uint32_t x, uint32_t y) {
+        return &read[(y * 64 + x) * 4];
+    };
+    CHECK(at(4, 4)[0] == 255);
+    CHECK(at(4, 4)[3] == 255);
+#endif
+}
+
+TEST_CASE("GLCore copySubimage does not regenerate when mipmapping is off", "[glcore][atlas]")
+{
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "atlas");
+    backend.init("");
+    backend.setWindowObject(&window);
+    try {
+        backend.createMainScreen("atlas", "");
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+    backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
+    backend.setMipmappingEnabled(false);
+
+    FIFE::GLCoreImage page(std::vector<uint8_t>(64 * 64 * 4, 0).data(), 64, 64);
+    auto const before = page.mipmapGenerationCount();
+    uint8_t red[4]{255, 0, 0, 255};
+    page.copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red, 1, 1));
+    page.forceLoadInternal();
+    CHECK(page.mipmapGenerationCount() == before);
+}
+
+TEST_CASE("GLCore shared atlas registration keeps regeneration deferred", "[glcore][atlas]")
+{
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    FIFE::RenderBackendGL backend({0, 0, 0, 255}, FIFE::makeCore33Config(), "atlas");
+    backend.init("");
+    backend.setWindowObject(&window);
+    try {
+        backend.createMainScreen("atlas", "");
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+    backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
+    backend.setMipmappingEnabled(true);
+
+    auto page = std::make_shared<FIFE::GLCoreImage>(std::vector<uint8_t>(64 * 64 * 4, 0).data(), 64, 64);
+    page->setMipmapLevelCap(2);
+    page->invalidate();
+    page->setState(FIFE::IResource::RES_LOADED); // ImageManager pages are loaded; avoids load() in useSharedImage()
+    auto const afterUpload = page->mipmapGenerationCount();
+
+    uint8_t red[4]{255, 0, 0, 255};
+    page->copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red, 1, 1));
+    page->copySubimage(8, 4, std::make_shared<FIFE::DummyImage>(red, 1, 1));
+
+    FIFE::GLCoreImage glyph; // no loader, no texture
+    glyph.useSharedImage(page, FIFE::Rect(4, 4, 1, 1));
+    CHECK(page->mipmapGenerationCount() == afterUpload); // registration must not regenerate
+
+    glyph.forceLoadInternal();
+    CHECK(page->mipmapGenerationCount() == afterUpload + 1);
+}

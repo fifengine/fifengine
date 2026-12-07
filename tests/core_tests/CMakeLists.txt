@@ -68,6 +68,7 @@ set(
 
 if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2)
   list(APPEND FIFE_CORE_TEST_SOURCES
+    test_glcore_atlas.cpp
     test_glcore_buffers.cpp
     test_glcore_context.cpp
     test_glcore_es2.cpp
