@@ -558,6 +558,7 @@ set(
   src/fife/vfs/zip/ziptree.cpp
   src/fife/vfs/vfsassetprovider.cpp
   src/fife/vfs/filesystemassetprovider.cpp
+  src/fife/video/alpha_dilation.cpp
   src/fife/video/animation.cpp
   src/fife/video/animationmanager.cpp
   src/fife/video/atlasbook.cpp
@@ -863,6 +864,7 @@ set(
   src/fife/vfs/zip/ziptree.h
   src/fife/vfs/vfsassetprovider.h
   src/fife/vfs/filesystemassetprovider.h
+  src/fife/video/alpha_dilation.h
   src/fife/video/animation.h
   src/fife/video/animationmanager.h
   src/fife/video/atlasbook.h
