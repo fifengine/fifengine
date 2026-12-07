@@ -15,6 +15,7 @@ endif()
 set(
   FIFE_CORE_TEST_SOURCES
   test_particle_cpu_authority.cpp
+  test_texture_params.cpp
   test_texture_region.cpp
   test_atlas.cpp
   test_asset_resolver.cpp

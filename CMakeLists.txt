@@ -565,6 +565,7 @@ set(
   src/fife/video/cursor.cpp
   src/fife/video/devicecaps.cpp
   src/fife/video/image.cpp
+  src/fife/video/texture_params.cpp
   src/fife/video/texture_region.cpp
   src/fife/video/imagemanager.cpp
   src/fife/video/renderbackend.cpp
@@ -869,6 +870,7 @@ set(
   src/fife/video/cursor.h
   src/fife/video/devicecaps.h
   src/fife/video/image.h
+  src/fife/video/texture_params.h
   src/fife/video/texture_region.h
   src/fife/video/imagemanager.h
   src/fife/video/renderbackend.h
