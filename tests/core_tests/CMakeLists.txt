@@ -81,6 +81,7 @@ if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2)
     test_glcore_shaders.cpp
     test_glcore_state.cpp
     test_glcore_texture_policy.cpp
+    test_glcore_texture_upload.cpp
     test_glcore_validation.cpp
   )
 endif()
