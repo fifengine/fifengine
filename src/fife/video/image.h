@@ -9,6 +9,7 @@
 
 // Standard C++ library includes
 #include <array>
+#include <limits>
 #include <memory>
 #include <stack>
 #include <string>
@@ -219,6 +220,27 @@ namespace FIFE
                 return ImagePtr();
             }
 
+            /** Sets the maximum mip level generated for this image.
+             *
+             * The cap is a maximum mip level, not a count: 0 keeps only the
+             * base level, 2 keeps levels 0 through 2. The default is
+             * std::numeric_limits<uint32_t>::max(), i.e. the full chain.
+             *
+             * This does not invalidate an existing texture. Callers that
+             * change the cap after upload must call invalidate().
+             */
+            void setMipmapLevelCap(uint32_t cap)
+            {
+                m_mipmapLevelCap = cap;
+            }
+
+            /** Returns the maximum mip level generated for this image.
+             */
+            uint32_t getMipmapLevelCap() const
+            {
+                return m_mipmapLevelCap;
+            }
+
             /** Copies given image into this one with respect to given offsets
              */
             virtual void copySubimage(uint32_t xoffset, uint32_t yoffset, ImagePtr const & img);
@@ -232,6 +254,8 @@ namespace FIFE
             int32_t m_xshift;
             // The Y shift of the Image
             int32_t m_yshift;
+            // Maximum mip level generated for this image (not a level count)
+            uint32_t m_mipmapLevelCap{std::numeric_limits<uint32_t>::max()};
 
             /** Resets the image to default values (including the x and y shift
              * values), frees the current surface  and sets the surface to the

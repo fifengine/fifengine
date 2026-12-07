@@ -62,6 +62,8 @@ namespace FIFE {
 		bool isSharedImage() const;
 		const Rect& getSubImageRect() const;
 		void copySubimage(uint32_t xoffset, uint32_t yoffset, const FIFE::ImagePtr& img);
+		void setMipmapLevelCap(uint32_t cap);
+		uint32_t getMipmapLevelCap() const;
 
 	private:
 		Image(SDL_Surface* surface);

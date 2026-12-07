@@ -17,6 +17,7 @@ set(
   test_particle_cpu_authority.cpp
   test_alpha_dilation.cpp
   test_texture_params.cpp
+  test_image_mipmap_cap.cpp
   test_texture_region.cpp
   test_atlas.cpp
   test_asset_resolver.cpp
