@@ -180,8 +180,15 @@ namespace FIFE
             render(rect, alpha, rgb);
             return;
         }
-        auto const * other = dynamic_cast<GLCoreImage const *>(overlay.get());
-        if (other == nullptr || other->texture() == 0) {
+        auto* other = dynamic_cast<GLCoreImage*>(overlay.get());
+        if (other == nullptr) {
+            render(rect, alpha, rgb);
+            return;
+        }
+        // Deferred mipmaps: a copied-into overlay may not have generated its
+        // chain yet, and sampling it without mipmaps would be incomplete.
+        other->forceLoadInternal();
+        if (other->texture() == 0) {
             render(rect, alpha, rgb);
             return;
         }
@@ -279,6 +286,12 @@ namespace FIFE
                 buffer.data() + (static_cast<size_t>(y) * rowBytes),
                 pixels + (static_cast<size_t>(yoffset + y) * pitch) + (static_cast<size_t>(xoffset) * 4U),
                 rowBytes);
+        }
+        // Drain errors left over from earlier calls: the GL error flag is
+        // sticky, so a stale error would make the upload look failed.
+        GLenum staleError = glGetError();
+        while (staleError != GL_NO_ERROR) {
+            staleError = glGetError();
         }
         glTexSubImage2D(
             GL_TEXTURE_2D,

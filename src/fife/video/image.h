@@ -254,7 +254,9 @@ namespace FIFE
             int32_t m_xshift;
             // The Y shift of the Image
             int32_t m_yshift;
-            // Maximum mip level generated for this image (not a level count)
+            // Maximum mip level generated for this image (not a level count).
+            // Belongs to the resource, not to the current texture: free() and
+            // reset() intentionally keep it so a reload uses the same cap.
             uint32_t m_mipmapLevelCap{std::numeric_limits<uint32_t>::max()};
 
             /** Resets the image to default values (including the x and y shift

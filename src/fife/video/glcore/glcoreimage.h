@@ -53,7 +53,7 @@ namespace FIFE
                 return m_texCoords;
             }
 
-            /** Number of successful glGenerateMipmap calls on this image. */
+            /** Number of glGenerateMipmap calls issued for this image. */
             uint32_t mipmapGenerationCount() const
             {
                 return m_mipmapGenerationCount;
