@@ -71,7 +71,7 @@ TEST_CASE("Legacy GLImage applies the shared filter policy", "[opengl][texture]"
     backend.setMipmappingEnabled(true);
 
     uint8_t pixels[64]; // 4x4: full chain is levels 0..2
-    std::fill(std::begin(pixels), std::end(pixels), 255);
+    std::fill(std::begin(pixels), std::end(pixels), uint8_t{255});
     FIFE::GLImage image(pixels, 4, 4);
     image.setMipmapLevelCap(2);
     image.forceLoadInternal();
@@ -92,13 +92,13 @@ TEST_CASE("Legacy GLImage updateTexture reapplies the filter policy", "[opengl][
     backend.setMipmappingEnabled(true);
 
     uint8_t pixels[64]; // 4x4
-    std::fill(std::begin(pixels), std::end(pixels), 255);
+    std::fill(std::begin(pixels), std::end(pixels), uint8_t{255});
     FIFE::GLImage image(pixels, 4, 4);
     image.forceLoadInternal();
 
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
     uint8_t updated[64];
-    std::fill(std::begin(updated), std::end(updated), 128);
+    std::fill(std::begin(updated), std::end(updated), uint8_t{128});
     image.updateTexture(updated, 4, 4);
 
     backend.bindTexture(image.getTexId());
@@ -120,7 +120,7 @@ TEST_CASE("Legacy GLImage falls back when anisotropy is unavailable", "[opengl][
     context.backend.setMipmappingEnabled(true);
 
     uint8_t pixels[16];
-    std::fill(std::begin(pixels), std::end(pixels), 255);
+    std::fill(std::begin(pixels), std::end(pixels), uint8_t{255});
     glGetError();
     FIFE::GLImage image(pixels, 2, 2);
     image.forceLoadInternal();
