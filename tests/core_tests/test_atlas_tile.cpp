@@ -26,7 +26,7 @@ TEST_CASE("Padded atlas tiles extrude edge colours into the gutter", "[atlas][ti
     CHECK(tile->w == 10);
     CHECK(tile->h == 10);
 
-    auto* px = static_cast<uint32_t*>(tile->pixels);
+    auto const* px = static_cast<uint32_t const*>(tile->pixels);
     CHECK(px[0] == src[0]);                       // top-left gutter
     CHECK(px[4 * tile->pitch / 4 + 4] == src[0]); // content origin
     CHECK(px[9 * tile->pitch / 4 + 9] == src[0]); // bottom-right gutter

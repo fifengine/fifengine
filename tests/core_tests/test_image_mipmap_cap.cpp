@@ -9,8 +9,7 @@
 
 TEST_CASE("Images default to a full mipmap chain and expose their cap", "[texture][image]")
 {
-    uint8_t const data[16]{255, 255, 255, 255, 255, 255, 255, 255,
-                           255, 255, 255, 255, 255, 255, 255, 255};
+    uint8_t const data[16]{255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
     FIFE::DummyImage image(data, 2, 2);
     CHECK(image.getMipmapLevelCap() == std::numeric_limits<uint32_t>::max());
     image.setMipmapLevelCap(2);
