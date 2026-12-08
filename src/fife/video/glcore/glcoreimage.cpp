@@ -89,6 +89,16 @@ namespace FIFE
         if (surface == nullptr || surface->pixels == nullptr) {
             return;
         }
+        // GL_RGBA/GL_UNSIGNED_BYTE expects R,G,B,A bytes. Image-owned surfaces
+        // are RGBA32, but createImage(SDL_Surface*) also receives foreign
+        // formats (font text is ARGB8888, outline masks are RGBA8888).
+        SDL_Surface* converted = nullptr;
+        if (surface->format != SDL_PIXELFORMAT_RGBA32) {
+            converted = SDL_ConvertSurface(const_cast<SDL_Surface*>(surface), SDL_PIXELFORMAT_RGBA32);
+            if (converted != nullptr) {
+                surface = converted;
+            }
+        }
         auto const width           = static_cast<uint32_t>(surface->w);
         auto const height          = static_cast<uint32_t>(surface->h);
         TextureParams const params = glcoreTextureParams(width, height, getMipmapLevelCap());
@@ -116,6 +126,9 @@ namespace FIFE
         }
         generateMipmaps(params);
         m_mipmapsDirty = false;
+        if (converted != nullptr) {
+            SDL_DestroySurface(converted);
+        }
     }
 
     void GLCoreImage::applyTextureParameters(TextureParams const & params)
