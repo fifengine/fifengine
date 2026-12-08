@@ -222,8 +222,24 @@ class FifePychanSettings(Setting):
         if not self._optionsDialog:
             self._loadSettingsDialog()
 
+        self._refreshRenderBackendOptions()
         self.fillWidgets()
         self._optionsDialog.show()
+
+    def _refreshRenderBackendOptions(self):
+        """Limit the renderer dropdown to backends this build supports."""
+        module_entries = self._entries.get(FIFE_MODULE)
+        if not module_entries:
+            return
+        entry = module_entries.get("RenderBackend")
+        if entry is not None:
+            options = self._supportedRenderBackends()
+            if self.engine is not None:
+                current = self.engine.getRenderBackend().getName()
+                if current not in options:
+                    # Keep a dev/CI-only backend selectable if it is running.
+                    options.append(current)
+            entry.initialdata = options
 
     def _loadSettingsDialog(self):
         """Load the XML with the default settings dialog.
@@ -287,6 +303,12 @@ class FifePychanSettings(Setting):
 				default value to set. This will prevent the settings widget from crash
 				"""
                 value = self.get(entry.module, entry.name)
+
+                if entry.name == "RenderBackend" and self.engine is not None:
+                    # Show the backend the engine is actually running. An
+                    # unsupported saved value already fell back at startup and
+                    # is not in the filtered dropdown.
+                    value = self.engine.getRenderBackend().getName()
 
                 if entry.name == "Display" and isinstance(entry.initialdata, list):
                     try:

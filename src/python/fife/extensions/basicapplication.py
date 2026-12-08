@@ -72,6 +72,11 @@ class ApplicationBase:
 
         self.engine = fife.Engine()
 
+        # Let the settings dialog ask the engine which backends are compiled
+        # in, so it only offers usable renderers.
+        if hasattr(self._setting, "engine"):
+            self._setting.engine = self.engine
+
         self.initLogging()
         self.loadSettings()
 
