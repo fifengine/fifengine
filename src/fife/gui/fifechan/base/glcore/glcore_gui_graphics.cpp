@@ -138,7 +138,6 @@ namespace FIFE
             return;
         }
 
-
         Rect const rect(dstX + xOffset, dstY + yOffset, surface->w, surface->h);
         // Match the legacy OpenGL adapter: surface pixels keep their own
         // colours; only the Fifechan opacity is applied. Tinting with
