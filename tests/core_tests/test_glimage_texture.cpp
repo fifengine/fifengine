@@ -18,6 +18,10 @@
 #include "video/opengl/renderbackendopengl.h"
 #include "video/window/window.h"
 
+// The legacy OpenGL backend needs a desktop GL context; ES builds only have an
+// ES context, where GL_GENERATE_MIPMAP / GL_TEXTURE_MAX_LEVEL are invalid.
+#if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
+
 namespace
 {
     // Test-only backend: m_maxAnisotropy is protected, so expose a knob that
@@ -191,3 +195,5 @@ TEST_CASE("Legacy GLImage applies colorkey before dilation", "[opengl][texture][
     backend.setColorKeyEnabled(false);
 }
 #endif
+
+#endif // desktop GL only
