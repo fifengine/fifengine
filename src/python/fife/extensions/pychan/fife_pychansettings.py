@@ -23,7 +23,7 @@ SETTINGS_GUI_XML = """\
 			<Label text="Resolution:" />
 			<Label text="Renderer:" />
 		</VBox>
-		<VBox min_size="120,90">
+		<VBox min_size="120,240">
             <DropDown name="display" min_size="120,0" />
 			<DropDown name="screen_resolution" min_size="120,0" />
 			<DropDown name="render_backend" min_size="120,0" />
