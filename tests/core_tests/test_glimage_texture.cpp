@@ -136,7 +136,7 @@ TEST_CASE("Legacy GLImage falls back when anisotropy is unavailable", "[opengl][
     CHECK(value == GL_LINEAR_MIPMAP_LINEAR);
 }
 
-#if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
+    #if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
 TEST_CASE("Legacy GLImage dilates only when filtering or mipmapping is on", "[opengl][texture][dilation]")
 {
     OpenGLContext context;
@@ -194,6 +194,6 @@ TEST_CASE("Legacy GLImage applies colorkey before dilation", "[opengl][texture][
     CHECK(read[7] == 0);
     backend.setColorKeyEnabled(false);
 }
-#endif
+    #endif
 
 #endif // desktop GL only
