@@ -74,7 +74,16 @@ class Setting:
             "GLUseMonochrome": [False, True],
             "GLUseDepthBuffer": [False, True],
             "GLAlphaTestValue": [0.0, 1.0],
-            "RenderBackend": ["OpenGL", "SDL"],
+            "RenderBackend": [
+                "SDL",
+                "OpenGL",
+                "OpenGL_CORE",
+                "GLES2",
+                "OpenGL_43",
+                "GLES_31",
+                "DUMMY_NULL",
+                "DUMMY_SURFACE",
+            ],
             "ScreenResolution": [
                 "640x480",
                 "800x600",
