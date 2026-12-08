@@ -943,9 +943,22 @@ namespace FIFE
         }
     }
 
-    void RenderBackendGL::setClipArea(Rect const & cliparea, bool /*clear*/)
+    void RenderBackendGL::setClipArea(Rect const & cliparea, bool clear)
     {
         m_state.setScissor(cliparea, true);
+        if (clear) {
+            // Legacy setClipArea() clears inside the new scissor; the camera
+            // relies on it once per frame to wipe the viewport.
+            if (m_isbackgroundcolor) {
+                glcore_draw::setClearColor(
+                    static_cast<float>(m_backgroundcolor.r) / 255.0F,
+                    static_cast<float>(m_backgroundcolor.g) / 255.0F,
+                    static_cast<float>(m_backgroundcolor.b) / 255.0F,
+                    0.0F);
+                m_isbackgroundcolor = false;
+            }
+            glcore_draw::clearScissored();
+        }
     }
 
     RenderBackendGLCore::RenderBackendGLCore(SDL_Color const & colorkey) :

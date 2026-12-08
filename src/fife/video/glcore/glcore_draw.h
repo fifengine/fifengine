@@ -54,6 +54,10 @@ namespace FIFE
         FIFE_API int32_t queryMaxAnisotropy();
 
         FIFE_API void clear();
+        FIFE_API void setClearColor(float r, float g, float b, float a);
+        /** Clear colour+depth within the current scissor box (legacy
+         * setClipArea clear semantics). */
+        FIFE_API void clearScissored();
         FIFE_API void setScissor(int32_t x, int32_t y, int32_t w, int32_t h);
         FIFE_API void setViewport(int32_t x, int32_t y, int32_t w, int32_t h);
         FIFE_API void enableBlend();

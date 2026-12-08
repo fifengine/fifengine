@@ -323,6 +323,9 @@ namespace FIFE
 
     void GLCoreGuiGraphics::_beginDraw()
     {
+        // The window may have been created or resized after this adapter was
+        // constructed; the outer clip must match the current drawable.
+        updateTarget();
         pushClipArea(fcn::Rectangle(0, 0, m_width, m_height));
     }
 
