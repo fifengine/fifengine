@@ -60,6 +60,23 @@ Tier A design doc for the truth table.
   buffers and FBOs.
 - `GLCoreImage` implements single-texture, overlay and Z rendering plus
   `updateTexture()`.
+- Filtering and mipmapping are honored through the shared texture policy
+  (`makeTextureParams()` in `video/texture_params.h`): the filtering enum and
+  mipmapping flag map onto min/mag filters, `glGenerateMipmap()` builds the
+  chain, and anisotropic filtering is used only when the extension is present
+  and reports a maximum above zero. The legacy OpenGL backend uses the same
+  policy.
+- On desktop GL and GLES 3.x, `GL_TEXTURE_MAX_LEVEL` clamps atlas mip chains to
+  the level the gutter still protects (`floor(log2(gutter))`; a 4-texel gutter
+  permits levels 0-2). This is a per-page cap set from the smallest gutter on
+  the page, because the parameter belongs to the shared texture object.
+- Mutable GUI atlas pages regenerate mipmaps once at first use after a copy:
+  `copySubimage()` marks the chain dirty and the next texture use regenerates
+  it, so a batch of glyph copies costs one regeneration, not one per glyph.
+- When filtering or mipmapping is enabled, standalone texture uploads dilate
+  transparent-edge RGB into fully transparent texels, removing dark fringes
+  around sprites without changing alpha or the stored `Image` surface. Atlas
+  pages rely on their packer-extruded gutters instead.
 
 ## Test Commands
 
@@ -72,11 +89,13 @@ export FIFE_GL_REQUIRE_CONTEXT=1
 
 ### OpenGL ES 2.0 (requires Xvfb):
 
-export LIBGL_ALWAYS_SOFTWARE=true
-export GALLIUM_DRIVER=llvmpipe
-export EGL_PLATFORM=x11
-export FIFE_GL_REQUIRE_CONTEXT=1
-xvfb-run -a -s "-screen 0 1280x800x24" ./out/build/clang22-x64-linux-dbg-cov/tests/core_tests/all_tests
+build-tools/run_glcore_tests.sh
+
+The script runs `out/build/glcore-es2` and `out/build/glcore-core` under
+Xvfb with `LIBGL_ALWAYS_SOFTWARE=true`, `GALLIUM_DRIVER=llvmpipe`,
+`EGL_PLATFORM=x11` and `FIFE_GL_REQUIRE_CONTEXT=1`. Configure and build both
+directories first (see "Build options"); it also accepts two build-directory
+arguments.
 
 ## Limitations / follow-ups
 
@@ -84,12 +103,17 @@ xvfb-run -a -s "-screen 0 1280x800x24" ./out/build/clang22-x64-linux-dbg-cov/tes
   attribute state directly. All GL calls for the new backend are made by the
   glad-only `glcore_draw.cpp`; `renderbackendgl.cpp` makes none.
 - A real GLES2 context is exercised locally with Mesa llvmpipe under Xvfb:
-  `./scripts/test-glcore.sh`. The `[glcore][es2][render]` test creates an ES2
+  `build-tools/run_glcore_tests.sh` (it runs both the ES2 and core build
+  directories under Xvfb). The `[glcore][es2][render]` test creates an ES2
   context through SDL, links the ESSL 100 programs, draws a triangle via the
   glad-only helper and verifies pixel readback. Set `FIFE_GL_REQUIRE_CONTEXT=1`
   to turn any missing-context SKIP into a failure; CI does this in the GLCore
   matrix entries. llvmpipe validates the GLES2 API path but not mobile GPU
   vendor drivers.
+- GLES2 limitation: core ES2 has no `GL_TEXTURE_MAX_LEVEL`, so the mip chain
+  cannot be clamped. Only power-of-two textures with a complete chain are
+  mipmapped; NPOT textures and capped atlas pages (the gutter-derived partial
+  chain) get no mipmaps there. Filtering still applies to those textures.
 - All primitives are now indexed triangles (`GL_TRIANGLES`). The legacy
   `GL_QUADS` draw in `RenderBackendOpenGL::renderWithZTest()` was converted to
   a locally generated index buffer; no non-generated `GL_QUADS`,

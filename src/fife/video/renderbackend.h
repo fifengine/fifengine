@@ -25,6 +25,7 @@
 #include "util/structures/point.h"
 #include "util/structures/rect.h"
 #include "video/devicecaps.h"
+#include "video/texture_params.h"
 #include "video/window/windowsettings.h"
 
 #ifdef HAVE_OPENGL
@@ -83,14 +84,6 @@ namespace FIFE
         OVERLAY_TYPE_COLOR               = 1,
         OVERLAY_TYPE_COLOR_AND_TEXTURE   = 2,
         OVERLAY_TYPE_TEXTURES_AND_FACTOR = 3
-    };
-
-    enum TextureFiltering : uint8_t
-    {
-        TEXTURE_FILTER_NONE        = 0,
-        TEXTURE_FILTER_BILINEAR    = 1,
-        TEXTURE_FILTER_TRILINEAR   = 2,
-        TEXTURE_FILTER_ANISOTROPIC = 3
     };
 
     enum RenderDataType : uint8_t

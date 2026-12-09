@@ -189,6 +189,14 @@ namespace FIFE
                 return m_shaders != nullptr && m_context.isLoaded() && m_shaders->get(GLCoreProgram::Sprite).isLinked();
             }
 
+            /** Whether the active profile can clamp the mip chain with
+             * GL_TEXTURE_MAX_LEVEL (false on ES2).
+             */
+            bool supportsTextureMaxLevel() const
+            {
+                return m_context.hasTextureMaxLevel();
+            }
+
             void addParticleQuad(
                 uint32_t texture,
                 float x,

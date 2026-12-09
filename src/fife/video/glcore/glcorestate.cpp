@@ -103,7 +103,10 @@ namespace FIFE
         }
         if (m_scissor != area) {
             m_scissor = area;
-            glScissor(area.x, area.y, area.w, area.h);
+            // FIFE rects are top-left based; GL scissor boxes are
+            // bottom-left based within the current viewport.
+            int32_t const glY = static_cast<int32_t>(m_viewport[3]) - area.y - area.h;
+            glScissor(area.x, glY, area.w, area.h);
         }
     }
 

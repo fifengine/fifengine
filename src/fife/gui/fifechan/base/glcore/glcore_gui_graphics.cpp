@@ -6,7 +6,6 @@
 
 // Standard C++ library includes
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -110,6 +109,8 @@ namespace FIFE
         auto fallback = m_renderbackend->createImage(rgba.data(), static_cast<uint32_t>(sw), static_cast<uint32_t>(sh));
         if (fallback) {
             fallback->render(rect);
+            // `fallback` owns the texture and dies at scope exit; draw now.
+            m_renderbackend->renderVertexArrays();
         }
     }
 
@@ -138,8 +139,13 @@ namespace FIFE
         }
 
         Rect const rect(dstX + xOffset, dstY + yOffset, surface->w, surface->h);
-        std::array<uint8_t, 4> const rgb{m_color.r, m_color.g, m_color.b, 255};
-        image->render(rect, effectiveAlpha(), rgb.data());
+        // Match the legacy OpenGL adapter: surface pixels keep their own
+        // colours; only the Fifechan opacity is applied. Tinting with
+        // m_color would black out text whose colour comes from the surface.
+        image->render(rect, effectiveAlpha());
+        // The temporary image owns the only GL texture for this quad, so the
+        // batch must be drawn before it is destroyed at the end of this call.
+        m_renderbackend->renderVertexArrays();
     }
 
     void GLCoreGuiGraphics::drawPoint(int32_t x, int32_t y)
@@ -316,16 +322,28 @@ namespace FIFE
 
     void GLCoreGuiGraphics::_beginDraw()
     {
+        // The window may have been created or resized after this adapter was
+        // constructed; the outer clip must match the current drawable.
+        updateTarget();
         pushClipArea(fcn::Rectangle(0, 0, m_width, m_height));
     }
 
     void GLCoreGuiGraphics::_endDraw()
     {
+        // Flush the batched GUI quads before the clip stack is unwound; the
+        // shader backend only draws when renderVertexArrays() is called.
+        if (m_renderbackend != nullptr) {
+            m_renderbackend->renderVertexArrays();
+        }
         popClipArea();
     }
 
     bool GLCoreGuiGraphics::pushClipArea(fcn::Rectangle area)
     {
+        // Draw what was gathered under the previous clip before changing it.
+        if (m_renderbackend != nullptr) {
+            m_renderbackend->renderVertexArrays();
+        }
         bool const result = fcn::Graphics::pushClipArea(area);
         if (m_renderbackend != nullptr && !mClipStack.empty()) {
             fcn::ClipRectangle const & top = mClipStack.top();

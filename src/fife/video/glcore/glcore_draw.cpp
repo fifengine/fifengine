@@ -176,10 +176,45 @@ namespace FIFE::glcore_draw
         return static_cast<int>(glGetError());
     }
 
+    int32_t queryMaxAnisotropy()
+    {
+#if defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGLES_31)
+        if (GLAD_GL_EXT_texture_filter_anisotropic == 0) {
+            return 0;
+        }
+#else
+        if (GLAD_GL_EXT_texture_filter_anisotropic == 0 && GLAD_GL_ARB_texture_filter_anisotropic == 0) {
+            return 0;
+        }
+#endif
+        GLfloat value = 0.0F;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &value);
+        return std::max(1, static_cast<int32_t>(value));
+    }
+
     void clear()
     {
+        // Mirror the legacy backend: a clip area left over from the previous
+        // frame must not restrict the colour/depth/stencil clear.
+        GLboolean const scissor = glIsEnabled(GL_SCISSOR_TEST);
+        glDisable(GL_SCISSOR_TEST);
         glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        if (scissor != 0) {
+            glEnable(GL_SCISSOR_TEST);
+        }
+    }
+
+    void setClearColor(float r, float g, float b, float a)
+    {
+        glClearColor(r, g, b, a);
+    }
+
+    void clearScissored()
+    {
+        // Clears only the current scissor box, matching the legacy backend's
+        // setClipArea(..., clear=true) behaviour.
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
 
     void setScissor(int32_t x, int32_t y, int32_t w, int32_t h)

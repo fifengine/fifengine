@@ -47,6 +47,7 @@ namespace FIFE
             bool computeShaders{false};
             bool shaderStorageBuffers{false};
             bool instancing{false};
+            bool textureMaxLevel{false};
     };
     FIFE_API GLCapabilities capabilitiesFor(GLProfile profile);
 
@@ -93,6 +94,11 @@ namespace FIFE
             bool hasShaderStorageBuffers() const
             {
                 return capabilitiesFor(m_config.profile).shaderStorageBuffers;
+            }
+
+            bool hasTextureMaxLevel() const
+            {
+                return capabilitiesFor(m_config.profile).textureMaxLevel;
             }
 
             bool hasInstancing() const;

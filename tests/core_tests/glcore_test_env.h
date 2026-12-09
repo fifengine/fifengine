@@ -7,7 +7,8 @@
 #include <cstdlib>
 #include <string>
 
-#include <catch2/catch_test_macros.hpp>
+#include "video/glcore/glcontext.h"
+#include <catch2/catch_test_macros.hpp> // NOLINT(build/include_alpha)
 
 namespace glcore_test
 {
@@ -54,6 +55,25 @@ namespace glcore_test
         SKIP(reason);
 #else
         skipOrFail(reason);
+#endif
+    }
+
+    /** The GL context config matching the profile this binary was built for.
+     * Context-dependent tests must use this instead of hardcoding a profile.
+     *
+     * The profile macros are mutually exclusive per build. ES31 implies ES2,
+     * so the ES31 check must stay first; the remaining order is arbitrary.
+     */
+    inline FIFE::GLContextConfig testContextConfig()
+    {
+#if defined(HAVE_OPENGLES_31)
+        return FIFE::makeES31Config();
+#elif defined(HAVE_OPENGL_ES2)
+        return FIFE::makeES2Config();
+#elif defined(HAVE_OPENGL_43)
+        return FIFE::makeCore43Config();
+#else
+        return FIFE::makeCore33Config();
 #endif
     }
 } // namespace glcore_test

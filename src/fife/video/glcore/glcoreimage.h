@@ -14,6 +14,7 @@
 namespace FIFE
 {
     class IResourceLoader;
+    struct TextureParams;
 
     FIFE_API std::array<float, 4> glcoreAtlasTexCoords(
         Rect const & region, uint32_t width, uint32_t height, bool halfPixel);
@@ -36,6 +37,7 @@ namespace FIFE
                 override;
             void renderZ(Rect const & rect, float, uint8_t alpha = 255, uint8_t const * rgb = nullptr) override;
             void updateTexture(uint8_t const * rgba, uint32_t width, uint32_t height) override;
+            void copySubimage(uint32_t xoffset, uint32_t yoffset, ImagePtr const & img) override;
             void useSharedImage(ImagePtr const & shared, Rect const & region) override;
             void forceLoadInternal() override;
             void load() override;
@@ -51,6 +53,12 @@ namespace FIFE
                 return m_texCoords;
             }
 
+            /** Number of glGenerateMipmap calls issued for this image. */
+            uint32_t mipmapGenerationCount() const
+            {
+                return m_mipmapGenerationCount;
+            }
+
             ImagePtr getSharedImage() const override
             {
                 return m_sharedImage;
@@ -58,12 +66,16 @@ namespace FIFE
 
         private:
             void upload();
+            void applyTextureParameters(TextureParams const & params);
+            void generateMipmaps(TextureParams const & params);
 
             uint32_t m_texture{0};
             std::array<float, 4> m_texCoords{0.0F, 0.0F, 1.0F, 1.0F};
             ImagePtr m_sharedImage;
             Rect m_region{};
             bool m_isShared{false};
+            bool m_mipmapsDirty{false};
+            uint32_t m_mipmapGenerationCount{0};
     };
 } // namespace FIFE
 

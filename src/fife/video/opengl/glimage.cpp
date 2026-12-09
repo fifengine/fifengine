@@ -9,6 +9,7 @@
 #include <cassert>
 #include <cstring>
 #include <iostream>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -18,10 +19,12 @@
 // FIFE includes
 #include "util/log/logger.h"
 #include "util/structures/rect.h"
+#include "video/alpha_dilation.h"
 #include "video/imagemanager.h"
 #include "video/opengl/renderbackendopengl.h"
 #include "video/renderbackend.h"
 #include "video/sdl/sdlimage.h"
+#include "video/texture_params.h"
 
 namespace FIFE
 {
@@ -145,6 +148,62 @@ namespace FIFE
                 minY,
                 maxX,
                 maxY);
+        }
+
+        GLint toGL(TextureMinFilter filter)
+        {
+            switch (filter) {
+            case TextureMinFilter::Nearest:
+                return GL_NEAREST;
+            case TextureMinFilter::Linear:
+                return GL_LINEAR;
+            case TextureMinFilter::NearestMipmapNearest:
+                return GL_NEAREST_MIPMAP_NEAREST;
+            case TextureMinFilter::LinearMipmapNearest:
+                return GL_LINEAR_MIPMAP_NEAREST;
+            case TextureMinFilter::LinearMipmapLinear:
+                return GL_LINEAR_MIPMAP_LINEAR;
+            }
+            return GL_NEAREST;
+        }
+
+        GLint toGL(TextureMagFilter filter)
+        {
+            return filter == TextureMagFilter::Linear ? GL_LINEAR : GL_NEAREST;
+        }
+
+        TextureParams currentTextureParams(uint32_t width, uint32_t height, uint32_t levelCap)
+        {
+            TextureParamsInput input;
+            input.filtering  = RenderBackend::instance()->getTextureFiltering();
+            input.mipmapping = RenderBackend::instance()->isMipmappingEnabled();
+            input.width      = width;
+            input.height     = height;
+            input.levelCap   = levelCap;
+
+            int32_t const maxAnisotropy = RenderBackend::instance()->getMaxAnisotropy();
+            input.anisotropySupported   = GLEW_EXT_texture_filter_anisotropic && maxAnisotropy > 0;
+            input.maxAnisotropy         = maxAnisotropy > 0 ? static_cast<uint32_t>(maxAnisotropy) : 0U;
+            // The legacy backend talks directly to desktop GL, which has
+            // GL_TEXTURE_MAX_LEVEL.
+            input.supportsMaxLevel = true;
+            return makeTextureParams(input);
+        }
+
+        void applyTextureParams(TextureParams const & params)
+        {
+            // A texture object keeps GL_GENERATE_MIPMAP across re-uploads, so
+            // the value is always written, also when mipmapping is switched off.
+            glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, params.generateMipmaps ? GL_TRUE : GL_FALSE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, toGL(params.minFilter));
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, toGL(params.magFilter));
+            if (params.useAnisotropy) {
+                glTexParameterf(
+                    GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, static_cast<GLfloat>(params.maxAnisotropy));
+            }
+            if (params.generateMipmaps) {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, static_cast<GLint>(params.maxLevel));
+            }
         }
     } // namespace
 
@@ -467,10 +526,48 @@ namespace FIFE
             m_tex_coords[3] = 1.0F;
         }
 
+        TextureParams const params = currentTextureParams(m_chunk_size_w, m_chunk_size_h, getMipmapLevelCap());
+        bool const monochrome      = RenderBackend::instance()->isMonochromeEnabled();
+
+        // Edge dilation needs a converged RGBA8 copy. Colorkey alpha-zeroing and
+        // monochrome conversion are applied to that copy first so dilation only
+        // spreads the colors of pixels that survive the upload. The upload
+        // branches re-apply both transforms, which is idempotent.
+        std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> convertedSurface(nullptr, &SDL_DestroySurface);
+        SDL_Surface* uploadSurface = m_surface;
+        if (params.dilateAlpha) {
+            SDL_Surface* const converted = SDL_ConvertSurface(m_surface, SDL_PIXELFORMAT_RGBA32);
+            if (converted != nullptr) {
+                convertedSurface.reset(converted);
+                uploadSurface = converted;
+
+                auto* const convertedPixels = static_cast<uint8_t*>(converted->pixels);
+                auto const convertedPitch   = static_cast<size_t>(converted->pitch);
+                for (uint32_t y = 0; y < height; ++y) {
+                    uint8_t* const row = convertedPixels + (static_cast<size_t>(y) * convertedPitch);
+                    for (uint32_t x = 0; x < width; ++x) {
+                        uint8_t* const pixel = row + (static_cast<size_t>(x) * 4U);
+                        if (RenderBackend::instance()->isColorKeyEnabled() && pixel[0] == m_colorkey.r &&
+                            pixel[1] == m_colorkey.g && pixel[2] == m_colorkey.b) {
+                            pixel[3] = 0;
+                        }
+                        if (monochrome) {
+                            auto const lum =
+                                static_cast<uint8_t>((pixel[0] * 0.3) + (pixel[1] * 0.59) + (pixel[2] * 0.11));
+                            pixel[0] = lum;
+                            pixel[1] = lum;
+                            pixel[2] = lum;
+                        }
+                    }
+                }
+                dilateAlphaEdges(convertedPixels, width, height, static_cast<uint32_t>(convertedPitch));
+            }
+        }
+
         std::span<uint8_t> const data_span{
-            static_cast<uint8_t*>(m_surface->pixels),
-            static_cast<size_t>(height) * static_cast<size_t>(m_surface->pitch)};
-        int32_t const pitch = m_surface->pitch;
+            static_cast<uint8_t*>(uploadSurface->pixels),
+            static_cast<size_t>(height) * static_cast<size_t>(uploadSurface->pitch)};
+        int32_t const pitch = uploadSurface->pitch;
 
         /*if ((m_surface->w == 33 && m_surface->h == 16) || (m_surface->w == 39 && m_surface->h == 16)) {
             FL_LOG(
@@ -517,41 +614,10 @@ namespace FIFE
         glGenTextures(1, &m_texId);
         // set focus on that texture
         dynamic_cast<RenderBackendOpenGL*>(RenderBackend::instance())->bindTexture(m_texId);
-        // set filters for texture
+        // apply the shared texture policy
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        bool const mipmapping = RenderBackend::instance()->isMipmappingEnabled();
-        if (mipmapping) {
-            glTexParameteri(GL_TEXTURE_2D, GL_GENERATE_MIPMAP, GL_TRUE);
-        }
-        // without mipmapping, trilinear and bilinear filters are the same
-        switch (RenderBackend::instance()->getTextureFiltering()) {
-        case TEXTURE_FILTER_NONE:
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipmapping ? GL_NEAREST_MIPMAP_NEAREST : GL_NEAREST);
-            break;
-        case TEXTURE_FILTER_BILINEAR:
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipmapping ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR);
-            break;
-        case TEXTURE_FILTER_TRILINEAR:
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipmapping ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
-            break;
-        case TEXTURE_FILTER_ANISOTROPIC:
-            // currently trilinear anisotropic
-            glTexParameteri(
-                GL_TEXTURE_2D,
-                GL_TEXTURE_MAX_ANISOTROPY_EXT,
-                static_cast<GLint>(RenderBackend::instance()->getMaxAnisotropy()));
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipmapping ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
-            break;
-        default:
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipmapping ? GL_NEAREST_MIPMAP_NEAREST : GL_NEAREST);
-            break;
-        }
+        applyTextureParams(params);
 
         GLint internalFormat = GL_RGBA8;
         if (GLEW_ARB_texture_compression && RenderBackend::instance()->isImageCompressingEnabled()) {
@@ -561,10 +627,9 @@ namespace FIFE
             m_compressed = false;
         }
 
-        bool const monochrome                  = RenderBackend::instance()->isMonochromeEnabled();
         SDL_PixelFormatDetails const * details = SDL_GetPixelFormatDetails(RenderBackend::instance()->getPixelFormat());
         int32_t const bpp_target               = details->bits_per_pixel;
-        int32_t const bpp_source               = SDL_BYTESPERPIXEL(m_surface->format);
+        int32_t const bpp_source               = SDL_BYTESPERPIXEL(uploadSurface->format);
 
         // create 16 bit texture, RGBA_4444
         if (bpp_target == 16 && bpp_source == 32) {
@@ -853,6 +918,12 @@ namespace FIFE
 
         if (m_texId != 0U) {
             dynamic_cast<RenderBackendOpenGL*>(RenderBackend::instance())->bindTexture(m_texId);
+            if (m_surface != nullptr) {
+                applyTextureParams(currentTextureParams(
+                    static_cast<uint32_t>(m_surface->w), static_cast<uint32_t>(m_surface->h), getMipmapLevelCap()));
+            }
+            // GL_GENERATE_MIPMAP (GL 1.4+) regenerates the mip chain after
+            // glTexSubImage2D, so no explicit regeneration is made here.
             glTexSubImage2D(
                 GL_TEXTURE_2D,
                 0,
@@ -876,16 +947,34 @@ namespace FIFE
         // region rather than replacing storage and invalidating the batch.
         if (m_texId != 0U && width == getWidth() && height == getHeight()) {
             dynamic_cast<RenderBackendOpenGL*>(RenderBackend::instance())->bindTexture(m_texId);
-            glTexSubImage2D(
-                GL_TEXTURE_2D,
-                0,
-                0,
-                0,
-                static_cast<GLsizei>(width),
-                static_cast<GLsizei>(height),
-                GL_RGBA,
-                GL_UNSIGNED_BYTE,
-                rgba);
+            TextureParams const params = currentTextureParams(width, height, getMipmapLevelCap());
+            applyTextureParams(params);
+            if (params.dilateAlpha) {
+                std::vector<uint8_t> buffer(static_cast<size_t>(width) * static_cast<size_t>(height) * 4U);
+                std::memcpy(buffer.data(), rgba, buffer.size());
+                dilateAlphaEdges(buffer.data(), width, height, width * 4U);
+                glTexSubImage2D(
+                    GL_TEXTURE_2D,
+                    0,
+                    0,
+                    0,
+                    static_cast<GLsizei>(width),
+                    static_cast<GLsizei>(height),
+                    GL_RGBA,
+                    GL_UNSIGNED_BYTE,
+                    buffer.data());
+            } else {
+                glTexSubImage2D(
+                    GL_TEXTURE_2D,
+                    0,
+                    0,
+                    0,
+                    static_cast<GLsizei>(width),
+                    static_cast<GLsizei>(height),
+                    GL_RGBA,
+                    GL_UNSIGNED_BYTE,
+                    rgba);
+            }
             return;
         }
 

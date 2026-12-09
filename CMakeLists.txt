@@ -558,13 +558,16 @@ set(
   src/fife/vfs/zip/ziptree.cpp
   src/fife/vfs/vfsassetprovider.cpp
   src/fife/vfs/filesystemassetprovider.cpp
+  src/fife/video/alpha_dilation.cpp
   src/fife/video/animation.cpp
   src/fife/video/animationmanager.cpp
   src/fife/video/atlasbook.cpp
+  src/fife/video/atlas_tile.cpp
   src/fife/video/color.cpp
   src/fife/video/cursor.cpp
   src/fife/video/devicecaps.cpp
   src/fife/video/image.cpp
+  src/fife/video/texture_params.cpp
   src/fife/video/texture_region.cpp
   src/fife/video/imagemanager.cpp
   src/fife/video/renderbackend.cpp
@@ -862,13 +865,16 @@ set(
   src/fife/vfs/zip/ziptree.h
   src/fife/vfs/vfsassetprovider.h
   src/fife/vfs/filesystemassetprovider.h
+  src/fife/video/alpha_dilation.h
   src/fife/video/animation.h
   src/fife/video/animationmanager.h
   src/fife/video/atlasbook.h
+  src/fife/video/atlas_tile.h
   src/fife/video/color.h
   src/fife/video/cursor.h
   src/fife/video/devicecaps.h
   src/fife/video/image.h
+  src/fife/video/texture_params.h
   src/fife/video/texture_region.h
   src/fife/video/imagemanager.h
   src/fife/video/renderbackend.h

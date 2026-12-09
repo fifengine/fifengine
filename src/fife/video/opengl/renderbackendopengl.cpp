@@ -266,6 +266,13 @@ namespace FIFE
         // 3. Setup OpenGL
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
+        // The SDL GL attributes are process-global. A GLCore context created
+        // earlier (e.g. by another test or backend) may have left a core
+        // profile mask behind, which would make this legacy 3.0 request fail or
+        // produce an unexpected context. Explicitly ask for compatibility.
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+#endif
 
         // defines buffer sizes
         SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
@@ -349,6 +356,14 @@ namespace FIFE
             // A new context starts from GL defaults; forget the cached state
             // of the previous context so the next draw calls re-apply it.
             resetStateCache();
+        }
+
+        if (GLEW_EXT_texture_filter_anisotropic) {
+            GLfloat value = 0;
+            glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &value);
+            m_maxAnisotropy = std::max(1, static_cast<int32_t>(value));
+        } else {
+            m_maxAnisotropy = 0;
         }
 
         int w = 0;

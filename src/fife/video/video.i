@@ -62,6 +62,8 @@ namespace FIFE {
 		bool isSharedImage() const;
 		const Rect& getSubImageRect() const;
 		void copySubimage(uint32_t xoffset, uint32_t yoffset, const FIFE::ImagePtr& img);
+		void setMipmapLevelCap(uint32_t cap);
+		uint32_t getMipmapLevelCap() const;
 
 	private:
 		Image(SDL_Surface* surface);
@@ -317,6 +319,7 @@ namespace FIFE {
 	public:
 		uint32_t page;
 		uint32_t left, right, top, bottom;
+		uint32_t content_left, content_top, content_right, content_bottom;
 
 		AtlasBlock(const Rect& rect, uint32_t page);
 		AtlasBlock();
@@ -327,13 +330,17 @@ namespace FIFE {
 		uint32_t getWidth() const;
 		uint32_t getHeight() const;
 
+		Rect getContentRect() const;
+		uint32_t getContentWidth() const;
+		uint32_t getContentHeight() const;
+
 		AtlasBlock intersects(AtlasBlock const& rect) const;
 		void merge(AtlasBlock const& rect);
 	};
 
 	class AtlasBook {
 	public:
-		AtlasBook(uint32_t pageWidth, uint32_t pageHeight, uint32_t pixelSize = 4);
+		AtlasBook(uint32_t pageWidth, uint32_t pageHeight, uint32_t pixelSize = 4, uint32_t gutter = 0);
 
 		AtlasBlock* getBlock(uint32_t width, uint32_t height);
 		void shrink(bool pot);

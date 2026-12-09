@@ -74,7 +74,16 @@ class Setting:
             "GLUseMonochrome": [False, True],
             "GLUseDepthBuffer": [False, True],
             "GLAlphaTestValue": [0.0, 1.0],
-            "RenderBackend": ["OpenGL", "SDL"],
+            "RenderBackend": [
+                "SDL",
+                "OpenGL",
+                "OpenGL_CORE",
+                "GLES2",
+                "OpenGL_43",
+                "GLES_31",
+                "DUMMY_NULL",
+                "DUMMY_SURFACE",
+            ],
             "ScreenResolution": [
                 "640x480",
                 "800x600",
@@ -259,6 +268,10 @@ class Setting:
         # Used to stylize the options gui
         self._gui_style = "default"
 
+        # Optional engine handle, set by the application once fife.Engine
+        # exists. Lets the settings dialog offer only compiled-in backends.
+        self.engine = None
+
         # Initialize the serializer
         if serializer:
             self._serializer = serializer
@@ -283,6 +296,31 @@ class Setting:
         # self.setOneSetting('FIFE','Font','fonts/FreeSans.ttf',False)
 
         # print self.getSettingsFromFile('unknownhorizons')
+
+    def _supportedRenderBackends(self):
+        """Return the user-facing render backends, limited to compiled-in ones.
+
+        DUMMY_NULL / DUMMY_SURFACE are headless development backends, not
+        something a player should pick, so they are always hidden.
+
+        Returns
+        -------
+        list
+            Backend names suitable for the settings dropdown.
+        """
+        backends = [
+            backend
+            for backend in self._validSetting["FIFE"]["RenderBackend"]
+            if backend not in ("DUMMY_NULL", "DUMMY_SURFACE")
+        ]
+        if self.engine is None:
+            return backends
+        try:
+            supported = set(self.engine.getSettings().getPossibleRenderBackends())
+        except (AttributeError, TypeError):
+            return backends
+        filtered = [backend for backend in backends if backend in supported]
+        return filtered or backends
 
     def setAllSettings(self, module, settings, validSetting=True):
         """Set all settings for a module."""

@@ -15,8 +15,13 @@ endif()
 set(
   FIFE_CORE_TEST_SOURCES
   test_particle_cpu_authority.cpp
+  test_alpha_dilation.cpp
+  test_texture_params.cpp
+  test_image_mipmap_cap.cpp
   test_texture_region.cpp
   test_atlas.cpp
+  test_atlasbook.cpp
+  test_atlas_tile.cpp
   test_asset_resolver.cpp
   test_dat1.cpp
   test_dat2.cpp
@@ -28,6 +33,7 @@ set(
   test_gui.cpp
   test_imagepool.cpp
   test_images.cpp
+  test_glimage_texture.cpp
   test_key.cpp
   test_logger.cpp
   test_matrix.cpp
@@ -65,6 +71,7 @@ set(
 
 if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2)
   list(APPEND FIFE_CORE_TEST_SOURCES
+    test_glcore_atlas.cpp
     test_glcore_buffers.cpp
     test_glcore_context.cpp
     test_glcore_es2.cpp
@@ -77,6 +84,8 @@ if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2)
     test_glcore_selection.cpp
     test_glcore_shaders.cpp
     test_glcore_state.cpp
+    test_glcore_texture_policy.cpp
+    test_glcore_texture_upload.cpp
     test_glcore_validation.cpp
   )
 endif()

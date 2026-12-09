@@ -48,6 +48,7 @@ namespace FIFE
         caps.computeShaders       = (profile == GLProfile::Core43 || profile == GLProfile::ES31);
         caps.shaderStorageBuffers = caps.computeShaders;
         caps.instancing           = (profile != GLProfile::ES2);
+        caps.textureMaxLevel      = (profile != GLProfile::ES2);
         return caps;
     }
 
