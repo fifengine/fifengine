@@ -261,7 +261,12 @@ namespace FIFE {
 		$2 = &temp_y;
 	}
 	%typemap(argout) (int32_t* x, int32_t* y) {
-		$result = PyTuple_Pack(2, SWIG_From_int(*$1), SWIG_From_int(*$2));
+		PyObject* tuple = PyTuple_New(2);
+		// PyTuple_SET_ITEM steals the new references returned by SWIG_From_int.
+		PyTuple_SET_ITEM(tuple, 0, SWIG_From_int(*$1));
+		PyTuple_SET_ITEM(tuple, 1, SWIG_From_int(*$2));
+		SWIG_Py_DECREF($result);
+		$result = tuple;
 	}
 
 	class Cursor {
