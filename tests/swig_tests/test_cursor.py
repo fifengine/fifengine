@@ -55,6 +55,19 @@ def test_invalid_hotspot_raises_and_keeps_previous_cursor(engine):
     assert cursor.getImage().getName() == previous_name
 
 
+def test_set_hotspot_validated_against_base_image_not_variant(engine):
+    cursor = engine.getCursor()
+    cursor.setScale(1.5)
+    cursor.set("tests/data/cursor_variants/cursor.png", 1, 1)
+    # The 8x8 base is sharpened by the 16x16 @2x variant ...
+    assert cursor.getImageScaleFactor() == 2.0
+    assert cursor.getImage().getWidth() == 16
+    # ... but the public hotspot contract is base-image pixels, so 10 is out of range.
+    with pytest.raises(fife.InvalidArgument):
+        cursor.setHotspot(10, 10)
+    assert cursor.getEffectiveHotspot() == (1, 1)
+
+
 def test_plain_set_clears_explicit_hotspot(engine):
     image = _load_cursor_image(engine)
     cursor = engine.getCursor()
@@ -78,12 +91,27 @@ def test_scale_is_clamped(engine):
     assert cursor.getScale() == 0.5
 
 
+def test_scale_rejects_nan(engine):
+    cursor = engine.getCursor()
+    cursor.setScale(2.0)
+    cursor.setScale(float("nan"))
+    # NaN cannot be clamped meaningfully; the previous scale is kept.
+    assert cursor.getScale() == 2.0
+
+
 def test_hotspot_unchanged_by_scale(engine):
     image = _load_cursor_image(engine)
     cursor = engine.getCursor()
     cursor.set(image, 3, 4)
     cursor.setScale(2.0)
     assert cursor.getEffectiveHotspot() == (3, 4)
+
+
+def test_set_none_visual_raises_invalid_argument(engine):
+    cursor = engine.getCursor()
+    # None resolves to the AnimationPtr overload; it must be rejected, not dereferenced.
+    with pytest.raises(fife.InvalidArgument):
+        cursor.set(None, 0, 0)
 
 
 def test_animation_forces_software_backend(engine):
@@ -194,13 +222,34 @@ def test_variant_reprobed_on_scale_change(engine):
     assert cursor.getEffectiveHotspot() == (1, 1)
 
 
+def test_variant_selection_thresholds(engine):
+    cursor = engine.getCursor()
+    cursor.set("tests/data/cursor_variants/cursor.png", 1, 1)
+    # The smallest variant whose factor covers the scale is selected; the
+    # variants are 8x8 (1x), 16x16 (2x) and 24x24 (3x).
+    for scale, factor, width in [(1.0, 1.0, 8), (1.5, 2.0, 16), (2.5, 3.0, 24)]:
+        cursor.setScale(scale)
+        assert cursor.getImageScaleFactor() == factor, f"scale {scale}"
+        assert cursor.getImage().getWidth() == width, f"scale {scale}"
+
+
+def test_variant_selection_uses_best_available_without_2x(engine):
+    cursor = engine.getCursor()
+    cursor.set("tests/data/cursor_variants_no2x/cursor.png", 1, 1)
+    # This directory only ships the 8x8 base and a 24x24 @3x, so a 1.5 scale
+    # must fall forward to the best available factor (3x).
+    cursor.setScale(1.5)
+    assert cursor.getImageScaleFactor() == 3.0
+    assert cursor.getImage().getWidth() == 24
+
+
 def test_scale_beyond_variants_uses_best(engine):
     cursor = engine.getCursor()
     cursor.set("tests/data/cursor_variants/cursor.png", 1, 1)
     cursor.setScale(4.0)
-    # Only @2x exists, so the best available factor is 2 and the remaining
-    # 4.0 / 2.0 is applied as the render scale.
-    assert cursor.getImageScaleFactor() == 2.0
+    # The best available factor is 3 and the remaining 4.0 / 3.0 is applied
+    # as the render scale.
+    assert cursor.getImageScaleFactor() == 3.0
     assert cursor.getEffectiveHotspot() == (1, 1)
 
 

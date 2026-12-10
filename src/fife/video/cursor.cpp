@@ -172,8 +172,6 @@ namespace FIFE
 
     void Cursor::set(ImagePtr const & image, int32_t hotspot_x, int32_t hotspot_y)
     {
-        assert(image);
-
         // Validate before touching any state so an invalid hotspot leaves the cursor unchanged.
         validateHotspot(image, hotspot_x, hotspot_y);
 
@@ -203,8 +201,6 @@ namespace FIFE
 
     void Cursor::set(AnimationPtr const & anim, int32_t hotspot_x, int32_t hotspot_y)
     {
-        assert(anim);
-
         // Validate before touching any state so an invalid hotspot leaves the cursor unchanged.
         validateHotspot(anim, hotspot_x, hotspot_y);
 
@@ -267,8 +263,13 @@ namespace FIFE
 
     void Cursor::setHotspot(int32_t x, int32_t y)
     {
-        if (m_cursor_type == CURSOR_IMAGE && m_cursor_image) {
-            validateHotspot(m_cursor_image, x, y);
+        if (m_cursor_type == CURSOR_IMAGE) {
+            // The public hotspot is in base-image pixels; the loaded variant may be
+            // larger, so validating against it would accept out-of-range hotspots.
+            ImagePtr const image = m_variant_base_image ? m_variant_base_image : m_cursor_image;
+            if (image) {
+                validateHotspot(image, x, y);
+            }
         } else if (m_cursor_type == CURSOR_ANIMATION && m_cursor_animation) {
             validateHotspot(m_cursor_animation, x, y);
         }
@@ -293,6 +294,11 @@ namespace FIFE
 
     void Cursor::setScale(float scale)
     {
+        if (!std::isfinite(scale)) {
+            // NaN (or infinity) cannot be clamped meaningfully and would poison
+            // the render scale, lround() and SDL surface sizes; keep the old value.
+            return;
+        }
         m_scale = std::clamp(scale, 0.5F, 4.0F);
 
         // Re-probe the remembered variant name. The public hotspot stays in
@@ -490,6 +496,9 @@ namespace FIFE
 
     void Cursor::validateHotspot(ImagePtr const & image, int32_t x, int32_t y) const
     {
+        if (!image) {
+            throw InvalidArgument("Cursor image is null");
+        }
         ensureLoaded(image);
         uint32_t const width  = image->getWidth();
         uint32_t const height = image->getHeight();
@@ -501,6 +510,9 @@ namespace FIFE
 
     void Cursor::validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y) const
     {
+        if (!animation) {
+            throw InvalidArgument("Cursor animation is null");
+        }
         uint32_t const count = animation->getFrameCount();
         uint32_t min_width   = std::numeric_limits<uint32_t>::max();
         uint32_t min_height  = std::numeric_limits<uint32_t>::max();
