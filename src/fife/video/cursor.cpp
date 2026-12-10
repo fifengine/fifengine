@@ -5,6 +5,7 @@
 #include "cursor.h"
 
 // Standard C++ library includes
+#include <algorithm>
 #include <cassert>
 #include <format>
 #include <limits>
@@ -16,6 +17,7 @@
 #include "animation.h"
 #include "image.h"
 #include "renderbackend.h"
+#include "util/base/exception.h"
 #include "util/log/logger.h"
 #include "util/structures/rect.h"
 #include "util/time/sdltimecompat.h"
@@ -31,6 +33,13 @@ namespace FIFE
             static Logger log(LM_CURSOR);
             return log;
         }
+
+        void ensureLoaded(ImagePtr const & image)
+        {
+            if (image && image->getState() == IResource::RES_NOT_LOADED) {
+                image->load();
+            }
+        }
     } // namespace
 
     Cursor::Cursor(RenderBackend* renderbackend) :
@@ -45,6 +54,9 @@ namespace FIFE
         m_drag_offset_y(0),
         m_mx(0),
         m_my(0),
+        m_hotspot_x(0),
+        m_hotspot_y(0),
+        m_has_hotspot(false),
         m_timemanager(TimeManager::instance()),
         m_invalidated(false),
         m_native_image_cursor_enabled(false)
@@ -56,6 +68,7 @@ namespace FIFE
     void Cursor::set(uint32_t cursor_id)
     {
         m_cursor_type = CURSOR_NATIVE;
+        m_cursor_id   = cursor_id;
 
         if (!SDL_CursorVisible()) {
             SDL_PumpEvents();
@@ -64,12 +77,14 @@ namespace FIFE
 
         m_cursor_image.reset();
         m_cursor_animation.reset();
+        clearHotspot();
     }
 
     void Cursor::set(ImagePtr const & image)
     {
         assert(image);
 
+        clearHotspot();
         m_cursor_image = image;
         m_cursor_type  = CURSOR_IMAGE;
 
@@ -92,6 +107,7 @@ namespace FIFE
     {
         assert(anim);
 
+        clearHotspot();
         m_cursor_animation = anim;
         m_cursor_type      = CURSOR_ANIMATION;
 
@@ -109,6 +125,138 @@ namespace FIFE
 
         m_cursor_id = NC_ARROW;
         m_cursor_image.reset();
+    }
+
+    void Cursor::set(ImagePtr const & image, int32_t hotspot_x, int32_t hotspot_y)
+    {
+        assert(image);
+
+        // Validate before touching any state so an invalid hotspot leaves the cursor unchanged.
+        validateHotspot(image, hotspot_x, hotspot_y);
+
+        set(image);
+        m_hotspot_x   = hotspot_x;
+        m_hotspot_y   = hotspot_y;
+        m_has_hotspot = true;
+    }
+
+    void Cursor::set(AnimationPtr const & anim, int32_t hotspot_x, int32_t hotspot_y)
+    {
+        assert(anim);
+
+        // Validate before touching any state so an invalid hotspot leaves the cursor unchanged.
+        validateHotspot(anim, hotspot_x, hotspot_y);
+
+        set(anim);
+        m_hotspot_x   = hotspot_x;
+        m_hotspot_y   = hotspot_y;
+        m_has_hotspot = true;
+    }
+
+    void Cursor::setHotspot(int32_t x, int32_t y)
+    {
+        if (m_cursor_type == CURSOR_IMAGE && m_cursor_image) {
+            validateHotspot(m_cursor_image, x, y);
+        } else if (m_cursor_type == CURSOR_ANIMATION && m_cursor_animation) {
+            validateHotspot(m_cursor_animation, x, y);
+        }
+
+        m_hotspot_x   = x;
+        m_hotspot_y   = y;
+        m_has_hotspot = true;
+    }
+
+    void Cursor::clearHotspot()
+    {
+        m_hotspot_x   = 0;
+        m_hotspot_y   = 0;
+        m_has_hotspot = false;
+    }
+
+    bool Cursor::hasHotspot() const
+    {
+        return m_has_hotspot;
+    }
+
+    void Cursor::getHotspot(int32_t* x, int32_t* y) const
+    {
+        if (m_has_hotspot) {
+            *x = m_hotspot_x;
+            *y = m_hotspot_y;
+        } else {
+            *x = 0;
+            *y = 0;
+        }
+    }
+
+    void Cursor::getEffectiveHotspot(int32_t* x, int32_t* y) const
+    {
+        if (m_has_hotspot) {
+            *x = m_hotspot_x;
+            *y = m_hotspot_y;
+            return;
+        }
+
+        ImagePtr const image = getCurrentImage();
+        if (image) {
+            *x = -image->getXShift();
+            *y = -image->getYShift();
+            return;
+        }
+
+        *x = 0;
+        *y = 0;
+    }
+
+    ImagePtr Cursor::getCurrentImage() const
+    {
+        if (m_cursor_type == CURSOR_IMAGE) {
+            return m_cursor_image;
+        }
+        if (m_cursor_type == CURSOR_ANIMATION && m_cursor_animation) {
+            uint64_t const elapsed  = m_timemanager->now64() - m_animtime;
+            uint64_t const duration = SDLTimeCompat::fromLegacy32Ticks(m_cursor_animation->getDuration());
+            uint64_t const animtime = duration == 0 ? 0 : elapsed % duration;
+            return m_cursor_animation->getFrameByTimestamp64(animtime);
+        }
+        return nullptr;
+    }
+
+    void Cursor::validateHotspot(ImagePtr const & image, int32_t x, int32_t y) const
+    {
+        ensureLoaded(image);
+        uint32_t const width  = image->getWidth();
+        uint32_t const height = image->getHeight();
+        if (x < 0 || y < 0 || static_cast<uint32_t>(x) >= width || static_cast<uint32_t>(y) >= height) {
+            throw InvalidArgument(
+                std::format("Cursor hotspot ({}, {}) is outside the {}x{} cursor image", x, y, width, height));
+        }
+    }
+
+    void Cursor::validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y) const
+    {
+        uint32_t const count = animation->getFrameCount();
+        uint32_t min_width   = std::numeric_limits<uint32_t>::max();
+        uint32_t min_height  = std::numeric_limits<uint32_t>::max();
+        if (count == 0) {
+            min_width  = 0;
+            min_height = 0;
+        }
+        for (uint32_t i = 0; i < count; ++i) {
+            ImagePtr const frame = animation->getFrame(static_cast<int32_t>(i));
+            ensureLoaded(frame);
+            min_width  = std::min(min_width, frame->getWidth());
+            min_height = std::min(min_height, frame->getHeight());
+        }
+        if (x < 0 || y < 0 || static_cast<uint32_t>(x) >= min_width || static_cast<uint32_t>(y) >= min_height) {
+            throw InvalidArgument(
+                std::format(
+                    "Cursor hotspot ({}, {}) is outside the smallest animation frame {}x{}",
+                    x,
+                    y,
+                    min_width,
+                    min_height));
+        }
     }
 
     void Cursor::setDrag(ImagePtr const & image, int32_t drag_offset_x, int32_t drag_offset_y)

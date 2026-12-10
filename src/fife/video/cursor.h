@@ -91,6 +91,45 @@ namespace FIFE
              */
             void set(AnimationPtr const & anim);
 
+            /** Sets the current mouse cursor type to image and its hotspot atomically.
+             * @param image ImagePtr to a image used for the cursor
+             * @param hotspot_x X coordinate of the hotspot, in image pixels
+             * @param hotspot_y Y coordinate of the hotspot, in image pixels
+             * @throws InvalidArgument if the hotspot lies outside the image
+             */
+            void set(ImagePtr const & image, int32_t hotspot_x, int32_t hotspot_y);
+
+            /** Sets the current mouse cursor type to animation and its hotspot atomically.
+             * The hotspot is validated against the smallest animation frame.
+             * @param anim AnimationPtr to a loaded animation used for the cursor
+             * @param hotspot_x X coordinate of the hotspot, in image pixels
+             * @param hotspot_y Y coordinate of the hotspot, in image pixels
+             * @throws InvalidArgument if the hotspot lies outside the smallest frame
+             */
+            void set(AnimationPtr const & anim, int32_t hotspot_x, int32_t hotspot_y);
+
+            /** Sets an explicit hotspot for the current cursor image or animation.
+             * @throws InvalidArgument if the hotspot lies outside the image
+             */
+            void setHotspot(int32_t x, int32_t y);
+
+            /** Removes the explicit hotspot, restoring the legacy image-shift fallback.
+             */
+            void clearHotspot();
+
+            /** Returns whether an explicit hotspot has been set.
+             */
+            bool hasHotspot() const;
+
+            /** Returns the explicit hotspot. Both values are 0 when none is set.
+             */
+            void getHotspot(int32_t* x, int32_t* y) const;
+
+            /** Returns the effective hotspot: the explicit one if set, otherwise the
+             * legacy fallback (-xshift, -yshift) of the current image.
+             */
+            void getEffectiveHotspot(int32_t* x, int32_t* y) const;
+
             /** Sets the current drag image cursor
              * @param image ImagePtr to a image used for the drag
              * @param drag_offset_x X Offset to display image when dragging.
@@ -218,6 +257,15 @@ namespace FIFE
             uint32_t getNativeId(uint32_t cursor_id);
 
         private:
+            /** Returns the image currently used for rendering (current animation frame). */
+            ImagePtr getCurrentImage() const;
+
+            /** Validates a hotspot against an image, throwing InvalidArgument when out of range. */
+            void validateHotspot(ImagePtr const & image, int32_t x, int32_t y) const;
+
+            /** Validates a hotspot against the smallest frame of an animation. */
+            void validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y) const;
+
             uint32_t m_cursor_id;
             MouseCursorType m_cursor_type;
             MouseCursorType m_drag_type;
@@ -239,6 +287,9 @@ namespace FIFE
             int32_t m_drag_offset_y;
             int32_t m_mx;
             int32_t m_my;
+            int32_t m_hotspot_x;
+            int32_t m_hotspot_y;
+            bool m_has_hotspot;
             TimeManager* m_timemanager;
 
             bool m_invalidated;
