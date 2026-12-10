@@ -62,7 +62,8 @@ namespace FIFE
         m_invalidated(false),
         m_native_image_cursor_enabled(false),
         m_scale(1.0F),
-        m_rendering_mode(CURSOR_BACKEND_NATIVE)
+        m_rendering_mode(CURSOR_BACKEND_NATIVE),
+        m_native_image_cursor_active(false)
     {
         assert(m_timemanager);
         set(m_cursor_id);
@@ -305,15 +306,24 @@ namespace FIFE
     void Cursor::refreshNativeCursor()
     {
         updateRenderingMode();
-        if (m_rendering_mode != CURSOR_BACKEND_NATIVE || m_cursor_type == CURSOR_NATIVE) {
+        if (m_rendering_mode == CURSOR_BACKEND_NATIVE) {
+            if (m_cursor_type == CURSOR_NATIVE) {
+                return;
+            }
+            ImagePtr const image = getCurrentImage();
+            if (image) {
+                setNativeImageCursor(image);
+            }
+            updateRenderingMode();
             return;
         }
 
-        ImagePtr const image = getCurrentImage();
-        if (image) {
-            setNativeImageCursor(image);
+        if (m_native_image_cursor_active) {
+            // Leaving native image rendering: restore the default system cursor so a
+            // stale image cursor is not left visible above the software-drawn cursor.
+            m_native_cursor_image.reset();
+            setNativeCursor(NC_ARROW);
         }
-        updateRenderingMode();
     }
 
     bool Cursor::_installNativeCursor(SDL_Cursor* cursor)
@@ -427,6 +437,7 @@ namespace FIFE
         if (m_native_cursor) {
             m_native_cursor.reset();
             m_native_cursor_image.reset();
+            m_native_image_cursor_active = false;
 
             m_invalidated = true;
         }
@@ -449,6 +460,12 @@ namespace FIFE
         float mx_float = 0.0F;
         float my_float = 0.0F;
         SDL_GetMouseState(&mx_float, &my_float);
+        // SDL_GetMouseState() (like SDL mouse events and SDL_WarpMouseInWindow) reports
+        // window coordinates in points, while the clip rect pushed below is in renderer
+        // pixels unless logical presentation is enabled; FIFE's camera/window sizes are
+        // points. The spaces coincide at DPI scale 1 and differ only on HiDPI displays
+        // (pre-existing). Scale is a dimensionless multiplier applied to both the hotspot
+        // offset and the image size, so it is identical in either space.
         m_mx = static_cast<int32_t>(mx_float);
         m_my = static_cast<int32_t>(my_float);
         if ((m_cursor_type == CURSOR_NATIVE) && (m_drag_type == CURSOR_NONE)) {
@@ -559,6 +576,7 @@ namespace FIFE
             // FL_WARN(_log(), "No cursor matching cursor_id was found.");
             return;
         }
+        m_native_image_cursor_active = false;
     }
 
     bool Cursor::setNativeImageCursor(ImagePtr const & image)
@@ -626,6 +644,7 @@ namespace FIFE
             return false;
         }
         m_native_cursor_image = image;
+        m_native_image_cursor_active = true;
         updateRenderingMode();
         return true;
     }

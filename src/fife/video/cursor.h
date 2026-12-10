@@ -334,6 +334,7 @@ namespace FIFE
             bool m_native_image_cursor_enabled;
             float m_scale;
             CursorBackend m_rendering_mode;
+            bool m_native_image_cursor_active;
             ImagePtr m_native_cursor_image;
     };
 

@@ -109,6 +109,32 @@ def test_fallback_keeps_hotspot_and_scale(engine):
     assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_SOFTWARE
 
 
+def test_native_backend_transition_clears_and_reinstalls_cursor(engine):
+    image = _load_cursor_image(engine)
+    anim = _make_animation(
+        engine,
+        "cursor_anim_backend_transition",
+        ["tests/data/crate/full_s_000.png", "tests/data/crate/full_s_0001.png"],
+    )
+    cursor = engine.getCursor()
+    cursor.setNativeImageCursorEnabled(True)
+
+    cursor.set(image, 3, 4)
+    assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_NATIVE
+    assert cursor.getEffectiveHotspot() == (3, 4)
+
+    # A multi-frame animation switches to software rendering; the native image
+    # cursor is released and native support stays enabled for later images.
+    cursor.set(anim, 1, 1)
+    assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_SOFTWARE
+    assert cursor.isNativeImageCursorEnabled() is True
+
+    # Returning to a single image reinstall the native cursor path.
+    cursor.set(image, 3, 4)
+    assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_NATIVE
+    assert cursor.getEffectiveHotspot() == (3, 4)
+
+
 def test_hotspot_validated_against_smallest_animation_frame(engine):
     anim = _make_animation(
         engine,
