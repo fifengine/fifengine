@@ -109,6 +109,24 @@ def test_fallback_keeps_hotspot_and_scale(engine):
     assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_SOFTWARE
 
 
+def test_cursor_scale_setting_default_and_set(engine):
+    settings = engine.getSettings()
+    assert settings.getCursorScale() == 1.0
+    settings.setCursorScale(1.5)
+    assert settings.getCursorScale() == 1.5
+
+
+def test_gui_scale_toggle_does_not_change_cursor_scale(engine):
+    cursor = engine.getCursor()
+    cursor.setScale(2.0)
+    assert cursor.getScale() == 2.0
+    settings = engine.getSettings()
+    settings.setGUIScalingEnabled(False)
+    assert cursor.getScale() == 2.0
+    settings.setGUIScalingEnabled(True)
+    assert cursor.getScale() == 2.0
+
+
 def test_native_backend_transition_clears_and_reinstalls_cursor(engine):
     image = _load_cursor_image(engine)
     anim = _make_animation(
