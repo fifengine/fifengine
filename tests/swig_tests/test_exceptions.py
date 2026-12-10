@@ -22,6 +22,12 @@ def test_constructed_sdl_exception_str_is_printable():
     assert "synthetic sdl error" in text
 
 
+def test_constructed_invalid_argument_str_is_printable():
+    exc = fife.InvalidArgument("synthetic invalid argument")
+    text = _assert_printable_exception(exc)
+    assert "synthetic invalid argument" in text
+
+
 @pytest.mark.parametrize(
     "exception_cls",
     [
@@ -40,6 +46,7 @@ def test_constructed_sdl_exception_str_is_printable():
         fife.GuiException,
         fife.InconsistencyDetected,
         fife.OutOfMemory,
+        fife.InvalidArgument,
     ],
 )
 def test_all_wrapped_exceptions_have_safe_printable_str(exception_cls):
