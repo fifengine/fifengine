@@ -7,6 +7,7 @@
 // Standard C++ library includes
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <format>
 #include <limits>
 
@@ -46,7 +47,7 @@ namespace FIFE
         m_cursor_id(NC_ARROW),
         m_cursor_type(CURSOR_NATIVE),
         m_drag_type(CURSOR_NONE),
-        m_native_cursor(nullptr),
+        m_native_cursor(nullptr, &SDL_DestroyCursor),
         m_renderbackend(renderbackend),
         m_animtime(0),
         m_drag_animtime(0),
@@ -59,7 +60,9 @@ namespace FIFE
         m_has_hotspot(false),
         m_timemanager(TimeManager::instance()),
         m_invalidated(false),
-        m_native_image_cursor_enabled(false)
+        m_native_image_cursor_enabled(false),
+        m_scale(1.0F),
+        m_rendering_mode(CURSOR_BACKEND_NATIVE)
     {
         assert(m_timemanager);
         set(m_cursor_id);
@@ -78,53 +81,50 @@ namespace FIFE
         m_cursor_image.reset();
         m_cursor_animation.reset();
         clearHotspot();
+        updateRenderingMode();
     }
 
     void Cursor::set(ImagePtr const & image)
     {
         assert(image);
 
-        clearHotspot();
         m_cursor_image = image;
-        m_cursor_type  = CURSOR_IMAGE;
+        m_cursor_animation.reset();
+        m_cursor_type = CURSOR_IMAGE;
+        m_cursor_id   = NC_ARROW;
 
-        if (m_native_image_cursor_enabled) {
-            if (!setNativeImageCursor(image)) {
-                return;
-            }
+        clearHotspot();
+        refreshNativeCursor();
+
+        if (m_rendering_mode == CURSOR_BACKEND_NATIVE) {
             if (!SDL_CursorVisible()) {
                 SDL_PumpEvents();
             }
         } else if (SDL_CursorVisible()) {
             SDL_PumpEvents();
         }
-
-        m_cursor_id = NC_ARROW;
-        m_cursor_animation.reset();
     }
 
     void Cursor::set(AnimationPtr const & anim)
     {
         assert(anim);
 
-        clearHotspot();
         m_cursor_animation = anim;
-        m_cursor_type      = CURSOR_ANIMATION;
+        m_cursor_image.reset();
+        m_cursor_type = CURSOR_ANIMATION;
+        m_cursor_id   = NC_ARROW;
+        m_animtime    = m_timemanager->now64();
 
-        if (m_native_image_cursor_enabled) {
-            if (!setNativeImageCursor(anim->getFrameByTimestamp64(0))) {
-                return;
-            }
+        clearHotspot();
+        refreshNativeCursor();
+
+        if (m_rendering_mode == CURSOR_BACKEND_NATIVE) {
             if (!SDL_CursorVisible()) {
                 SDL_PumpEvents();
             }
         } else if (SDL_CursorVisible()) {
             SDL_PumpEvents();
         }
-        m_animtime = m_timemanager->now64();
-
-        m_cursor_id = NC_ARROW;
-        m_cursor_image.reset();
     }
 
     void Cursor::set(ImagePtr const & image, int32_t hotspot_x, int32_t hotspot_y)
@@ -134,10 +134,25 @@ namespace FIFE
         // Validate before touching any state so an invalid hotspot leaves the cursor unchanged.
         validateHotspot(image, hotspot_x, hotspot_y);
 
-        set(image);
+        m_cursor_image = image;
+        m_cursor_animation.reset();
+        m_cursor_type = CURSOR_IMAGE;
+        m_cursor_id   = NC_ARROW;
+
         m_hotspot_x   = hotspot_x;
         m_hotspot_y   = hotspot_y;
         m_has_hotspot = true;
+
+        invalidateNativeCursorImage();
+        refreshNativeCursor();
+
+        if (m_rendering_mode == CURSOR_BACKEND_NATIVE) {
+            if (!SDL_CursorVisible()) {
+                SDL_PumpEvents();
+            }
+        } else if (SDL_CursorVisible()) {
+            SDL_PumpEvents();
+        }
     }
 
     void Cursor::set(AnimationPtr const & anim, int32_t hotspot_x, int32_t hotspot_y)
@@ -147,10 +162,26 @@ namespace FIFE
         // Validate before touching any state so an invalid hotspot leaves the cursor unchanged.
         validateHotspot(anim, hotspot_x, hotspot_y);
 
-        set(anim);
+        m_cursor_animation = anim;
+        m_cursor_image.reset();
+        m_cursor_type = CURSOR_ANIMATION;
+        m_cursor_id   = NC_ARROW;
+        m_animtime    = m_timemanager->now64();
+
         m_hotspot_x   = hotspot_x;
         m_hotspot_y   = hotspot_y;
         m_has_hotspot = true;
+
+        invalidateNativeCursorImage();
+        refreshNativeCursor();
+
+        if (m_rendering_mode == CURSOR_BACKEND_NATIVE) {
+            if (!SDL_CursorVisible()) {
+                SDL_PumpEvents();
+            }
+        } else if (SDL_CursorVisible()) {
+            SDL_PumpEvents();
+        }
     }
 
     void Cursor::setHotspot(int32_t x, int32_t y)
@@ -164,6 +195,9 @@ namespace FIFE
         m_hotspot_x   = x;
         m_hotspot_y   = y;
         m_has_hotspot = true;
+
+        invalidateNativeCursorImage();
+        refreshNativeCursor();
     }
 
     void Cursor::clearHotspot()
@@ -171,6 +205,29 @@ namespace FIFE
         m_hotspot_x   = 0;
         m_hotspot_y   = 0;
         m_has_hotspot = false;
+
+        invalidateNativeCursorImage();
+        updateRenderingMode();
+    }
+
+    void Cursor::setScale(float scale)
+    {
+        m_scale = std::clamp(scale, 0.5F, 4.0F);
+
+        // setScale() is the single place where scale-dependent asset choice could
+        // hook in later (for example multi-resolution cursor variants).
+        invalidateNativeCursorImage();
+        refreshNativeCursor();
+    }
+
+    float Cursor::getScale() const
+    {
+        return m_scale;
+    }
+
+    CursorBackend Cursor::getRenderingMode() const
+    {
+        return m_rendering_mode;
     }
 
     bool Cursor::hasHotspot() const
@@ -220,6 +277,56 @@ namespace FIFE
             return m_cursor_animation->getFrameByTimestamp64(animtime);
         }
         return nullptr;
+    }
+
+    bool Cursor::isMultiFrameAnimation() const
+    {
+        return m_cursor_type == CURSOR_ANIMATION && m_cursor_animation && m_cursor_animation->getFrameCount() > 1;
+    }
+
+    void Cursor::updateRenderingMode()
+    {
+        bool native = false;
+        if (m_cursor_type == CURSOR_NATIVE) {
+            native = true;
+        } else if (
+            m_native_image_cursor_enabled && !isMultiFrameAnimation() &&
+            (m_cursor_type == CURSOR_IMAGE || m_cursor_type == CURSOR_ANIMATION)) {
+            native = true;
+        }
+        m_rendering_mode = native ? CURSOR_BACKEND_NATIVE : CURSOR_BACKEND_SOFTWARE;
+    }
+
+    void Cursor::invalidateNativeCursorImage()
+    {
+        m_native_cursor_image.reset();
+    }
+
+    void Cursor::refreshNativeCursor()
+    {
+        updateRenderingMode();
+        if (m_rendering_mode != CURSOR_BACKEND_NATIVE || m_cursor_type == CURSOR_NATIVE) {
+            return;
+        }
+
+        ImagePtr const image = getCurrentImage();
+        if (image) {
+            setNativeImageCursor(image);
+        }
+        updateRenderingMode();
+    }
+
+    bool Cursor::_installNativeCursor(SDL_Cursor* cursor)
+    {
+        if (cursor == nullptr) {
+            return false;
+        }
+        if (!SDL_SetCursor(cursor)) {
+            SDL_DestroyCursor(cursor);
+            return false;
+        }
+        m_native_cursor.reset(cursor);
+        return true;
     }
 
     void Cursor::validateHotspot(ImagePtr const & image, int32_t x, int32_t y) const
@@ -317,9 +424,8 @@ namespace FIFE
 
     void Cursor::invalidate()
     {
-        if (m_native_cursor != nullptr) {
-            SDL_DestroyCursor(m_native_cursor);
-            m_native_cursor = nullptr;
+        if (m_native_cursor) {
+            m_native_cursor.reset();
             m_native_cursor_image.reset();
 
             m_invalidated = true;
@@ -332,11 +438,9 @@ namespace FIFE
             if (m_cursor_type == CURSOR_NATIVE) {
                 set(m_cursor_id);
             } else if (m_native_image_cursor_enabled) {
-                if (m_cursor_type == CURSOR_IMAGE) {
-                    set(m_cursor_image);
-                } else if (m_cursor_type == CURSOR_ANIMATION) {
-                    set(m_cursor_animation);
-                }
+                // Rebuild preserving the current hotspot and scale.
+                invalidateNativeCursorImage();
+                refreshNativeCursor();
             }
 
             m_invalidated = false;
@@ -389,18 +493,24 @@ namespace FIFE
         }
 
         if (img2) {
-            if (m_native_image_cursor_enabled) {
+            if (m_rendering_mode == CURSOR_BACKEND_NATIVE) {
                 setNativeImageCursor(img2);
             } else {
-                uint32_t const cursorWidth  = img2->getWidth();
-                uint32_t const cursorHeight = img2->getHeight();
-                assert(cursorWidth <= static_cast<uint32_t>(std::numeric_limits<int32_t>::max()));
-                assert(cursorHeight <= static_cast<uint32_t>(std::numeric_limits<int32_t>::max()));
-                Rect const area(
-                    m_mx + img2->getXShift(),
-                    m_my + img2->getYShift(),
-                    static_cast<int32_t>(cursorWidth),
-                    static_cast<int32_t>(cursorHeight));
+                int32_t hotspot_x = 0;
+                int32_t hotspot_y = 0;
+                getEffectiveHotspot(&hotspot_x, &hotspot_y);
+
+                // Scale is screen-space only: the hotspot stays in image pixels and is
+                // multiplied here, at draw time. Destination-rect scaling keeps the
+                // engine's nearest-filtering setting for pixel-art cursors.
+                int32_t const cursorWidth =
+                    std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(img2->getWidth()) * m_scale)));
+                int32_t const cursorHeight =
+                    std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(img2->getHeight()) * m_scale)));
+                int32_t const offsetX = static_cast<int32_t>(std::floor(static_cast<float>(hotspot_x) * m_scale));
+                int32_t const offsetY = static_cast<int32_t>(std::floor(static_cast<float>(hotspot_y) * m_scale));
+
+                Rect const area(m_mx - offsetX, m_my - offsetY, cursorWidth, cursorHeight);
                 m_renderbackend->pushClipArea(area, false);
                 img2->render(area);
                 m_renderbackend->renderVertexArrays();
@@ -445,26 +555,19 @@ namespace FIFE
     {
         cursor_id          = getNativeId(cursor_id);
         SDL_Cursor* cursor = SDL_CreateSystemCursor(static_cast<SDL_SystemCursor>(cursor_id));
-        if (cursor == nullptr) {
+        if (!_installNativeCursor(cursor)) {
             // FL_WARN(_log(), "No cursor matching cursor_id was found.");
             return;
         }
-        SDL_SetCursor(cursor);
-        if (m_native_cursor != nullptr) {
-            SDL_DestroyCursor(m_native_cursor);
-        }
-        m_native_cursor = cursor;
     }
 
     bool Cursor::setNativeImageCursor(ImagePtr const & image)
     {
         if (image == m_native_cursor_image) {
-            // we're already using this image
+            // we're already using this image at this hotspot and scale
             return true;
         }
-        if (image->getState() == IResource::RES_NOT_LOADED) {
-            image->load();
-        }
+        ensureLoaded(image);
 
         // SDL only accepts whole surfaces here so if this image uses a shared surface
         // we need to prepare a temporary surface with just the relevant part
@@ -474,26 +577,56 @@ namespace FIFE
             temp_image->copySubimage(0, 0, image);
         }
 
-        SDL_Cursor* cursor = SDL_CreateColorCursor(temp_image->getSurface(), -image->getXShift(), -image->getYShift());
-        if (cursor == nullptr) {
-            // FL_WARN(
-            // _log(), std::format("SDL_CreateColorCursor: \"{}\". Falling back to software cursor.", SDL_GetError()));
-            if (image->isSharedImage()) {
-                ImageManager::instance()->remove(temp_image);
+        SDL_Surface* source        = temp_image->getSurface();
+        SDL_Surface* scaled        = nullptr;
+        SDL_Surface* cursorSurface = source;
+        if (m_scale != 1.0F) {
+            int const width  = std::max(1, static_cast<int>(std::lround(static_cast<float>(source->w) * m_scale)));
+            int const height = std::max(1, static_cast<int>(std::lround(static_cast<float>(source->h) * m_scale)));
+            scaled           = SDL_CreateSurface(width, height, source->format);
+            if (scaled != nullptr) {
+                SDL_SetSurfaceBlendMode(scaled, SDL_BLENDMODE_NONE);
+                if (SDL_BlitSurfaceScaled(source, nullptr, scaled, nullptr, SDL_SCALEMODE_NEAREST)) {
+                    cursorSurface = scaled;
+                } else {
+                    SDL_DestroySurface(scaled);
+                    scaled = nullptr;
+                }
             }
-            setNativeImageCursorEnabled(false);
-            return false;
+            if (scaled == nullptr) {
+                // Could not build the scaled surface; keep the software path so the
+                // cursor is still drawn at the requested scale.
+                if (image->isSharedImage()) {
+                    ImageManager::instance()->remove(temp_image);
+                }
+                m_native_image_cursor_enabled = false;
+                updateRenderingMode();
+                return false;
+            }
         }
-        SDL_SetCursor(cursor);
-        m_native_cursor_image = image;
 
+        int32_t hotspot_x = 0;
+        int32_t hotspot_y = 0;
+        getEffectiveHotspot(&hotspot_x, &hotspot_y);
+        int const native_hotspot_x = static_cast<int>(std::floor(static_cast<float>(hotspot_x) * m_scale));
+        int const native_hotspot_y = static_cast<int>(std::floor(static_cast<float>(hotspot_y) * m_scale));
+
+        SDL_Cursor* cursor = SDL_CreateColorCursor(cursorSurface, native_hotspot_x, native_hotspot_y);
+        if (scaled != nullptr) {
+            SDL_DestroySurface(scaled);
+        }
         if (image->isSharedImage()) {
             ImageManager::instance()->remove(temp_image);
         }
-        if (m_native_cursor != nullptr) {
-            SDL_DestroyCursor(m_native_cursor);
+        if (!_installNativeCursor(cursor)) {
+            // FL_WARN(
+            // _log(), std::format("SDL_CreateColorCursor: \"{}\". Falling back to software cursor.", SDL_GetError()));
+            m_native_image_cursor_enabled = false;
+            updateRenderingMode();
+            return false;
         }
-        m_native_cursor = cursor;
+        m_native_cursor_image = image;
+        updateRenderingMode();
         return true;
     }
 
@@ -501,11 +634,8 @@ namespace FIFE
     {
         if (m_native_image_cursor_enabled != native_image_cursor_enabled) {
             m_native_image_cursor_enabled = native_image_cursor_enabled;
-            if (m_cursor_type == CURSOR_IMAGE) {
-                set(m_cursor_image);
-            } else if (m_cursor_type == CURSOR_ANIMATION) {
-                set(m_cursor_animation);
-            }
+            invalidateNativeCursorImage();
+            refreshNativeCursor();
         }
     }
 

@@ -9,13 +9,13 @@
 
 // Standard C++ library includes
 #include <cstdint>
+#include <memory>
 // 3rd party library includes
+#include <SDL3/SDL.h>
 
 // FIFE includes
 
 #include "animation.h"
-
-struct SDL_Cursor;
 
 namespace FIFE
 {
@@ -34,6 +34,13 @@ namespace FIFE
         CURSOR_NATIVE,
         CURSOR_IMAGE,
         CURSOR_ANIMATION
+    };
+
+    /** How the current cursor is rendered to the screen. */
+    enum CursorBackend : uint8_t
+    {
+        CURSOR_BACKEND_NATIVE,
+        CURSOR_BACKEND_SOFTWARE
     };
 
     enum NativeCursor
@@ -235,6 +242,18 @@ namespace FIFE
              */
             bool isNativeImageCursorEnabled() const;
 
+            /** Sets the cursor scale factor. The value is clamped to [0.5, 4.0].
+             * The scale is screen-space only: it is independent of camera zoom and
+             * GUI/DPI scale, and the hotspot stays in image pixels.
+             */
+            void setScale(float scale);
+
+            /** Returns the current cursor scale factor. */
+            float getScale() const;
+
+            /** Returns how the current cursor is rendered (native or software). */
+            CursorBackend getRenderingMode() const;
+
         protected:
             /** Sets the cursor to a native type.
              * @param cursor_id One of the values in NativeCursor
@@ -266,11 +285,30 @@ namespace FIFE
             /** Validates a hotspot against the smallest frame of an animation. */
             void validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y) const;
 
+            /** Returns true when the current cursor is a multi-frame animation.
+             * Multi-frame animations always render in software.
+             */
+            bool isMultiFrameAnimation() const;
+
+            /** Recomputes the derived rendering mode from the current state. */
+            void updateRenderingMode();
+
+            /** Drops the cached native cursor source image so the next install rebuilds it. */
+            void invalidateNativeCursorImage();
+
+            /** Reinstalls the native cursor for the current image/hotspot/scale when
+             * native rendering is possible; otherwise leaves the software path active.
+             */
+            void refreshNativeCursor();
+
+            /** Installs a newly created SDL cursor and takes ownership of it. */
+            bool _installNativeCursor(SDL_Cursor* cursor);
+
             uint32_t m_cursor_id;
             MouseCursorType m_cursor_type;
             MouseCursorType m_drag_type;
 
-            SDL_Cursor* m_native_cursor;
+            std::unique_ptr<SDL_Cursor, decltype(&SDL_DestroyCursor)> m_native_cursor;
 
             ImagePtr m_cursor_image;
             ImagePtr m_cursor_drag_image;
@@ -294,6 +332,8 @@ namespace FIFE
 
             bool m_invalidated;
             bool m_native_image_cursor_enabled;
+            float m_scale;
+            CursorBackend m_rendering_mode;
             ImagePtr m_native_cursor_image;
     };
 

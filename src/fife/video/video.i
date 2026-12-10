@@ -236,6 +236,11 @@ namespace FIFE {
 		CURSOR_ANIMATION
 	};
 
+	enum CursorBackend {
+		CURSOR_BACKEND_NATIVE,
+		CURSOR_BACKEND_SOFTWARE
+	};
+
 	enum NativeCursor {
 		NC_ARROW = 1000000,
 		NC_IBEAM,
@@ -299,6 +304,9 @@ namespace FIFE {
 		void getPosition(int32_t* x, int32_t* y);
 		void setNativeImageCursorEnabled(bool native_image_cursor_enabled);
 		bool isNativeImageCursorEnabled() const;
+		void setScale(float scale);
+		float getScale() const;
+		CursorBackend getRenderingMode() const;
 
 	private:
 		Cursor();

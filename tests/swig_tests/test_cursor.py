@@ -10,6 +10,15 @@ def _load_cursor_image(engine):
     return engine.getImageManager().load("tests/data/crate/full_s_000.png")
 
 
+def _make_animation(engine, name, image_paths, frame_delay=100):
+    engine.getModel()
+    img_mgr = engine.getImageManager()
+    anim = engine.getAnimationManager().create(name)
+    for path in image_paths:
+        anim.addFrame(img_mgr.load(path), frame_delay)
+    return anim
+
+
 def test_hotspot_explicit_wins_over_image_shifts(engine):
     image = _load_cursor_image(engine)
     image.setXShift(0)
@@ -59,6 +68,65 @@ def test_cursor_id_tracks_system_cursor(engine):
     cursor = engine.getCursor()
     cursor.set(fife.NC_CROSS)
     assert cursor.getId() == fife.NC_CROSS
+
+
+def test_scale_is_clamped(engine):
+    cursor = engine.getCursor()
+    cursor.setScale(9.0)
+    assert cursor.getScale() == 4.0
+    cursor.setScale(0.1)
+    assert cursor.getScale() == 0.5
+
+
+def test_hotspot_unchanged_by_scale(engine):
+    image = _load_cursor_image(engine)
+    cursor = engine.getCursor()
+    cursor.set(image, 3, 4)
+    cursor.setScale(2.0)
+    assert cursor.getEffectiveHotspot() == (3, 4)
+
+
+def test_animation_forces_software_backend(engine):
+    anim = _make_animation(
+        engine,
+        "cursor_anim_software",
+        ["tests/data/crate/full_s_000.png", "tests/data/crate/full_s_0001.png"],
+    )
+    cursor = engine.getCursor()
+    cursor.setNativeImageCursorEnabled(True)
+    cursor.set(anim, 1, 1)
+    assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_SOFTWARE
+
+
+def test_fallback_keeps_hotspot_and_scale(engine):
+    image = _load_cursor_image(engine)
+    cursor = engine.getCursor()
+    cursor.setNativeImageCursorEnabled(False)
+    cursor.set(image, 3, 4)
+    cursor.setScale(2.0)
+    assert cursor.getEffectiveHotspot() == (3, 4)
+    assert cursor.getScale() == 2.0
+    assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_SOFTWARE
+
+
+def test_hotspot_validated_against_smallest_animation_frame(engine):
+    anim = _make_animation(
+        engine,
+        "cursor_anim_variants",
+        [
+            "tests/data/cursor_variants/cursor.png",
+            "tests/data/cursor_variants/cursor@2x.png",
+        ],
+    )
+    assert anim.getFrameCount() == 2
+    assert [anim.getFrame(i).getWidth() for i in range(anim.getFrameCount())] == [8, 16]
+
+    cursor = engine.getCursor()
+    cursor.set(anim, 7, 7)
+    assert cursor.getEffectiveHotspot() == (7, 7)
+
+    with pytest.raises(fife.InvalidArgument):
+        cursor.set(anim, 8, 8)
 
 
 def test_animated_cursor(engine):
