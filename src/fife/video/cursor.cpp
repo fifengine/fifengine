@@ -10,6 +10,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <string>
 
 // 3rd party library includes
 #include <SDL3/SDL.h>
@@ -23,8 +24,8 @@
 #include "util/structures/rect.h"
 #include "util/time/sdltimecompat.h"
 #include "util/time/timemanager.h"
-#include "video/imagemanager.h"
 #include "vfs/vfs.h"
+#include "video/imagemanager.h"
 
 namespace FIFE
 {
@@ -55,7 +56,7 @@ namespace FIFE
                 return base;
             }
             // The suffix goes before the extension: cursor.png -> cursor@2x.png.
-            std::string const suffix = std::format("@{}x", static_cast<int>(factor));
+            std::string const suffix           = std::format("@{}x", static_cast<int>(factor));
             std::string::size_type const slash = base.find_last_of("/\\");
             std::string::size_type const dot   = base.find_last_of('.');
             if (dot != std::string::npos && (slash == std::string::npos || dot > slash)) {
@@ -104,8 +105,8 @@ namespace FIFE
 
     void Cursor::set(uint32_t cursor_id)
     {
-        m_cursor_type        = CURSOR_NATIVE;
-        m_cursor_id          = cursor_id;
+        m_cursor_type = CURSOR_NATIVE;
+        m_cursor_id   = cursor_id;
         m_cursor_name.clear();
         m_variant_base_image.reset();
         m_image_scale_factor = 1.0F;
@@ -786,8 +787,10 @@ namespace FIFE
             }
         }
 
-        int const native_hotspot_x = static_cast<int>(std::floor(static_cast<float>(getRenderHotspotX()) * renderScale));
-        int const native_hotspot_y = static_cast<int>(std::floor(static_cast<float>(getRenderHotspotY()) * renderScale));
+        int const native_hotspot_x =
+            static_cast<int>(std::floor(static_cast<float>(getRenderHotspotX()) * renderScale));
+        int const native_hotspot_y =
+            static_cast<int>(std::floor(static_cast<float>(getRenderHotspotY()) * renderScale));
 
         SDL_Cursor* cursor = SDL_CreateColorCursor(cursorSurface, native_hotspot_x, native_hotspot_y);
         if (scaled != nullptr) {
@@ -803,7 +806,7 @@ namespace FIFE
             updateRenderingMode();
             return false;
         }
-        m_native_cursor_image = image;
+        m_native_cursor_image        = image;
         m_native_image_cursor_active = true;
         updateRenderingMode();
         return true;
