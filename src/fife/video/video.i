@@ -307,6 +307,7 @@ namespace FIFE {
 		void setScale(float scale);
 		float getScale() const;
 		CursorBackend getRenderingMode() const;
+		bool isNativeImageCursorActive() const;
 
 	private:
 		Cursor();

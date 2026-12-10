@@ -231,6 +231,11 @@ namespace FIFE
         return m_rendering_mode;
     }
 
+    bool Cursor::isNativeImageCursorActive() const
+    {
+        return m_native_image_cursor_active;
+    }
+
     bool Cursor::hasHotspot() const
     {
         return m_has_hotspot;
@@ -319,8 +324,9 @@ namespace FIFE
         }
 
         if (m_native_image_cursor_active) {
-            // Leaving native image rendering: restore the default system cursor so a
-            // stale image cursor is not left visible above the software-drawn cursor.
+            // Leaving native image rendering: release the image cursor and restore the
+            // default system cursor so it is not left visible above the software cursor.
+            m_native_image_cursor_active = false;
             m_native_cursor_image.reset();
             setNativeCursor(NC_ARROW);
         }

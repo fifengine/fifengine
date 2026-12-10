@@ -254,6 +254,12 @@ namespace FIFE
             /** Returns how the current cursor is rendered (native or software). */
             CursorBackend getRenderingMode() const;
 
+            /** Returns whether an image cursor is currently installed natively.
+             * False while the cursor is drawn in software, and true again after the
+             * native image cursor has been reinstalled.
+             */
+            bool isNativeImageCursorActive() const;
+
         protected:
             /** Sets the cursor to a native type.
              * @param cursor_id One of the values in NativeCursor

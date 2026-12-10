@@ -121,17 +121,20 @@ def test_native_backend_transition_clears_and_reinstalls_cursor(engine):
 
     cursor.set(image, 3, 4)
     assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_NATIVE
+    assert cursor.isNativeImageCursorActive() is True
     assert cursor.getEffectiveHotspot() == (3, 4)
 
     # A multi-frame animation switches to software rendering; the native image
     # cursor is released and native support stays enabled for later images.
     cursor.set(anim, 1, 1)
     assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_SOFTWARE
+    assert cursor.isNativeImageCursorActive() is False
     assert cursor.isNativeImageCursorEnabled() is True
 
     # Returning to a single image reinstall the native cursor path.
     cursor.set(image, 3, 4)
     assert cursor.getRenderingMode() == fife.CURSOR_BACKEND_NATIVE
+    assert cursor.isNativeImageCursorActive() is True
     assert cursor.getEffectiveHotspot() == (3, 4)
 
 
