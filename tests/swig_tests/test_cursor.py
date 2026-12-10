@@ -176,6 +176,45 @@ def test_hotspot_validated_against_smallest_animation_frame(engine):
         cursor.set(anim, 8, 8)
 
 
+# Multi-resolution variants change only the source resolution: with variant
+# factor f, the render scale is scale / f, so the final on-screen size is
+# base_size * scale (never base_size * scale * f). The public hotspot getters
+# always report base-image pixels; the factor is applied internally when
+# rendering.
+def test_variant_reprobed_on_scale_change(engine):
+    cursor = engine.getCursor()
+    cursor.setScale(1.0)
+    cursor.set("tests/data/cursor_variants/cursor.png", 1, 1)
+    assert cursor.getImageScaleFactor() == 1.0
+    assert cursor.getImage().getWidth() == 8
+
+    cursor.setScale(1.5)
+    assert cursor.getImageScaleFactor() == 2.0
+    assert cursor.getImage().getWidth() == 16
+    assert cursor.getEffectiveHotspot() == (1, 1)
+
+
+def test_scale_beyond_variants_uses_best(engine):
+    cursor = engine.getCursor()
+    cursor.set("tests/data/cursor_variants/cursor.png", 1, 1)
+    cursor.setScale(4.0)
+    # Only @2x exists, so the best available factor is 2 and the remaining
+    # 4.0 / 2.0 is applied as the render scale.
+    assert cursor.getImageScaleFactor() == 2.0
+    assert cursor.getEffectiveHotspot() == (1, 1)
+
+
+def test_plain_set_forgets_variant_name(engine):
+    cursor = engine.getCursor()
+    cursor.set("tests/data/cursor_variants/cursor.png", 1, 1)
+    cursor.setScale(1.5)
+    assert cursor.getImageScaleFactor() == 2.0
+
+    cursor.set(_load_cursor_image(engine), 1, 1)
+    cursor.setScale(3.0)
+    assert cursor.getImageScaleFactor() == 1.0
+
+
 def test_animated_cursor(engine):
     engine.getModel()
     img_mgr = engine.getImageManager()

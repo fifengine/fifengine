@@ -10,6 +10,7 @@
 // Standard C++ library includes
 #include <cstdint>
 #include <memory>
+#include <string>
 // 3rd party library includes
 #include <SDL3/SDL.h>
 
@@ -106,6 +107,22 @@ namespace FIFE
              */
             void set(ImagePtr const & image, int32_t hotspot_x, int32_t hotspot_y);
 
+            /** Sets the current mouse cursor to the image resource with the given
+             * name and its hotspot atomically.
+             *
+             * Multi-resolution variants are resolved from the base name with the
+             * `@2x`/`@3x` suffix convention. The hotspot is always expressed in
+             * base-image pixels; the variant factor is applied internally, and the
+             * render scale becomes scale / factor so the on-screen size stays
+             * base_size * scale.
+             *
+             * @param name Name of the base image resource
+             * @param hotspot_x X coordinate of the hotspot, in base-image pixels
+             * @param hotspot_y Y coordinate of the hotspot, in base-image pixels
+             * @throws InvalidArgument if the hotspot lies outside the base image
+             */
+            void set(std::string const & name, int32_t hotspot_x, int32_t hotspot_y);
+
             /** Sets the current mouse cursor type to animation and its hotspot atomically.
              * The hotspot is validated against the smallest animation frame.
              * @param anim AnimationPtr to a loaded animation used for the cursor
@@ -134,6 +151,8 @@ namespace FIFE
 
             /** Returns the effective hotspot: the explicit one if set, otherwise the
              * legacy fallback (-xshift, -yshift) of the current image.
+             * The result is always in base-image pixels, even when a
+             * multi-resolution variant is loaded internally.
              */
             void getEffectiveHotspot(int32_t* x, int32_t* y) const;
 
@@ -251,6 +270,11 @@ namespace FIFE
             /** Returns the current cursor scale factor. */
             float getScale() const;
 
+            /** Returns the resolution factor of the currently selected image
+             * variant (1.0 for the base image, 2.0 for `@2x`, ...).
+             */
+            float getImageScaleFactor() const;
+
             /** Returns how the current cursor is rendered (native or software). */
             CursorBackend getRenderingMode() const;
 
@@ -299,6 +323,22 @@ namespace FIFE
             /** Recomputes the derived rendering mode from the current state. */
             void updateRenderingMode();
 
+            /** Re-probes the remembered base name for the best variant at the
+             * current scale and updates the cursor image and image scale factor.
+             */
+            void applyNamedCursorVariant();
+
+            /** Returns the hotspot in the coordinate space of the loaded image,
+             * i.e. the public base-image hotspot multiplied by the variant factor.
+             */
+            int32_t getRenderHotspotX() const;
+            int32_t getRenderHotspotY() const;
+
+            /** Returns the scale applied to the loaded image so that the on-screen
+             * size stays base_size * scale regardless of the variant factor.
+             */
+            float getRenderScale() const;
+
             /** Drops the cached native cursor source image so the next install rebuilds it. */
             void invalidateNativeCursorImage();
 
@@ -339,6 +379,8 @@ namespace FIFE
             bool m_invalidated;
             bool m_native_image_cursor_enabled;
             float m_scale;
+            float m_image_scale_factor;
+            std::string m_cursor_name;
             CursorBackend m_rendering_mode;
             bool m_native_image_cursor_active;
             ImagePtr m_native_cursor_image;

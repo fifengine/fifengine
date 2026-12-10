@@ -24,6 +24,7 @@
 #include "util/time/sdltimecompat.h"
 #include "util/time/timemanager.h"
 #include "video/imagemanager.h"
+#include "vfs/vfs.h"
 
 namespace FIFE
 {
@@ -40,6 +41,37 @@ namespace FIFE
             if (image && image->getState() == IResource::RES_NOT_LOADED) {
                 image->load();
             }
+        }
+
+        // Multi-resolution cursor variants use a `@2x`/`@3x` suffix on the base
+        // image name. The factor is a resolution multiplier, not an additional
+        // scale: the on-screen size is always base_size * scale and the factor
+        // only selects a sharper source image.
+        constexpr float kCursorVariantFactors[] = {1.0F, 2.0F, 3.0F};
+
+        std::string cursorVariantName(std::string const & base, float factor)
+        {
+            if (factor == 1.0F) {
+                return base;
+            }
+            // The suffix goes before the extension: cursor.png -> cursor@2x.png.
+            std::string const suffix = std::format("@{}x", static_cast<int>(factor));
+            std::string::size_type const slash = base.find_last_of("/\\");
+            std::string::size_type const dot   = base.find_last_of('.');
+            if (dot != std::string::npos && (slash == std::string::npos || dot > slash)) {
+                return base.substr(0, dot) + suffix + base.substr(dot);
+            }
+            return base + suffix;
+        }
+
+        bool cursorImageSourceExists(std::string const & name)
+        {
+            if (ImageManager::instance()->exists(name)) {
+                return true;
+            }
+            // ImageManager::exists() only knows about resources already loaded
+            // into the pool, so also consult the VFS for files on disk.
+            return DynamicSingleton<VFS>::exists() && VFS::instance()->exists(name);
         }
     } // namespace
 
@@ -62,6 +94,7 @@ namespace FIFE
         m_invalidated(false),
         m_native_image_cursor_enabled(false),
         m_scale(1.0F),
+        m_image_scale_factor(1.0F),
         m_rendering_mode(CURSOR_BACKEND_NATIVE),
         m_native_image_cursor_active(false)
     {
@@ -71,8 +104,10 @@ namespace FIFE
 
     void Cursor::set(uint32_t cursor_id)
     {
-        m_cursor_type = CURSOR_NATIVE;
-        m_cursor_id   = cursor_id;
+        m_cursor_type        = CURSOR_NATIVE;
+        m_cursor_id          = cursor_id;
+        m_cursor_name.clear();
+        m_image_scale_factor = 1.0F;
 
         if (!SDL_CursorVisible()) {
             SDL_PumpEvents();
@@ -93,6 +128,8 @@ namespace FIFE
         m_cursor_animation.reset();
         m_cursor_type = CURSOR_IMAGE;
         m_cursor_id   = NC_ARROW;
+        m_cursor_name.clear();
+        m_image_scale_factor = 1.0F;
 
         clearHotspot();
         refreshNativeCursor();
@@ -115,6 +152,8 @@ namespace FIFE
         m_cursor_type = CURSOR_ANIMATION;
         m_cursor_id   = NC_ARROW;
         m_animtime    = m_timemanager->now64();
+        m_cursor_name.clear();
+        m_image_scale_factor = 1.0F;
 
         clearHotspot();
         refreshNativeCursor();
@@ -139,6 +178,8 @@ namespace FIFE
         m_cursor_animation.reset();
         m_cursor_type = CURSOR_IMAGE;
         m_cursor_id   = NC_ARROW;
+        m_cursor_name.clear();
+        m_image_scale_factor = 1.0F;
 
         m_hotspot_x   = hotspot_x;
         m_hotspot_y   = hotspot_y;
@@ -168,11 +209,44 @@ namespace FIFE
         m_cursor_type = CURSOR_ANIMATION;
         m_cursor_id   = NC_ARROW;
         m_animtime    = m_timemanager->now64();
+        m_cursor_name.clear();
+        m_image_scale_factor = 1.0F;
 
         m_hotspot_x   = hotspot_x;
         m_hotspot_y   = hotspot_y;
         m_has_hotspot = true;
 
+        invalidateNativeCursorImage();
+        refreshNativeCursor();
+
+        if (m_rendering_mode == CURSOR_BACKEND_NATIVE) {
+            if (!SDL_CursorVisible()) {
+                SDL_PumpEvents();
+            }
+        } else if (SDL_CursorVisible()) {
+            SDL_PumpEvents();
+        }
+    }
+
+    void Cursor::set(std::string const & name, int32_t hotspot_x, int32_t hotspot_y)
+    {
+        // Load the base image first: the public hotspot is always validated in
+        // base-image coordinates, independently of the variant chosen later.
+        ImagePtr const base = ImageManager::instance()->load(name);
+        validateHotspot(base, hotspot_x, hotspot_y);
+
+        m_cursor_name = name;
+        m_cursor_animation.reset();
+        m_cursor_type = CURSOR_IMAGE;
+        m_cursor_id   = NC_ARROW;
+
+        // Keep the base-image hotspot. applyNamedCursorVariant() multiplies it by
+        // the variant factor internally when rendering.
+        m_hotspot_x   = hotspot_x;
+        m_hotspot_y   = hotspot_y;
+        m_has_hotspot = true;
+
+        applyNamedCursorVariant();
         invalidateNativeCursorImage();
         refreshNativeCursor();
 
@@ -215,8 +289,10 @@ namespace FIFE
     {
         m_scale = std::clamp(scale, 0.5F, 4.0F);
 
-        // setScale() is the single place where scale-dependent asset choice could
-        // hook in later (for example multi-resolution cursor variants).
+        // Re-probe the remembered variant name. The public hotspot stays in
+        // base-image coordinates; the variant factor is applied internally.
+        applyNamedCursorVariant();
+
         invalidateNativeCursorImage();
         refreshNativeCursor();
     }
@@ -224,6 +300,64 @@ namespace FIFE
     float Cursor::getScale() const
     {
         return m_scale;
+    }
+
+    float Cursor::getImageScaleFactor() const
+    {
+        return m_image_scale_factor;
+    }
+
+    void Cursor::applyNamedCursorVariant()
+    {
+        if (m_cursor_name.empty()) {
+            m_image_scale_factor = 1.0F;
+            return;
+        }
+
+        // Pick the smallest available variant whose resolution covers the
+        // requested scale; if the scale exceeds every variant, keep the best
+        // available one and let the render scale absorb the remainder.
+        float factor       = 1.0F;
+        std::string chosen = m_cursor_name;
+        for (float const candidate : kCursorVariantFactors) {
+            std::string const candidate_name = cursorVariantName(m_cursor_name, candidate);
+            if (!cursorImageSourceExists(candidate_name)) {
+                continue;
+            }
+            factor = candidate;
+            chosen = candidate_name;
+            if (candidate >= m_scale) {
+                break;
+            }
+        }
+
+        m_image_scale_factor = factor;
+        m_cursor_image       = ImageManager::instance()->load(chosen);
+    }
+
+    float Cursor::getRenderScale() const
+    {
+        // The loaded image is already `factor` times larger than the base, so
+        // scale it by scale / factor: on-screen size is base_size * scale.
+        return m_scale / m_image_scale_factor;
+    }
+
+    int32_t Cursor::getRenderHotspotX() const
+    {
+        int32_t x = 0;
+        int32_t y = 0;
+        getEffectiveHotspot(&x, &y);
+        // The hotspot is public in base-image pixels; the loaded variant needs it
+        // in its own (larger) pixel space.
+        return static_cast<int32_t>(std::lround(static_cast<float>(x) * m_image_scale_factor));
+    }
+
+    int32_t Cursor::getRenderHotspotY() const
+    {
+        int32_t x = 0;
+        int32_t y = 0;
+        getEffectiveHotspot(&x, &y);
+        return static_cast<int32_t>(std::lround(static_cast<float>(y) * m_image_scale_factor));
     }
 
     CursorBackend Cursor::getRenderingMode() const
@@ -519,19 +653,20 @@ namespace FIFE
             if (m_rendering_mode == CURSOR_BACKEND_NATIVE) {
                 setNativeImageCursor(img2);
             } else {
-                int32_t hotspot_x = 0;
-                int32_t hotspot_y = 0;
-                getEffectiveHotspot(&hotspot_x, &hotspot_y);
-
-                // Scale is screen-space only: the hotspot stays in image pixels and is
-                // multiplied here, at draw time. Destination-rect scaling keeps the
-                // engine's nearest-filtering setting for pixel-art cursors.
+                // Scale is screen-space only. getRenderScale() already divides out
+                // the variant factor, so the destination size is base_size * scale,
+                // and the render hotspot is the base hotspot in variant pixels.
+                // Destination-rect scaling keeps the engine's nearest-filtering
+                // setting for pixel-art cursors.
+                float const renderScale = getRenderScale();
                 int32_t const cursorWidth =
-                    std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(img2->getWidth()) * m_scale)));
+                    std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(img2->getWidth()) * renderScale)));
                 int32_t const cursorHeight =
-                    std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(img2->getHeight()) * m_scale)));
-                int32_t const offsetX = static_cast<int32_t>(std::floor(static_cast<float>(hotspot_x) * m_scale));
-                int32_t const offsetY = static_cast<int32_t>(std::floor(static_cast<float>(hotspot_y) * m_scale));
+                    std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(img2->getHeight()) * renderScale)));
+                int32_t const offsetX =
+                    static_cast<int32_t>(std::floor(static_cast<float>(getRenderHotspotX()) * renderScale));
+                int32_t const offsetY =
+                    static_cast<int32_t>(std::floor(static_cast<float>(getRenderHotspotY()) * renderScale));
 
                 Rect const area(m_mx - offsetX, m_my - offsetY, cursorWidth, cursorHeight);
                 m_renderbackend->pushClipArea(area, false);
@@ -604,9 +739,10 @@ namespace FIFE
         SDL_Surface* source        = temp_image->getSurface();
         SDL_Surface* scaled        = nullptr;
         SDL_Surface* cursorSurface = source;
-        if (m_scale != 1.0F) {
-            int const width  = std::max(1, static_cast<int>(std::lround(static_cast<float>(source->w) * m_scale)));
-            int const height = std::max(1, static_cast<int>(std::lround(static_cast<float>(source->h) * m_scale)));
+        float const renderScale    = getRenderScale();
+        if (renderScale != 1.0F) {
+            int const width  = std::max(1, static_cast<int>(std::lround(static_cast<float>(source->w) * renderScale)));
+            int const height = std::max(1, static_cast<int>(std::lround(static_cast<float>(source->h) * renderScale)));
             scaled           = SDL_CreateSurface(width, height, source->format);
             if (scaled != nullptr) {
                 SDL_SetSurfaceBlendMode(scaled, SDL_BLENDMODE_NONE);
@@ -629,11 +765,8 @@ namespace FIFE
             }
         }
 
-        int32_t hotspot_x = 0;
-        int32_t hotspot_y = 0;
-        getEffectiveHotspot(&hotspot_x, &hotspot_y);
-        int const native_hotspot_x = static_cast<int>(std::floor(static_cast<float>(hotspot_x) * m_scale));
-        int const native_hotspot_y = static_cast<int>(std::floor(static_cast<float>(hotspot_y) * m_scale));
+        int const native_hotspot_x = static_cast<int>(std::floor(static_cast<float>(getRenderHotspotX()) * renderScale));
+        int const native_hotspot_y = static_cast<int>(std::floor(static_cast<float>(getRenderHotspotY()) * renderScale));
 
         SDL_Cursor* cursor = SDL_CreateColorCursor(cursorSurface, native_hotspot_x, native_hotspot_y);
         if (scaled != nullptr) {

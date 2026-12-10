@@ -283,6 +283,7 @@ namespace FIFE {
 		void set(ImagePtr image);
 		void set(AnimationPtr anim, int32_t hotspot_x, int32_t hotspot_y);
 		void set(ImagePtr image, int32_t hotspot_x, int32_t hotspot_y);
+		void set(std::string name, int32_t hotspot_x, int32_t hotspot_y);
 		void setHotspot(int32_t x, int32_t y);
 		void clearHotspot();
 		bool hasHotspot() const;
@@ -306,6 +307,7 @@ namespace FIFE {
 		bool isNativeImageCursorEnabled() const;
 		void setScale(float scale);
 		float getScale() const;
+		float getImageScaleFactor() const;
 		CursorBackend getRenderingMode() const;
 		bool isNativeImageCursorActive() const;
 
