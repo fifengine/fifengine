@@ -204,6 +204,30 @@ def test_scale_beyond_variants_uses_best(engine):
     assert cursor.getEffectiveHotspot() == (1, 1)
 
 
+def test_clear_hotspot_keeps_base_hotspot_across_variant_reprobe(engine):
+    base = engine.getImageManager().load("tests/data/cursor_variants/cursor.png")
+    base.setXShift(-5)
+    base.setYShift(-7)
+
+    cursor = engine.getCursor()
+    cursor.setScale(1.0)
+    cursor.set("tests/data/cursor_variants/cursor.png", 1, 1)
+    cursor.clearHotspot()
+    assert cursor.hasHotspot() is False
+    # The legacy shift fallback is a base-image property, not a variant one.
+    assert cursor.getEffectiveHotspot() == (5, 7)
+
+    cursor.setScale(1.5)
+    assert cursor.getImageScaleFactor() == 2.0
+    assert cursor.getImage().getWidth() == 16
+    # Re-probing a sharper variant must not move the public hotspot.
+    assert cursor.getEffectiveHotspot() == (5, 7)
+
+    cursor.setScale(1.0)
+    assert cursor.getImageScaleFactor() == 1.0
+    assert cursor.getEffectiveHotspot() == (5, 7)
+
+
 def test_plain_set_forgets_variant_name(engine):
     cursor = engine.getCursor()
     cursor.set("tests/data/cursor_variants/cursor.png", 1, 1)

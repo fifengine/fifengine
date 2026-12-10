@@ -357,6 +357,11 @@ namespace FIFE
             std::unique_ptr<SDL_Cursor, decltype(&SDL_DestroyCursor)> m_native_cursor;
 
             ImagePtr m_cursor_image;
+            /** Base image behind a remembered multi-resolution variant. Kept so the
+             * legacy shift fallback stays in base-image coordinates after
+             * clearHotspot(), regardless of which variant is loaded.
+             */
+            ImagePtr m_variant_base_image;
             ImagePtr m_cursor_drag_image;
 
             AnimationPtr m_cursor_animation;

@@ -107,6 +107,7 @@ namespace FIFE
         m_cursor_type        = CURSOR_NATIVE;
         m_cursor_id          = cursor_id;
         m_cursor_name.clear();
+        m_variant_base_image.reset();
         m_image_scale_factor = 1.0F;
 
         if (!SDL_CursorVisible()) {
@@ -129,6 +130,7 @@ namespace FIFE
         m_cursor_type = CURSOR_IMAGE;
         m_cursor_id   = NC_ARROW;
         m_cursor_name.clear();
+        m_variant_base_image.reset();
         m_image_scale_factor = 1.0F;
 
         clearHotspot();
@@ -153,6 +155,7 @@ namespace FIFE
         m_cursor_id   = NC_ARROW;
         m_animtime    = m_timemanager->now64();
         m_cursor_name.clear();
+        m_variant_base_image.reset();
         m_image_scale_factor = 1.0F;
 
         clearHotspot();
@@ -179,6 +182,7 @@ namespace FIFE
         m_cursor_type = CURSOR_IMAGE;
         m_cursor_id   = NC_ARROW;
         m_cursor_name.clear();
+        m_variant_base_image.reset();
         m_image_scale_factor = 1.0F;
 
         m_hotspot_x   = hotspot_x;
@@ -210,6 +214,7 @@ namespace FIFE
         m_cursor_id   = NC_ARROW;
         m_animtime    = m_timemanager->now64();
         m_cursor_name.clear();
+        m_variant_base_image.reset();
         m_image_scale_factor = 1.0F;
 
         m_hotspot_x   = hotspot_x;
@@ -235,7 +240,8 @@ namespace FIFE
         ImagePtr const base = ImageManager::instance()->load(name);
         validateHotspot(base, hotspot_x, hotspot_y);
 
-        m_cursor_name = name;
+        m_cursor_name        = name;
+        m_variant_base_image = base;
         m_cursor_animation.reset();
         m_cursor_type = CURSOR_IMAGE;
         m_cursor_id   = NC_ARROW;
@@ -394,7 +400,10 @@ namespace FIFE
             return;
         }
 
-        ImagePtr const image = getCurrentImage();
+        // The fallback must stay in base-image coordinates: when a variant is
+        // loaded, m_cursor_image is the sharpened image, whose shifts are not
+        // comparable with the public hotspot space.
+        ImagePtr const image = m_variant_base_image ? m_variant_base_image : getCurrentImage();
         if (image) {
             *x = -image->getXShift();
             *y = -image->getYShift();
