@@ -13,6 +13,7 @@
 #include "pathfinder/routepather/routepather.h"
 #include "util/time/timemanager.h"
 
+using Catch::Approx;
 using FIFE::ExactModelCoordinate;
 using FIFE::Layer;
 using FIFE::Location;
@@ -22,7 +23,6 @@ using FIFE::Route;
 using FIFE::RoutePather;
 using FIFE::SquareGrid;
 using FIFE::TimeManager;
-using Catch::Approx;
 
 namespace
 {
@@ -93,4 +93,42 @@ TEST_CASE("followRoute spends the whole step across multiple nodes", "[route][fo
     Location next2          = current2;
     REQUIRE_FALSE(f.pather.followRoute(current2, &route, 10.0, next2));
     REQUIRE(next2.getExactLayerCoordinates().x == Approx(4.0).margin(0.001));
+}
+
+TEST_CASE("followRoute advances past a corner", "[route][follow]")
+{
+    FollowFixture f;
+    Location const n0 = makeLocation(&f.layer, 0, 0);
+    Location const n1 = makeLocation(&f.layer, 1, 0);
+    Location const n2 = makeLocation(&f.layer, 1, 1);
+
+    Route route(n0, n2);
+    route.setPath(Path{n0, n1, n2});
+
+    // East of the corner: the route must turn north, not walk back west.
+    Location current = makeLocation(&f.layer, 1.2, 0);
+    Location next    = current;
+
+    REQUIRE(f.pather.followRoute(current, &route, 0.1, next));
+    REQUIRE(route.getCurrentNode().getLayerCoordinates() == ModelCoordinate(1, 1, 0));
+    REQUIRE(next.getExactLayerCoordinates().y > 0.0);
+}
+
+TEST_CASE("followRoute faces along the path when the instance is on a node", "[route][follow]")
+{
+    FollowFixture f;
+    Location const n0 = makeLocation(&f.layer, 0, 0);
+    Location const n1 = makeLocation(&f.layer, 0, 1);
+    Location const n2 = makeLocation(&f.layer, 0, 2);
+
+    Route route(n0, n2);
+    route.setPath(Path{n0, n1, n2});
+
+    Location current = makeLocation(&f.layer, 0, 1);
+    Location next    = current;
+
+    REQUIRE(f.pather.followRoute(current, &route, 0.1, next));
+    int32_t const angle = route.getRotation();
+    // +y in layer coordinates is 270 degrees in FIFE's angle convention
+    REQUIRE((angle >= 225 && angle <= 315));
 }

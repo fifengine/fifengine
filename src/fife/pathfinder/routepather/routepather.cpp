@@ -52,12 +52,18 @@ namespace FIFE
     void RoutePather::advancePastCurrentNode(Location const & current, Route* route)
     {
         while (route->getWalkedLength() < route->getPathLength()) {
-            Location const node          = route->getCurrentNode();
-            Location const next          = route->getNextNode();
-            ExactModelCoordinate const n = node.getMapCoordinates();
+            Location const node           = route->getCurrentNode();
+            Location const prev           = route->getPreviousNode();
+            Location const next           = route->getNextNode();
+            ExactModelCoordinate const n  = node.getMapCoordinates();
+            ExactModelCoordinate const c  = current.getMapCoordinates();
+            ExactModelCoordinate const p  = prev.getMapCoordinates();
             ExactModelCoordinate const nx = next.getMapCoordinates();
-            ExactModelCoordinate const c = current.getMapCoordinates();
-            double const dot = ((nx.x - n.x) * (c.x - n.x)) + ((nx.y - n.y) * (c.y - n.y));
+            // Use the incoming segment when there is one: at a corner the
+            // outgoing segment is perpendicular and would not advance.
+            double const dirX = locationsEqual(prev, node) ? (nx.x - n.x) : (n.x - p.x);
+            double const dirY = locationsEqual(prev, node) ? (nx.y - n.y) : (n.y - p.y);
+            double const dot  = ((c.x - n.x) * dirX) + ((c.y - n.y) * dirY);
             if (dot <= 0.0) {
                 break;
             }
@@ -319,6 +325,7 @@ namespace FIFE
 
         while (true) {
             bool nextBlocker = false;
+            bool replanned   = false;
             advancePastCurrentNode(currentPos, route);
             Location const currentNode = route->getCurrentNode();
             bool const multiCell       = route->isMultiCell();
@@ -354,8 +361,9 @@ namespace FIFE
                                 Cell* blockerCell = currentNode.getLayer()->getCellCache()->getCell(*nco_it);
                                 if (blockerCell != nullptr && shouldAttemptReplan(route, blockerCell)) {
                                     if (replanRoute(route, currentPos)) {
-                                        // Replan succeeded - path replaced, clear blocker flag
-                                        // so movement continues along the new path
+                                        // Replan replaced the path: leave this call and
+                                        // let the next update work on the new nodes.
+                                        replanned   = true;
                                         nextBlocker = false;
                                         route->setRotation(oldRotation);
                                         break;
@@ -370,23 +378,25 @@ namespace FIFE
                         }
                     }
                 } else {
-                    if (locationsEqual(currentPos, currentNode)) {
-                        Location const prev = route->getPreviousNode();
-                        if (!locationsEqual(prev, currentNode)) {
-                            route->setRotation(getAngleBetween(prev, currentNode));
-                        } else {
-                            Location const nextNode = route->getNextNode();
-                            if (!locationsEqual(nextNode, currentNode)) {
-                                route->setRotation(getAngleBetween(currentNode, nextNode));
-                            }
-                        }
-                    } else {
-                        route->setRotation(getAngleBetween(currentPos, currentNode));
-                    }
+                    route->setRotation(getAngleBetween(currentPos, currentNode));
                     if (currentNode.getLayer()->cellContainsBlockingInstance(currentNode.getLayerCoordinates())) {
                         nextBlocker = true;
                     }
                 }
+            } else if (!multiCell) {
+                Location const prev = route->getPreviousNode();
+                if (!locationsEqual(prev, currentNode)) {
+                    route->setRotation(getAngleBetween(prev, currentNode));
+                } else {
+                    Location const nextNode = route->getNextNode();
+                    if (!locationsEqual(nextNode, currentNode)) {
+                        route->setRotation(getAngleBetween(currentNode, nextNode));
+                    }
+                }
+            }
+            if (replanned) {
+                nextLocation = currentPos;
+                return true;
             }
             // set facinglocation
             ExactModelCoordinate instancePos = currentPos.getMapCoordinates();
@@ -438,9 +448,9 @@ namespace FIFE
                         if (locationsEqual(currentPos, currentNode)) {
                             instancePos.z = targetPos.z;
                         } else {
-                            instancePos.z = prevPos.z + cell_dz -
-                                            (4 * (0.5 - (distance / cell_distance)) *
-                                             (0.5 - (distance / cell_distance)) * cell_dz);
+                            instancePos.z =
+                                prevPos.z + cell_dz -
+                                (4 * (0.5 - (distance / cell_distance)) * (0.5 - (distance / cell_distance)) * cell_dz);
                         }
                     } else if (cell_dz < 0) {
                         if (locationsEqual(currentPos, currentNode)) {
@@ -467,9 +477,9 @@ namespace FIFE
                         TransitionInfo const * ti = cell->getTransition();
                         if (ti != nullptr) {
                             // "beam" if it is a part of path
-                            if (cw &&
-                                !cell->getLayer()->getCellGrid()->isAccessible(
-                                    nextLocation.getLayerCoordinates(), route->getCurrentNode().getLayerCoordinates())) {
+                            if (cw && !cell->getLayer()->getCellGrid()->isAccessible(
+                                          nextLocation.getLayerCoordinates(),
+                                          route->getCurrentNode().getLayerCoordinates())) {
                                 if (ti->m_difflayer) {
                                     nextLocation.setLayer(ti->m_layer);
                                 }
@@ -488,8 +498,8 @@ namespace FIFE
                         }
                     }
                 }
-                if (cw &&
-                    currentNode.getLayer()->cellContainsBlockingInstance(route->getCurrentNode().getLayerCoordinates())) {
+                if (cw && currentNode.getLayer()->cellContainsBlockingInstance(
+                              route->getCurrentNode().getLayerCoordinates())) {
                     if (multiCell) {
                         // For multi-cell, verify the blocker at the next node is not part of self
                         bool selfOwned = false;
