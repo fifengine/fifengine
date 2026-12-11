@@ -83,7 +83,7 @@ jobs:
           ninjaVersion: latest
 
       - name: 🔽 Setup UV
-        uses: astral-sh/setup-uv@v10.4.0 # https://github.com/astral-sh/setup-uv
+        uses: astral-sh/setup-uv@v10.4.2 # https://github.com/astral-sh/setup-uv
 
       # Install dev tooling (pytest, ruff, black, mypy, …) WITHOUT building `libfife`,
       # scikit-build would implicitly rebuild everything and can't find `fifechan`.
