@@ -48,6 +48,7 @@ set(
   test_zip.cpp
   test_multicell_blocking.cpp
   test_multicell_pathfinding.cpp
+  test_route_follow.cpp
   test_pathrenderer.cpp
   test_particle_attachment.cpp
   test_particle_dummy.cpp

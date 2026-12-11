@@ -49,6 +49,24 @@ namespace FIFE
         return (a_coord.x == b_coord.x) && (a_coord.y == b_coord.y) && sameLayer;
     }
 
+    void RoutePather::advancePastCurrentNode(Location const & current, Route* route)
+    {
+        while (route->getWalkedLength() < route->getPathLength()) {
+            Location const node          = route->getCurrentNode();
+            Location const next          = route->getNextNode();
+            ExactModelCoordinate const n = node.getMapCoordinates();
+            ExactModelCoordinate const nx = next.getMapCoordinates();
+            ExactModelCoordinate const c = current.getMapCoordinates();
+            double const dot = ((nx.x - n.x) * (c.x - n.x)) + ((nx.y - n.y) * (c.y - n.y));
+            if (dot <= 0.0) {
+                break;
+            }
+            if (!route->walkToNextNode()) {
+                break;
+            }
+        }
+    }
+
     void RoutePather::update()
     {
         int32_t ticksleft = m_maxTicks;
@@ -297,6 +315,7 @@ namespace FIFE
             return true;
         }
         bool nextBlocker           = false;
+        advancePastCurrentNode(current, route);
         Location const currentNode = route->getCurrentNode();
         bool const multiCell       = route->isMultiCell();
         if (!locationsEqual(current, currentNode)) {
@@ -346,7 +365,19 @@ namespace FIFE
                     }
                 }
             } else {
-                route->setRotation(getAngleBetween(current, currentNode));
+                if (locationsEqual(current, currentNode)) {
+                    Location const prev = route->getPreviousNode();
+                    if (!locationsEqual(prev, currentNode)) {
+                        route->setRotation(getAngleBetween(prev, currentNode));
+                    } else {
+                        Location const nextNode = route->getNextNode();
+                        if (!locationsEqual(nextNode, currentNode)) {
+                            route->setRotation(getAngleBetween(currentNode, nextNode));
+                        }
+                    }
+                } else {
+                    route->setRotation(getAngleBetween(current, currentNode));
+                }
                 if (currentNode.getLayer()->cellContainsBlockingInstance(currentNode.getLayerCoordinates())) {
                     nextBlocker = true;
                 }

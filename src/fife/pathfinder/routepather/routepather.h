@@ -159,6 +159,15 @@ namespace FIFE
              */
             bool locationsEqual(Location const & a, Location const & b);
 
+            /** Advances the route past every node the instance has already passed.
+             *
+             * Keeps the route from steering an instance backwards when its visual
+             * position is ahead of the current path node.
+             * @param current The current location of the instance.
+             * @param route The route to advance.
+             */
+            void advancePastCurrentNode(Location const & current, Route* route);
+
             /** Determines if the given session Id is valid.
              *
              * Searches the session list to determine if a search with the given session id
