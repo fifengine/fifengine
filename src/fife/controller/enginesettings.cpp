@@ -42,6 +42,7 @@ namespace FIFE
         m_windowResizable(true),
         m_windowScalingMode(0),
         m_guiScalingEnabled(true),
+        m_cursorScale(1.0F),
 
         m_initialvolume(MAXIMUM_VOLUME / 2.0F),
         m_renderbackend("SDL"),

@@ -9,13 +9,14 @@
 
 // Standard C++ library includes
 #include <cstdint>
+#include <memory>
+#include <string>
 // 3rd party library includes
+#include <SDL3/SDL.h>
 
 // FIFE includes
 
 #include "animation.h"
-
-struct SDL_Cursor;
 
 namespace FIFE
 {
@@ -34,6 +35,13 @@ namespace FIFE
         CURSOR_NATIVE,
         CURSOR_IMAGE,
         CURSOR_ANIMATION
+    };
+
+    /** How the current cursor is rendered to the screen. */
+    enum CursorBackend : uint8_t
+    {
+        CURSOR_BACKEND_NATIVE,
+        CURSOR_BACKEND_SOFTWARE
     };
 
     enum NativeCursor
@@ -90,6 +98,63 @@ namespace FIFE
              * @param anim AnimationPtr to a loaded animation used for the cursor
              */
             void set(AnimationPtr const & anim);
+
+            /** Sets the current mouse cursor type to image and its hotspot atomically.
+             * @param image ImagePtr to a image used for the cursor
+             * @param hotspot_x X coordinate of the hotspot, in image pixels
+             * @param hotspot_y Y coordinate of the hotspot, in image pixels
+             * @throws InvalidArgument if the hotspot lies outside the image
+             */
+            void set(ImagePtr const & image, int32_t hotspot_x, int32_t hotspot_y);
+
+            /** Sets the current mouse cursor to the image resource with the given
+             * name and its hotspot atomically.
+             *
+             * Multi-resolution variants are resolved from the base name with the
+             * `@2x`/`@3x` suffix convention. The hotspot is always expressed in
+             * base-image pixels; the variant factor is applied internally, and the
+             * render scale becomes scale / factor so the on-screen size stays
+             * base_size * scale.
+             *
+             * @param name Name of the base image resource
+             * @param hotspot_x X coordinate of the hotspot, in base-image pixels
+             * @param hotspot_y Y coordinate of the hotspot, in base-image pixels
+             * @throws InvalidArgument if the hotspot lies outside the base image
+             */
+            void set(std::string const & name, int32_t hotspot_x, int32_t hotspot_y);
+
+            /** Sets the current mouse cursor type to animation and its hotspot atomically.
+             * The hotspot is validated against the smallest animation frame.
+             * @param anim AnimationPtr to a loaded animation used for the cursor
+             * @param hotspot_x X coordinate of the hotspot, in image pixels
+             * @param hotspot_y Y coordinate of the hotspot, in image pixels
+             * @throws InvalidArgument if the hotspot lies outside the smallest frame
+             */
+            void set(AnimationPtr const & anim, int32_t hotspot_x, int32_t hotspot_y);
+
+            /** Sets an explicit hotspot for the current cursor image or animation.
+             * @throws InvalidArgument if the hotspot lies outside the image
+             */
+            void setHotspot(int32_t x, int32_t y);
+
+            /** Removes the explicit hotspot, restoring the legacy image-shift fallback.
+             */
+            void clearHotspot();
+
+            /** Returns whether an explicit hotspot has been set.
+             */
+            bool hasHotspot() const;
+
+            /** Returns the explicit hotspot. Both values are 0 when none is set.
+             */
+            void getHotspot(int32_t* x, int32_t* y) const;
+
+            /** Returns the effective hotspot: the explicit one if set, otherwise the
+             * legacy fallback (-xshift, -yshift) of the current image.
+             * The result is always in base-image pixels, even when a
+             * multi-resolution variant is loaded internally.
+             */
+            void getEffectiveHotspot(int32_t* x, int32_t* y) const;
 
             /** Sets the current drag image cursor
              * @param image ImagePtr to a image used for the drag
@@ -196,6 +261,29 @@ namespace FIFE
              */
             bool isNativeImageCursorEnabled() const;
 
+            /** Sets the cursor scale factor. The value is clamped to [0.5, 4.0].
+             * The scale is screen-space only: it is independent of camera zoom and
+             * GUI/DPI scale, and the hotspot stays in image pixels.
+             */
+            void setScale(float scale);
+
+            /** Returns the current cursor scale factor. */
+            float getScale() const;
+
+            /** Returns the resolution factor of the currently selected image
+             * variant (1.0 for the base image, 2.0 for `@2x`, ...).
+             */
+            float getImageScaleFactor() const;
+
+            /** Returns how the current cursor is rendered (native or software). */
+            CursorBackend getRenderingMode() const;
+
+            /** Returns whether an image cursor is currently installed natively.
+             * False while the cursor is drawn in software, and true again after the
+             * native image cursor has been reinstalled.
+             */
+            bool isNativeImageCursorActive() const;
+
         protected:
             /** Sets the cursor to a native type.
              * @param cursor_id One of the values in NativeCursor
@@ -218,13 +306,62 @@ namespace FIFE
             uint32_t getNativeId(uint32_t cursor_id);
 
         private:
+            /** Returns the image currently used for rendering (current animation frame). */
+            ImagePtr getCurrentImage() const;
+
+            /** Validates a hotspot against an image, throwing InvalidArgument when out of range. */
+            void validateHotspot(ImagePtr const & image, int32_t x, int32_t y) const;
+
+            /** Validates a hotspot against the smallest frame of an animation. */
+            void validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y) const;
+
+            /** Returns true when the current cursor is a multi-frame animation.
+             * Multi-frame animations always render in software.
+             */
+            bool isMultiFrameAnimation() const;
+
+            /** Recomputes the derived rendering mode from the current state. */
+            void updateRenderingMode();
+
+            /** Re-probes the remembered base name for the best variant at the
+             * current scale and updates the cursor image and image scale factor.
+             */
+            void applyNamedCursorVariant();
+
+            /** Returns the hotspot in the coordinate space of the loaded image,
+             * i.e. the public base-image hotspot multiplied by the variant factor.
+             */
+            int32_t getRenderHotspotX() const;
+            int32_t getRenderHotspotY() const;
+
+            /** Returns the scale applied to the loaded image so that the on-screen
+             * size stays base_size * scale regardless of the variant factor.
+             */
+            float getRenderScale() const;
+
+            /** Drops the cached native cursor source image so the next install rebuilds it. */
+            void invalidateNativeCursorImage();
+
+            /** Reinstalls the native cursor for the current image/hotspot/scale when
+             * native rendering is possible; otherwise leaves the software path active.
+             */
+            void refreshNativeCursor();
+
+            /** Installs a newly created SDL cursor and takes ownership of it. */
+            bool _installNativeCursor(SDL_Cursor* cursor);
+
             uint32_t m_cursor_id;
             MouseCursorType m_cursor_type;
             MouseCursorType m_drag_type;
 
-            SDL_Cursor* m_native_cursor;
+            std::unique_ptr<SDL_Cursor, decltype(&SDL_DestroyCursor)> m_native_cursor;
 
             ImagePtr m_cursor_image;
+            /** Base image behind a remembered multi-resolution variant. Kept so the
+             * legacy shift fallback stays in base-image coordinates after
+             * clearHotspot(), regardless of which variant is loaded.
+             */
+            ImagePtr m_variant_base_image;
             ImagePtr m_cursor_drag_image;
 
             AnimationPtr m_cursor_animation;
@@ -239,10 +376,18 @@ namespace FIFE
             int32_t m_drag_offset_y;
             int32_t m_mx;
             int32_t m_my;
+            int32_t m_hotspot_x;
+            int32_t m_hotspot_y;
+            bool m_has_hotspot;
             TimeManager* m_timemanager;
 
             bool m_invalidated;
             bool m_native_image_cursor_enabled;
+            float m_scale;
+            float m_image_scale_factor;
+            std::string m_cursor_name;
+            CursorBackend m_rendering_mode;
+            bool m_native_image_cursor_active;
             ImagePtr m_native_cursor_image;
     };
 

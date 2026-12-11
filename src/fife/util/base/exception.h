@@ -87,6 +87,7 @@ namespace FIFE
     FIFE_EXCEPTION_DECL(SDLException, "SDL reported something bad");
     FIFE_EXCEPTION_DECL(NotFound, "Something was searched, but not found");
     FIFE_EXCEPTION_DECL(NotSet, "Something was not set correctly");
+    FIFE_EXCEPTION_DECL(InvalidArgument, "An argument was outside its allowed range");
     FIFE_EXCEPTION_DECL(IndexOverflow, "Someone tried to access a non-existing element");
     FIFE_EXCEPTION_DECL(InvalidFormat, "Found invalid data");
     FIFE_EXCEPTION_DECL(CannotOpenFile, "File couldn't be opened");

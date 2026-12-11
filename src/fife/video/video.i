@@ -236,6 +236,11 @@ namespace FIFE {
 		CURSOR_ANIMATION
 	};
 
+	enum CursorBackend {
+		CURSOR_BACKEND_NATIVE,
+		CURSOR_BACKEND_SOFTWARE
+	};
+
 	enum NativeCursor {
 		NC_ARROW = 1000000,
 		NC_IBEAM,
@@ -253,6 +258,22 @@ namespace FIFE {
 
     %apply int32_t *OUTPUT { int32_t* x, int32_t* y };
 
+	// SWIG's default *OUTPUT typemap accumulates the values into a Python list.
+	// Cursor getters are documented to return an (x, y) tuple, so build one for
+	// the common (int32_t* x, int32_t* y) out-parameter pair.
+	%typemap(in, numinputs=0) (int32_t* x, int32_t* y) (int32_t temp_x, int32_t temp_y) {
+		$1 = &temp_x;
+		$2 = &temp_y;
+	}
+	%typemap(argout) (int32_t* x, int32_t* y) {
+		PyObject* tuple = PyTuple_New(2);
+		// PyTuple_SET_ITEM steals the new references returned by SWIG_From_int.
+		PyTuple_SET_ITEM(tuple, 0, SWIG_From_int(*$1));
+		PyTuple_SET_ITEM(tuple, 1, SWIG_From_int(*$2));
+		SWIG_Py_DECREF($result);
+		$result = tuple;
+	}
+
 	class Cursor {
 	public:
 		virtual ~Cursor() {}
@@ -260,6 +281,14 @@ namespace FIFE {
 		void set(uint32_t cursor_id=0);
 		void set(AnimationPtr anim);
 		void set(ImagePtr image);
+		void set(AnimationPtr anim, int32_t hotspot_x, int32_t hotspot_y);
+		void set(ImagePtr image, int32_t hotspot_x, int32_t hotspot_y);
+		void set(std::string name, int32_t hotspot_x, int32_t hotspot_y);
+		void setHotspot(int32_t x, int32_t y);
+		void clearHotspot();
+		bool hasHotspot() const;
+		void getHotspot(int32_t* x, int32_t* y) const;
+		void getEffectiveHotspot(int32_t* x, int32_t* y) const;
 		void setDrag(AnimationPtr anim, int32_t drag_offset_x=0, int32_t drag_offset_y=0);
 		void setDrag(ImagePtr image, int32_t drag_offset_x=0, int32_t drag_offset_y=0);
 		void resetDrag();
@@ -276,6 +305,11 @@ namespace FIFE {
 		void getPosition(int32_t* x, int32_t* y);
 		void setNativeImageCursorEnabled(bool native_image_cursor_enabled);
 		bool isNativeImageCursorEnabled() const;
+		void setScale(float scale);
+		float getScale() const;
+		float getImageScaleFactor() const;
+		CursorBackend getRenderingMode() const;
+		bool isNativeImageCursorActive() const;
 
 	private:
 		Cursor();

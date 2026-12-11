@@ -879,6 +879,7 @@ namespace FIFE
 
         m_cursor = std::make_unique<Cursor>(m_renderbackend.get());
         m_cursor->setNativeImageCursorEnabled(m_settings.isNativeImageCursorEnabled());
+        m_cursor->setScale(m_settings.getCursorScale());
         if (m_window) {
             m_window->onClosed([this]() {
                 if (m_cursor != nullptr) {

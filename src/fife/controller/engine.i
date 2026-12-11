@@ -131,6 +131,9 @@ namespace FIFE {
 		bool isMouseAccelerationEnabled() const;
 		void setNativeImageCursorEnabled(bool nativeimagecursor);
 		bool isNativeImageCursorEnabled() const;
+		%feature("docstring") setCursorScale "Set the cursor scale (default 1.0, clamped to [0.5, 4.0] by the cursor). Independent of GUI/DPI scaling and camera zoom.";
+		void setCursorScale(float scale);
+		float getCursorScale() const;
 		void setJoystickSupport(bool support);
 		bool isJoystickSupport() const;
 

@@ -680,6 +680,29 @@ namespace FIFE
             bool isNativeImageCursorEnabled() const;
 
             /**
+             * Sets the scale applied to the cursor. Default is 1.0.
+             *
+             * This is independent of GUI/DPI scaling and camera zoom; the
+             * cursor keeps its own scale.
+             *
+             * @see Cursor::setScale()
+             */
+            void setCursorScale(float scale)
+            {
+                m_cursorScale = scale;
+            }
+
+            /**
+             * Returns the scale applied to the cursor. Default is 1.0.
+             *
+             * @see Cursor::getScale()
+             */
+            float getCursorScale() const
+            {
+                return m_cursorScale;
+            }
+
+            /**
              * Enables or disables joystick and gamepad support.
              */
             void setJoystickSupport(bool support);
@@ -821,6 +844,7 @@ namespace FIFE
             bool m_windowResizable;
             uint8_t m_windowScalingMode;
             bool m_guiScalingEnabled;
+            float m_cursorScale;
             std::string m_renderDriver;
             float m_initialvolume;
             std::string m_renderbackend;
