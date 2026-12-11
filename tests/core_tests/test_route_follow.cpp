@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // 3rd party library includes
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 // FIFE includes
@@ -21,6 +22,7 @@ using FIFE::Route;
 using FIFE::RoutePather;
 using FIFE::SquareGrid;
 using FIFE::TimeManager;
+using Catch::Approx;
 
 namespace
 {
@@ -68,4 +70,27 @@ TEST_CASE("followRoute never steers the instance backwards", "[route][follow]")
 
     int32_t const angle = route.getRotation();
     REQUIRE((angle <= 45 || angle >= 315));
+}
+
+TEST_CASE("followRoute spends the whole step across multiple nodes", "[route][follow]")
+{
+    FollowFixture f;
+    Path path;
+    for (int x = 0; x < 5; ++x) {
+        path.push_back(makeLocation(&f.layer, x, 0));
+    }
+
+    Route route(path.front(), path.back());
+    route.setPath(path);
+
+    Location current = makeLocation(&f.layer, 0, 0);
+    Location next    = current;
+
+    REQUIRE(f.pather.followRoute(current, &route, 2.5, next));
+    REQUIRE(next.getExactLayerCoordinates().x == Approx(2.5).margin(0.001));
+
+    Location const current2 = next;
+    Location next2          = current2;
+    REQUIRE_FALSE(f.pather.followRoute(current2, &route, 10.0, next2));
+    REQUIRE(next2.getExactLayerCoordinates().x == Approx(4.0).margin(0.001));
 }
