@@ -71,3 +71,37 @@ def test_reissued_follow_keeps_elapsed_time():
     assert 0.1 < (x1 - x0) < 0.5, (x0, x1)
     assert keepalive
     assert route1 and route2
+
+
+def _add_blocker(layer, x, y):
+    obj = fife.Object("blocker", "plaa")
+    fife.ObjectVisual.create(obj)
+    obj.setBlocking(True)
+    inst = layer.createInstance(obj, fife.ModelCoordinate(x, y))
+    fife.InstanceVisual.create(inst)
+    return obj, inst
+
+
+def test_blocked_follow_does_not_finalize_short_of_target():
+    engine = _make_engine()
+    layer, inst, keepalive = _make_walker(engine)
+    blocker_obj, blocker = _add_blocker(layer, 1, 0)
+    engine.initializePumping()
+
+    route = _follow(inst, layer, 1, speed=5.0)
+    for _ in range(30):
+        engine.pump()
+        time.sleep(0.01)
+
+    # The old code finalizes the action as soon as the target is within 1.5 cells.
+    assert inst.getCurrentAction() is not None
+
+    layer.deleteInstance(blocker)
+    for _ in range(60):
+        engine.pump()
+        time.sleep(0.01)
+
+    pos = inst.getLocationRef().getExactLayerCoordinates()
+    assert abs(pos.x - 1.0) < 0.05 and abs(pos.y) < 0.05
+    engine.finalizePumping()
+    assert keepalive and blocker_obj and route
