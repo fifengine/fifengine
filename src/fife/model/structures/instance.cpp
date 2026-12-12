@@ -885,7 +885,9 @@ namespace FIFE
                         m_location.getLayerCoordinates(), m_object->getMultiObjectCoordinates(m_rotation)));
                     return !info->m_pather->solveRoute(route);
                 }
-                setFacingLocation(target);
+                // Close to the target but not there yet: keep following the
+                // existing route instead of finalizing the action short of it.
+                return false;
             }
             return true;
         }

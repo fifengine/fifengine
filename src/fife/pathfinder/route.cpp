@@ -142,7 +142,7 @@ namespace FIFE
         }
 
         int64_t const pos = static_cast<int64_t>(m_walked) + static_cast<int64_t>(step);
-        if (pos < 0 || std::cmp_greater_equal(pos, m_path.size())) {
+        if (pos < 0 || std::cmp_greater(pos, m_path.size())) {
             return false;
         }
 
