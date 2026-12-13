@@ -571,7 +571,10 @@ namespace FIFE
                 continue;
             }
 
-            if (pos == text.end()) {
+            // The line only needs a break if it actually overflows. When the
+            // last character pushed it over the limit, pos is already at the
+            // end of the text, but the pending break must still be applied.
+            if (pos == text.end() && (break_pos.empty() || getWidth(line) <= render_width)) {
                 break;
             }
 
@@ -588,6 +591,9 @@ namespace FIFE
                 pos = break_pos.back().pos;
             }
             output.append(line);
+            // The line was emitted; do not let the final append repeat it when
+            // the break above rewound pos to the end of the text.
+            line.clear();
         }
         if (!line.empty()) {
             output.append(line);

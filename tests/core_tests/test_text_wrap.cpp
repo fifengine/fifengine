@@ -95,6 +95,40 @@ TEST_CASE("splitTextToWidth preserves words for a range of widths", "[fonts][wra
     }
 }
 
+TEST_CASE("splitTextToWidth wraps when the line overflows at the end of the text", "[fonts][wrap]")
+{
+    FontTestFixture const fixture;
+    auto face     = std::make_shared<FIFE::TrueTypeFontFace>(FIFE::AssetHandle{1}, "tests/data/FreeMono.ttf", 12);
+    auto instance = std::make_shared<FIFE::TrueTypeFontInstance>(face, 12);
+    FIFE::FontInstanceIFontAdapter adapter(instance);
+
+    std::string const text  = "alpha beta gamma";
+    int32_t const fullWidth = adapter.getWidth(text);
+    REQUIRE(fullWidth > 1);
+
+    SECTION("text that fits exactly is not wrapped")
+    {
+        REQUIRE(adapter.splitTextToWidth(text, fullWidth) == text);
+    }
+
+    SECTION("one pixel too narrow still wraps the last word")
+    {
+        std::string const wrapped = adapter.splitTextToWidth(text, fullWidth - 1);
+        INFO("width " << fullWidth - 1 << " -> " << wrapped);
+        REQUIRE(countOccurrences(wrapped, "\n") == 1);
+        REQUIRE(compact(wrapped) == compact(text));
+    }
+
+    SECTION("a trailing space does not duplicate the last line")
+    {
+        std::string const padded  = text + " ";
+        std::string const wrapped = adapter.splitTextToWidth(padded, adapter.getWidth(padded) - 1);
+        INFO("padded -> " << wrapped);
+        REQUIRE(countOccurrences(wrapped, "alpha") == 1);
+        REQUIRE(countOccurrences(wrapped, "gamma") == 1);
+    }
+}
+
 TEST_CASE("splitTextToWidth handles edge cases", "[fonts][wrap]")
 {
     FontTestFixture const fixture;
