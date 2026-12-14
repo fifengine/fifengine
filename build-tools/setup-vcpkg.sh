@@ -85,6 +85,10 @@ apt-get install -y libgl1-mesa-dev libglu1-mesa-dev libsm-dev libice-dev
 
 apt-get install -y python3 python3.13-dev
 
+# Translation tools (used by UH)
+
+apt-get install -y gettext itstool
+
 # Install jq if not already installed (required to update vcpkg baseline)
 if ! command -v jq > /dev/null 2>&1; then
 	apt-get install -y jq
