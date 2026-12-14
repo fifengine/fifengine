@@ -217,6 +217,63 @@ def test_mouse_listener_with_missing_wheel_callbacks_does_not_crash(engine_minim
         eventmanager.removeMouseListener(listener)
 
 
+def test_partial_mouse_listener_survives_two_finger_pan(engine_minimized):
+    """A touchpad pan must not abort a listener with only vertical wheel callbacks.
+
+    Regression test for unknown-horizons#2909: two-finger touchpad gestures
+    arrive as finger events and are translated into wheel callbacks. A Python
+    IMouseListener that implements only the vertical ones must not hit a
+    pure-virtual director upcall when the pan is horizontal-dominant.
+    """
+
+    class PartialMouseListener(fife.IMouseListener):
+        def __init__(self):
+            fife.IMouseListener.__init__(self)
+            self.wheels = []
+
+        def mouseWheelMovedUp(self, evt):
+            self.wheels.append("up")
+
+        def mouseWheelMovedDown(self, evt):
+            self.wheels.append("down")
+
+    class HorizontalRecorder(fife.IMouseListener):
+        def __init__(self):
+            fife.IMouseListener.__init__(self)
+            self.right = 0
+
+        def mouseWheelMovedRight(self, evt):
+            self.right += 1
+
+    eventmanager = engine_minimized.getEventManager()
+    listener = PartialMouseListener()
+    recorder = HorizontalRecorder()
+    eventmanager.addMouseListener(listener)
+    eventmanager.addMouseListener(recorder)
+    try:
+        # Two fingers turn the gesture into a pan instead of a drag.
+        _push_finger(_SDL_EVENT_FINGER_DOWN, 303, 1, x=0.4, y=0.5)
+        _push_finger(_SDL_EVENT_FINGER_DOWN, 303, 2, x=0.6, y=0.5)
+        engine_minimized.pump()
+        listener.wheels.clear()
+
+        # Horizontal-dominant pan -> WHEEL_MOVED_RIGHT, which the partial
+        # subclass does not implement. The process must stay alive.
+        _push_finger(_SDL_EVENT_FINGER_MOTION, 303, 1, x=0.7, y=0.51, dx=0.2, dy=0.01)
+        engine_minimized.pump()
+
+        assert recorder.right == 1
+        assert listener.wheels == []
+
+        # The partial listener is still usable afterwards.
+        _push_mouse_wheel(0.01, 1.0)
+        engine_minimized.pump()
+        assert listener.wheels == ["up"]
+    finally:
+        eventmanager.removeMouseListener(listener)
+        eventmanager.removeMouseListener(recorder)
+
+
 def test_mouse_wheel_deltas_reach_python_listener(engine_minimized):
     """Implemented callbacks still run, with the new wheel delta API."""
 
