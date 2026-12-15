@@ -469,6 +469,7 @@ set(
   src/fife/audio/soundclipmanager.cpp
   src/fife/audio/soundemitter.cpp
   src/fife/audio/soundmanager.cpp
+  src/fife/audio/soundqueue.cpp
   src/fife/audio/soundsource.cpp
   src/fife/audio/effects/soundeffect.cpp
   src/fife/audio/effects/soundeffectmanager.cpp
@@ -721,6 +722,7 @@ set(
   src/fife/audio/sounddecoder.h
   src/fife/audio/soundemitter.h
   src/fife/audio/soundmanager.h
+  src/fife/audio/soundqueue.h
   src/fife/audio/soundsource.h
   src/fife/audio/effects/soundeffect.h
   src/fife/audio/effects/soundeffectmanager.h
