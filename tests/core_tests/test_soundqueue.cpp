@@ -17,6 +17,16 @@ namespace
     {
         return std::make_shared<FIFE::SoundClip>();
     }
+
+    FIFE::QueuedSound popNextChecked(FIFE::SoundQueue& queue)
+    {
+        auto entry = queue.popNext();
+        if (!entry.has_value()) {
+            FAIL("SoundQueue::popNext returned no value");
+            return {};
+        }
+        return *entry;
+    }
 } // namespace
 
 TEST_CASE("SoundQueue pops equal priorities in FIFO order", "[core][audio][queue]")
@@ -25,8 +35,8 @@ TEST_CASE("SoundQueue pops equal priorities in FIFO order", "[core][audio][queue
     auto const first  = queue.push(makeClip(), "speech");
     auto const second = queue.push(makeClip(), "speech");
 
-    REQUIRE(queue.popNext()->id == first);
-    REQUIRE(queue.popNext()->id == second);
+    REQUIRE(popNextChecked(queue).id == first);
+    REQUIRE(popNextChecked(queue).id == second);
     REQUIRE_FALSE(queue.popNext());
 }
 
@@ -37,9 +47,9 @@ TEST_CASE("SoundQueue pops the highest priority first", "[core][audio][queue]")
     auto const high = queue.push(makeClip(), "speech", 10);
     auto const mid  = queue.push(makeClip(), "speech", 5);
 
-    REQUIRE(queue.popNext()->id == high);
-    REQUIRE(queue.popNext()->id == mid);
-    REQUIRE(queue.popNext()->id == low);
+    REQUIRE(popNextChecked(queue).id == high);
+    REQUIRE(popNextChecked(queue).id == mid);
+    REQUIRE(popNextChecked(queue).id == low);
 }
 
 TEST_CASE("SoundQueue cancel removes only the requested id", "[core][audio][queue]")
@@ -72,5 +82,5 @@ TEST_CASE("SoundQueue clear removes only the requested group", "[core][audio][qu
 
     REQUIRE(queue.clear("speech") == 2U);
     REQUIRE(queue.size() == 1U);
-    REQUIRE(queue.popNext()->group == "ui");
+    REQUIRE(popNextChecked(queue).group == "ui");
 }

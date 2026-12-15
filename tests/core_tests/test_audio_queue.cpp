@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // Standard C++ library includes
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -18,9 +19,9 @@ namespace
 {
     FIFE::SoundClipPtr makeShortClip(FIFE::SoundClipManager& manager, std::string const & name)
     {
-        std::vector<uint8_t> const pcm(4410 * 2, 0); // 0.1 s mono 16-bit at 44100 Hz
-        return manager.loadFromMemory(name, pcm.data(), pcm.size(),
-                                      FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+        std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0); // 0.1 s mono 16-bit at 44100 Hz
+        return manager.loadFromMemory(
+            name, pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
     }
 } // namespace
 

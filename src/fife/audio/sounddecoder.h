@@ -58,7 +58,7 @@ namespace FIFE
              *
              * The length of the buffer is returned by getBufferSize().
              */
-            virtual void* getBuffer() const = 0;
+            virtual void const * getBuffer() const = 0;
 
             /** Returns the byte-size of the buffer returned by getBuffer().
              */

@@ -6,6 +6,7 @@
 
 // Standard C++ library includes
 #include <algorithm>
+#include <string>
 #include <utility>
 
 // FIFE includes
@@ -42,13 +43,12 @@ namespace FIFE
             return std::nullopt;
         }
 
-        auto const best = std::min_element(
-            m_entries.begin(), m_entries.end(), [](QueuedSound const & a, QueuedSound const & b) {
-                if (a.priority != b.priority) {
-                    return a.priority > b.priority;
-                }
-                return a.sequence < b.sequence;
-            });
+        auto const best = std::ranges::min_element(m_entries, [](QueuedSound const & a, QueuedSound const & b) {
+            if (a.priority != b.priority) {
+                return a.priority > b.priority;
+            }
+            return a.sequence < b.sequence;
+        });
 
         QueuedSound result = std::move(*best);
         m_entries.erase(best);

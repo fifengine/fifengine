@@ -52,7 +52,7 @@ namespace FIFE
              *
              * The length of the buffer is returned by getBufferSize().
              */
-            void* getBuffer() const override
+            void const * getBuffer() const override
             {
                 return m_data.get();
             }

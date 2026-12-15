@@ -3,6 +3,7 @@
 
 // Standard C++ library includes
 #include <chrono>
+#include <cstddef>
 #include <thread>
 #include <vector>
 
@@ -25,9 +26,9 @@ TEST_CASE("SoundManager ducks a target group while the source plays", "[core][au
     REQUIRE(soundmanager.isActive());
 
     FIFE::SoundClipManager clips;
-    std::vector<uint8_t> const pcm(4410 * 2, 0); // 0.1 s mono 16-bit at 44100 Hz
-    auto const clip = clips.loadFromMemory("duck-clip", pcm.data(), pcm.size(),
-                                          FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+    std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0); // 0.1 s mono 16-bit at 44100 Hz
+    auto const clip = clips.loadFromMemory(
+        "duck-clip", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
 
     auto* source = soundmanager.createEmitter();
     source->setSoundClip(clip);

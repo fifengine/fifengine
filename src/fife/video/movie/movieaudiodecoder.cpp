@@ -367,7 +367,7 @@ namespace FIFE
         return take == 0;
     }
 
-    void* MovieAudioDecoder::getBuffer() const
+    void const * MovieAudioDecoder::getBuffer() const
     {
         return m_impl->out.data();
     }

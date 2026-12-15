@@ -7,16 +7,13 @@
 // Standard C++ library includes
 #include <algorithm>
 #include <cstddef>
-#include <memory>
 
 namespace FIFE
 {
     MemorySoundDecoder::MemorySoundDecoder(
-        std::span<const uint8_t> data, uint64_t sampleRate, bool stereo, bool is8bit) :
-        m_data(std::make_unique<uint8_t[]>(data.size())),
-        m_size(static_cast<uint64_t>(data.size()))
+        std::span<uint8_t const> data, uint64_t sampleRate, bool stereo, bool is8bit) :
+        m_data(data.begin(), data.end()), m_size(static_cast<uint64_t>(data.size()))
     {
-        std::ranges::copy(data, m_data.get());
         m_samplerate = sampleRate;
         m_isstereo   = stereo;
         m_is8bit     = is8bit;
@@ -45,9 +42,12 @@ namespace FIFE
         return m_bufferSize == 0;
     }
 
-    void* MemorySoundDecoder::getBuffer() const
+    void const * MemorySoundDecoder::getBuffer() const
     {
-        return m_data.get() + static_cast<std::size_t>(m_bufferOffset);
+        if (m_bufferOffset >= static_cast<uint64_t>(m_data.size())) {
+            return nullptr;
+        }
+        return &m_data.at(static_cast<std::size_t>(m_bufferOffset));
     }
 
     uint64_t MemorySoundDecoder::getBufferSize()

@@ -482,8 +482,13 @@ namespace FIFE
         return 0;
     }
 
-    SoundClipPtr SoundClipManager::loadFromMemory(std::string const & name, void const * data, size_t size,
-                                                  MemoryAudioFormat format, uint64_t sampleRate, bool stereo)
+    SoundClipPtr SoundClipManager::loadFromMemory(
+        std::string const & name,
+        void const * data,
+        size_t size,
+        MemoryAudioFormat format,
+        uint64_t sampleRate,
+        bool stereo)
     {
         if (exists(name)) {
             return get(name);
@@ -501,7 +506,7 @@ namespace FIFE
             auto source = std::make_unique<RawDataMemSource>(static_cast<uint32_t>(size));
             std::memcpy(source->getRawData(), data, size);
             auto raw = std::make_unique<RawData>(source.release());
-            decoder   = std::make_unique<SoundDecoderOgg>(raw.release());
+            decoder  = std::make_unique<SoundDecoderOgg>(raw.release());
             break;
         }
         case MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE:
@@ -509,9 +514,11 @@ namespace FIFE
             if (sampleRate == 0) {
                 throw InvalidArgument("SoundClipManager::loadFromMemory: PCM sample rate is required");
             }
-            auto const* bytes = static_cast<const uint8_t*>(data);
-            decoder           = std::make_unique<MemorySoundDecoder>(
-                std::span<const uint8_t>(bytes, size), sampleRate, stereo,
+            auto const * bytes = static_cast<uint8_t const *>(data);
+            decoder            = std::make_unique<MemorySoundDecoder>(
+                std::span<uint8_t const>(bytes, size),
+                sampleRate,
+                stereo,
                 format == MemoryAudioFormat::MEMORY_AUDIO_PCM_U8);
             break;
         }

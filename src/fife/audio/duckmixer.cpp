@@ -7,6 +7,7 @@
 // Standard C++ library includes
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <utility>
 
 // FIFE includes
@@ -14,8 +15,7 @@
 
 namespace FIFE
 {
-    float advanceDuckDb(float currentDb, float targetDb, float deltaSeconds,
-                        float attackSeconds, float releaseSeconds)
+    float advanceDuckDb(float currentDb, float targetDb, float deltaSeconds, float attackSeconds, float releaseSeconds)
     {
         if ((deltaSeconds <= 0.0F) || (currentDb == targetDb)) {
             return currentDb;
@@ -33,8 +33,8 @@ namespace FIFE
         return std::pow(10.0F, db / 20.0F);
     }
 
-    void DuckMixer::addRule(std::string targetGroup, std::string sourceGroup, float amountDb,
-                            float attackSeconds, float releaseSeconds)
+    void DuckMixer::addRule(
+        std::string targetGroup, std::string sourceGroup, float amountDb, float attackSeconds, float releaseSeconds)
     {
         if (targetGroup.empty() || sourceGroup.empty()) {
             throw InvalidArgument("DuckMixer::addRule: group name is empty");
@@ -46,10 +46,9 @@ namespace FIFE
             throw InvalidArgument("DuckMixer::addRule: attack and release must not be negative");
         }
 
-        auto const existing = std::find_if(
-            m_rules.begin(), m_rules.end(), [&](DuckRule const & rule) {
-                return (rule.targetGroup == targetGroup) && (rule.sourceGroup == sourceGroup);
-            });
+        auto const existing = std::ranges::find_if(m_rules, [&](DuckRule const & rule) {
+            return (rule.targetGroup == targetGroup) && (rule.sourceGroup == sourceGroup);
+        });
         if (existing != m_rules.end()) {
             existing->amountDb       = amountDb;
             existing->attackSeconds  = attackSeconds;
@@ -57,14 +56,15 @@ namespace FIFE
             return;
         }
 
-        m_rules.push_back(DuckRule{
-            .targetGroup    = std::move(targetGroup),
-            .sourceGroup    = std::move(sourceGroup),
-            .amountDb       = amountDb,
-            .attackSeconds  = attackSeconds,
-            .releaseSeconds = releaseSeconds,
-            .currentDb      = 0.0F,
-        });
+        m_rules.push_back(
+            DuckRule{
+                .targetGroup    = std::move(targetGroup),
+                .sourceGroup    = std::move(sourceGroup),
+                .amountDb       = amountDb,
+                .attackSeconds  = attackSeconds,
+                .releaseSeconds = releaseSeconds,
+                .currentDb      = 0.0F,
+            });
     }
 
     void DuckMixer::removeRule(std::string const & targetGroup, std::string const & sourceGroup)
@@ -79,8 +79,7 @@ namespace FIFE
         m_rules.clear();
     }
 
-    void DuckMixer::update(float deltaSeconds,
-                           std::function<bool(std::string const &)> const & isGroupPlaying)
+    void DuckMixer::update(float deltaSeconds, std::function<bool(std::string const &)> const & isGroupPlaying)
     {
         for (auto& rule : m_rules) {
             float const target = isGroupPlaying(rule.sourceGroup) ? rule.amountDb : 0.0F;

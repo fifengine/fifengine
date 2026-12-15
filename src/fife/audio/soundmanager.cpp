@@ -393,8 +393,7 @@ namespace FIFE
         uint64_t const now = TimeManager::instance()->now64();
         float deltaSeconds = 0.0F;
         if (m_hasUpdateTimestamp) {
-            deltaSeconds =
-                std::min(1.0F, static_cast<float>(now - m_lastUpdateTimestamp) / 1000.0F);
+            deltaSeconds = std::min(1.0F, static_cast<float>(now - m_lastUpdateTimestamp) / 1000.0F);
         }
         m_lastUpdateTimestamp = now;
         m_hasUpdateTimestamp  = true;
@@ -403,7 +402,7 @@ namespace FIFE
             return isGroupPlaying(group);
         });
 
-        for (auto const & [group, emitters] : m_groups) {
+        for (auto const& [group, emitters] : m_groups) {
             float const multiplier = m_duckMixer.getGainMultiplier(group);
             for (auto* emitter : emitters) {
                 emitter->setGainMultiplier(multiplier);
@@ -795,8 +794,8 @@ namespace FIFE
         }
     }
 
-    uint32_t SoundManager::queueSound(SoundClipPtr const & clip, std::string const & group,
-                                      int priority, bool interrupt)
+    uint32_t SoundManager::queueSound(
+        SoundClipPtr const & clip, std::string const & group, int priority, bool interrupt)
     {
         if (m_state != SM_STATE_PLAY) {
             return 0;
@@ -888,16 +887,19 @@ namespace FIFE
     {
         for (auto& entry : m_queueChannels) {
             QueueChannel& channel = entry.second;
-            if ((channel.currentId != 0) &&
-                ((channel.emitter == nullptr) || channel.emitter->isFinished())) {
+            if ((channel.currentId != 0) && ((channel.emitter == nullptr) || channel.emitter->isFinished())) {
                 channel.currentId = 0;
                 startNextQueued(channel);
             }
         }
     }
 
-    void SoundManager::duck(std::string const & targetGroup, std::string const & sourceGroup,
-                            float amountDb, float attackSeconds, float releaseSeconds)
+    void SoundManager::duck(
+        std::string const & targetGroup,
+        std::string const & sourceGroup,
+        float amountDb,
+        float attackSeconds,
+        float releaseSeconds)
     {
         m_duckMixer.addRule(targetGroup, sourceGroup, amountDb, attackSeconds, releaseSeconds);
     }
@@ -923,9 +925,8 @@ namespace FIFE
         if (groupIt == m_groups.end()) {
             return false;
         }
-        return std::ranges::any_of(groupIt->second, [](SoundEmitter* emitter) {
-            return (emitter != nullptr) && emitter->isActive() &&
-                   (emitter->getState() == SD_PLAYING_STATE);
+        return std::ranges::any_of(groupIt->second, [](SoundEmitter const * emitter) {
+            return (emitter != nullptr) && emitter->isActive() && (emitter->getState() == SD_PLAYING_STATE);
         });
     }
 

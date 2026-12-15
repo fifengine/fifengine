@@ -2,10 +2,13 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // Standard C++ library includes
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <vector>
 
 // 3rd party library includes
@@ -39,11 +42,8 @@ TEST_CASE("MemorySoundDecoder decodes and clamps at EOF", "[core][audio][memory]
 
     REQUIRE_FALSE(decoder.decode(16));
     REQUIRE(decoder.getBufferSize() == 4U);
-    auto const* buffer = static_cast<const uint8_t*>(decoder.getBuffer());
-    REQUIRE(buffer[0] == 4);
-    REQUIRE(buffer[1] == 5);
-    REQUIRE(buffer[2] == 6);
-    REQUIRE(buffer[3] == 7);
+    std::span<uint8_t const> const buffer(static_cast<uint8_t const *>(decoder.getBuffer()), 4);
+    REQUIRE(std::ranges::equal(buffer, std::array<uint8_t, 4>{4, 5, 6, 7}));
     decoder.releaseBuffer();
 
     REQUIRE(decoder.decode(16));
@@ -68,10 +68,10 @@ TEST_CASE("SoundClipManager loads PCM from memory", "[core][audio][memory]")
     REQUIRE(soundmanager.isActive());
 
     FIFE::SoundClipManager manager;
-    std::vector<uint8_t> const pcm(4410 * 2, 0); // 0.1 s mono 16-bit at 44100 Hz
+    std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0); // 0.1 s mono 16-bit at 44100 Hz
 
-    auto clip = manager.loadFromMemory("memory-pcm", pcm.data(), pcm.size(),
-                                       FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+    auto clip = manager.loadFromMemory(
+        "memory-pcm", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
     REQUIRE(clip);
     REQUIRE(clip->getDecoder() != nullptr);
     REQUIRE(clip->getDecoder()->getSampleRate() == 44100U);
@@ -79,8 +79,10 @@ TEST_CASE("SoundClipManager loads PCM from memory", "[core][audio][memory]")
     REQUIRE(clip->countBuffers() == 1U);
 
     // Same name returns the cached clip.
-    REQUIRE(manager.loadFromMemory("memory-pcm", pcm.data(), pcm.size(),
-                                   FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false) == clip);
+    REQUIRE(
+        manager.loadFromMemory(
+            "memory-pcm", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false) ==
+        clip);
 }
 
 TEST_CASE("SoundClipManager loads OGG from memory", "[core][audio][memory]")
@@ -93,13 +95,11 @@ TEST_CASE("SoundClipManager loads OGG from memory", "[core][audio][memory]")
 
     std::ifstream file("tests/data/left_right_test.ogg", std::ios::binary);
     REQUIRE(file.good());
-    std::vector<char> const raw((std::istreambuf_iterator<char>(file)),
-                               std::istreambuf_iterator<char>());
+    std::vector<char> const raw((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     std::vector<uint8_t> const ogg(raw.begin(), raw.end());
 
     FIFE::SoundClipManager manager;
-    auto clip = manager.loadFromMemory("memory-ogg", ogg.data(), ogg.size(),
-                                       FIFE::MemoryAudioFormat::MEMORY_AUDIO_OGG);
+    auto clip = manager.loadFromMemory("memory-ogg", ogg.data(), ogg.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_OGG);
     REQUIRE(clip);
     REQUIRE(clip->getDecoder() != nullptr);
     REQUIRE(clip->getDecoder()->getDecodedLength() > 0U);

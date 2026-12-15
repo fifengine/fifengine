@@ -209,8 +209,8 @@ namespace FIFE
              * @param interrupt Stop the current sound and clear pending sounds of the group first.
              * @return Queue id, or 0 if the sound is not queued.
              */
-            uint32_t queueSound(SoundClipPtr const & clip, std::string const & group,
-                                int priority = 0, bool interrupt = false);
+            uint32_t queueSound(
+                SoundClipPtr const & clip, std::string const & group, int priority = 0, bool interrupt = false);
 
             /** Cancels a queued sound.
              *
@@ -242,8 +242,12 @@ namespace FIFE
              * @param attackSeconds Time to reach the attenuation.
              * @param releaseSeconds Time to return to 0 dB.
              */
-            void duck(std::string const & targetGroup, std::string const & sourceGroup,
-                      float amountDb, float attackSeconds = 0.1F, float releaseSeconds = 1.0F);
+            void duck(
+                std::string const & targetGroup,
+                std::string const & sourceGroup,
+                float amountDb,
+                float attackSeconds  = 0.1F,
+                float releaseSeconds = 1.0F);
 
             /** Removes a ducking rule. */
             void removeDuck(std::string const & targetGroup, std::string const & sourceGroup);

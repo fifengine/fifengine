@@ -9,8 +9,8 @@
 
 // Standard C++ library includes
 #include <cstdint>
-#include <memory>
 #include <span>
+#include <vector>
 
 // FIFE includes
 #include "audio/sounddecoder.h"
@@ -25,7 +25,7 @@ namespace FIFE
     class FIFE_API MemorySoundDecoder : public SoundDecoder
     {
         public:
-            MemorySoundDecoder(std::span<const uint8_t> data, uint64_t sampleRate, bool stereo, bool is8bit = false);
+            MemorySoundDecoder(std::span<uint8_t const> data, uint64_t sampleRate, bool stereo, bool is8bit = false);
 
             MemorySoundDecoder(MemorySoundDecoder const &)            = delete;
             MemorySoundDecoder& operator=(MemorySoundDecoder const &) = delete;
@@ -35,12 +35,12 @@ namespace FIFE
             uint64_t getDecodedLength() const override;
             bool setCursor(uint64_t pos) override;
             bool decode(uint64_t length) override;
-            void* getBuffer() const override;
+            void const * getBuffer() const override;
             uint64_t getBufferSize() override;
             void releaseBuffer() override;
 
         private:
-            std::unique_ptr<uint8_t[]> m_data;
+            std::vector<uint8_t> m_data;
             uint64_t m_size{0};
             uint64_t m_cursor{0};
             uint64_t m_bufferOffset{0};

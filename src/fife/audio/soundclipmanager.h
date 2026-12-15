@@ -128,9 +128,13 @@ namespace FIFE
              * @param stereo PCM is interleaved stereo when true, mono otherwise.
              * @return The loaded SoundClip.
              */
-            virtual SoundClipPtr loadFromMemory(std::string const & name, void const * data, size_t size,
-                                                MemoryAudioFormat format, uint64_t sampleRate = 0,
-                                                bool stereo = false);
+            virtual SoundClipPtr loadFromMemory(
+                std::string const & name,
+                void const * data,
+                size_t size,
+                MemoryAudioFormat format,
+                uint64_t sampleRate = 0,
+                bool stereo         = false);
 
             /** Add an Image to the manager
              *

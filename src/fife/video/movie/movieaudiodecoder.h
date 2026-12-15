@@ -51,7 +51,7 @@ namespace FIFE
 
             bool decode(uint64_t length) override;
 
-            void* getBuffer() const override;
+            void const * getBuffer() const override;
 
             uint64_t getBufferSize() override;
 

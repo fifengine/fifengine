@@ -30,8 +30,8 @@ namespace FIFE
      *
      * @return The new gain in dB.
      */
-    [[nodiscard]] float advanceDuckDb(float currentDb, float targetDb, float deltaSeconds,
-                                     float attackSeconds, float releaseSeconds);
+    [[nodiscard]] float advanceDuckDb(
+        float currentDb, float targetDb, float deltaSeconds, float attackSeconds, float releaseSeconds);
 
     /** Converts a gain in dB to a linear multiplier.
      */
@@ -49,8 +49,12 @@ namespace FIFE
              * @throws InvalidArgument for empty group names, positive amountDb,
              *         or negative attack/release times.
              */
-            void addRule(std::string targetGroup, std::string sourceGroup, float amountDb,
-                         float attackSeconds, float releaseSeconds);
+            void addRule(
+                std::string targetGroup,
+                std::string sourceGroup,
+                float amountDb,
+                float attackSeconds,
+                float releaseSeconds);
 
             /** Removes a rule. */
             void removeRule(std::string const & targetGroup, std::string const & sourceGroup);
@@ -62,8 +66,7 @@ namespace FIFE
              *
              * @param isGroupPlaying Reports whether a group currently has an active sound.
              */
-            void update(float deltaSeconds,
-                        std::function<bool(std::string const &)> const & isGroupPlaying);
+            void update(float deltaSeconds, std::function<bool(std::string const &)> const & isGroupPlaying);
 
             /** Returns the applied gain in dB for a group (0 when no rule targets it). */
             float getGainDb(std::string const & group) const;
