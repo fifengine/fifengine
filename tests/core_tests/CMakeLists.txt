@@ -25,6 +25,7 @@ set(
   test_asset_resolver.cpp
   test_audio_memory.cpp
   test_audio_queue.cpp
+  test_audio_gain.cpp
   test_soundqueue.cpp
   test_dat1.cpp
   test_dat2.cpp
