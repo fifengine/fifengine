@@ -87,6 +87,9 @@ namespace FIFE
                     throw InvalidFormat("Error: Ogg loader can't load files without ogg extension");
                 }
             }
+        } else if (!m_decoder->setCursor(0)) {
+            // free() keeps the decoder, so a reload must rewind it.
+            throw InvalidFormat("SoundClip::load: could not rewind the audio decoder");
         }
 
         finishLoading();
@@ -96,6 +99,9 @@ namespace FIFE
     {
         if (m_state == IResource::RES_LOADED) {
             return;
+        }
+        if (!decoder) {
+            throw InvalidArgument("SoundClip::loadFromDecoder: decoder is null");
         }
         m_decoder = std::move(decoder);
         finishLoading();

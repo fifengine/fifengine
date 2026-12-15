@@ -8,12 +8,21 @@
 #include <algorithm>
 #include <cstddef>
 
+// FIFE includes
+#include "util/base/exception.h"
+
 namespace FIFE
 {
     MemorySoundDecoder::MemorySoundDecoder(
         std::span<uint8_t const> data, uint64_t sampleRate, bool stereo, bool is8bit) :
         m_data(data.begin(), data.end()), m_size(static_cast<uint64_t>(data.size()))
     {
+        if (data.empty()) {
+            throw InvalidArgument("MemorySoundDecoder: audio data is empty");
+        }
+        if (sampleRate == 0) {
+            throw InvalidArgument("MemorySoundDecoder: sample rate must be positive");
+        }
         m_samplerate = sampleRate;
         m_isstereo   = stereo;
         m_is8bit     = is8bit;

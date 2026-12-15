@@ -14,6 +14,7 @@
 #include "audio/soundclipmanager.h"
 #include "audio/soundmanager.h"
 #include "fixture.h"
+#include "util/base/exception.h"
 
 namespace
 {
@@ -59,4 +60,45 @@ TEST_CASE("SoundManager queues, cancels and interrupts sounds", "[core][audio][q
     REQUIRE(ui != third);
     REQUIRE(soundmanager.cancelQueuedSound(ui));
     REQUIRE(soundmanager.getCurrentQueuedSound("speech") == third);
+}
+
+TEST_CASE("Releasing a queue emitter invalidates its channel", "[core][audio][queue]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makeShortClip(clips, "release-clip");
+
+    uint32_t const id = soundmanager.queueSound(clip, "speech");
+    REQUIRE(soundmanager.getCurrentQueuedSound("speech") == id);
+
+    // The first emitter of a fresh SoundManager has id 0.
+    soundmanager.releaseEmitter(0);
+    REQUIRE(soundmanager.getCurrentQueuedSound("speech") == 0U);
+
+    uint32_t const next = soundmanager.queueSound(clip, "speech", 0, true);
+    REQUIRE(next != 0U);
+    REQUIRE(soundmanager.getCurrentQueuedSound("speech") == next);
+}
+
+TEST_CASE("A rejected queue request leaves the channel untouched", "[core][audio][queue]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makeShortClip(clips, "reject-clip");
+
+    uint32_t const first = soundmanager.queueSound(clip, "speech");
+    REQUIRE(first != 0U);
+
+    REQUIRE_THROWS_AS(soundmanager.queueSound(FIFE::SoundClipPtr(), "speech", 0, true), FIFE::InvalidArgument);
+    REQUIRE(soundmanager.getCurrentQueuedSound("speech") == first);
 }

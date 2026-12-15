@@ -17,8 +17,10 @@
 // FIFE includes
 #include "audio/memorysounddecoder.h"
 #include "audio/soundclipmanager.h"
+#include "audio/soundemitter.h"
 #include "audio/soundmanager.h"
 #include "fixture.h"
+#include "util/base/exception.h"
 
 TEST_CASE("MemorySoundDecoder describes PCM format", "[core][audio][memory]")
 {
@@ -103,4 +105,63 @@ TEST_CASE("SoundClipManager loads OGG from memory", "[core][audio][memory]")
     REQUIRE(clip);
     REQUIRE(clip->getDecoder() != nullptr);
     REQUIRE(clip->getDecoder()->getDecodedLength() > 0U);
+}
+
+TEST_CASE("MemorySoundDecoder rejects empty data and a zero sample rate", "[core][audio][memory]")
+{
+    std::array<uint8_t, 4> const pcm{};
+    REQUIRE_THROWS_AS(FIFE::MemorySoundDecoder(std::span<uint8_t const>(), 22050, false), FIFE::InvalidArgument);
+    REQUIRE_THROWS_AS(FIFE::MemorySoundDecoder(pcm, 0, false), FIFE::InvalidArgument);
+}
+
+TEST_CASE("SoundClip rejects a null decoder", "[core][audio][memory]")
+{
+    FIFE::SoundClip clip;
+    REQUIRE_THROWS_AS(clip.loadFromDecoder(nullptr), FIFE::InvalidArgument);
+}
+
+TEST_CASE("SoundClip rebuilds its buffers after being freed", "[core][audio][memory]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager manager;
+    std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0);
+    auto clip = manager.loadFromMemory(
+        "reload-pcm", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+    REQUIRE(clip->countBuffers() == 1U);
+
+    clip->free();
+    REQUIRE(clip->getState() == FIFE::IResource::RES_NOT_LOADED);
+
+    clip->load();
+    REQUIRE(clip->countBuffers() == 1U);
+}
+
+TEST_CASE("SoundClipManager streams a large memory clip and releases it on reset", "[core][audio][memory]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager manager;
+    std::vector<uint8_t> const pcm(std::size_t{4} * 1024 * 1024, 0);
+    auto clip = manager.loadFromMemory(
+        "memory-stream", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+    REQUIRE(clip->isStream());
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    emitter->play();
+    _init.tm->update();
+    soundmanager.update();
+    REQUIRE(emitter->isActive());
+
+    emitter->reset();
+    REQUIRE_FALSE(emitter->isActive());
 }

@@ -447,6 +447,14 @@ namespace FIFE
     void SoundManager::releaseEmitter(uint32_t emitterId)
     {
         auto& ptr = m_emitterVec.at(emitterId);
+        if (ptr) {
+            for (auto& entry : m_queueChannels) {
+                if (entry.second.emitter == ptr.get()) {
+                    entry.second.emitter   = nullptr;
+                    entry.second.currentId = 0;
+                }
+            }
+        }
         if (ptr && ptr->isActive()) {
             releaseSource(ptr.get());
         }
@@ -668,6 +676,8 @@ namespace FIFE
             // FL_WARN(_log(), "SoundEmitter could not be found in the given group.");
             return;
         }
+        // A group's duck multiplier must not stick to an emitter that leaves it.
+        emitter->setGainMultiplier(1.0F);
     }
 
     void SoundManager::removeGroup(std::string const & group)
@@ -797,6 +807,9 @@ namespace FIFE
     uint32_t SoundManager::queueSound(
         SoundClipPtr const & clip, std::string const & group, int priority, bool interrupt)
     {
+        if (!clip) {
+            throw InvalidArgument("SoundManager::queueSound: sound clip is null");
+        }
         if (m_state != SM_STATE_PLAY) {
             return 0;
         }

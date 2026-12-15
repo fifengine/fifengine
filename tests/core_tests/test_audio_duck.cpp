@@ -61,3 +61,39 @@ TEST_CASE("SoundManager ducks a target group while the source plays", "[core][au
     REQUIRE(soundmanager.getDuckGainDb("music") == Catch::Approx(0.0F));
     REQUIRE(target->getGainMultiplier() == Catch::Approx(1.0F));
 }
+
+TEST_CASE("SoundManager restores gain when a ducked group is left", "[core][audio][duck]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0);
+    auto const clip = clips.loadFromMemory(
+        "ungroup-clip", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+
+    auto* source = soundmanager.createEmitter();
+    source->setSoundClip(clip);
+    source->setLooping(true);
+    source->setGroup("speech");
+    source->play();
+
+    _init.tm->update();
+    soundmanager.update();
+    REQUIRE(source->isActive());
+
+    auto* target = soundmanager.createEmitter();
+    target->setGroup("music");
+
+    soundmanager.duck("music", "speech", -12.0F, 0.05F, 0.05F);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    _init.tm->update();
+    soundmanager.update();
+    REQUIRE(target->getGainMultiplier() == Catch::Approx(FIFE::dbToLinear(-12.0F)));
+
+    target->setGroup("");
+    REQUIRE(target->getGainMultiplier() == Catch::Approx(1.0F));
+}
