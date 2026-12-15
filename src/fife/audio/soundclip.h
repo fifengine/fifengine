@@ -118,12 +118,21 @@ namespace FIFE
              */
             SoundDecoder* getDecoder() const;
 
+            /** Loads this clip from an already constructed decoder.
+             *
+             * The clip takes ownership of the decoder. Requires a current OpenAL context.
+             */
+            void loadFromDecoder(std::unique_ptr<SoundDecoder> decoder);
+
             size_t getSize() override;
 
             void load() override;
             void free() override;
 
         private:
+            // Builds the OpenAL buffers once a decoder is attached.
+            void finishLoading();
+
             // is stream?
             bool m_isStream;
             // attached decoder

@@ -71,18 +71,38 @@ namespace FIFE
 
     void SoundClip::load()
     {
-        if (m_loader != nullptr) {
-            m_loader->load(this);
-        } else { // no loader specified so find one to use
-            if (m_name.find(".ogg", m_name.size() - 4) != std::string::npos) {
-                OggLoader loader;
-                loader.load(this);
-            } else {
-                // FL_WARN(_log(), std::format("No audio-decoder available for file \"{}\"!", m_name));
-                throw InvalidFormat("Error: Ogg loader can't load files without ogg extension");
+        if (m_state == IResource::RES_LOADED) {
+            return;
+        }
+
+        if (!m_decoder) {
+            if (m_loader != nullptr) {
+                m_loader->load(this);
+            } else { // no loader specified so find one to use
+                if (m_name.find(".ogg", m_name.size() - 4) != std::string::npos) {
+                    OggLoader loader;
+                    loader.load(this);
+                } else {
+                    // FL_WARN(_log(), std::format("No audio-decoder available for file \"{}\"!", m_name));
+                    throw InvalidFormat("Error: Ogg loader can't load files without ogg extension");
+                }
             }
         }
 
+        finishLoading();
+    }
+
+    void SoundClip::loadFromDecoder(std::unique_ptr<SoundDecoder> decoder)
+    {
+        if (m_state == IResource::RES_LOADED) {
+            return;
+        }
+        m_decoder = std::move(decoder);
+        finishLoading();
+    }
+
+    void SoundClip::finishLoading()
+    {
         assert(m_decoder); // should be set by now
 
         m_isStream = m_decoder->needsStreaming();
@@ -310,7 +330,7 @@ namespace FIFE
 
     size_t SoundClip::getSize()
     {
-        return 0;
+        return m_decoder ? static_cast<size_t>(m_decoder->getDecodedLength()) : 0;
     }
 
     std::string SoundClip::createUniqueClipName()
