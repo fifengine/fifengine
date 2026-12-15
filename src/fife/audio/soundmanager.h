@@ -19,6 +19,7 @@
 #include "fife_openal.h"
 #include "model/metamodel/modelcoords.h"
 #include "soundconfig.h"
+#include "soundqueue.h"
 #include "util/base/singleton.h"
 
 namespace FIFE
@@ -195,6 +196,42 @@ namespace FIFE
              * @param emitter The emitter-instance.
              */
             void releaseSource(SoundEmitter* emitter);
+
+            /** Queues a sound for playback in a group.
+             *
+             * The highest-priority queued sound of a group starts when the group is idle.
+             * Returns 0 when audio is inactive.
+             *
+             * @param clip Sound to play.
+             * @param group Queue channel name.
+             * @param priority Higher values play first; equal priorities keep FIFO order.
+             * @param interrupt Stop the current sound and clear pending sounds of the group first.
+             * @return Queue id, or 0 if the sound is not queued.
+             */
+            uint32_t queueSound(SoundClipPtr const & clip, std::string const & group,
+                                int priority = 0, bool interrupt = false);
+
+            /** Cancels a queued sound.
+             *
+             * If the id is currently playing, it is stopped and the next pending sound starts.
+             *
+             * @return True if the id was found.
+             */
+            bool cancelQueuedSound(uint32_t id);
+
+            /** Removes pending sounds of a group. The current sound keeps playing.
+             *
+             * @return Number of removed pending sounds.
+             */
+            size_t clearQueuedSounds(std::string const & group);
+
+            /** Returns the number of pending sounds in a group.
+             */
+            size_t getQueuedSoundCount(std::string const & group) const;
+
+            /** Returns the currently playing queue id of a group, or 0.
+             */
+            uint32_t getCurrentQueuedSound(std::string const & group) const;
 
             /** Creates SoundEffect of the specific type.
              * @param type See SoundEffectType
@@ -388,6 +425,26 @@ namespace FIFE
 
             //! A map that holds the groups together with the appended emitters.
             EmitterGroups m_groups;
+
+            //! Playback state of one queue channel.
+            struct QueueChannel
+            {
+                    SoundQueue queue;
+                    SoundEmitter* emitter{nullptr};
+                    uint32_t currentId{0};
+            };
+
+            //! Starts the highest-priority pending sound of a channel.
+            void startNextQueued(QueueChannel& channel);
+
+            //! Advances channels whose current sound has finished.
+            void updateQueueChannels();
+
+            //! Queue channels by group name.
+            std::map<std::string, QueueChannel> m_queueChannels;
+
+            //! Next queue id, unique across all channels.
+            uint32_t m_nextQueueId{1};
     };
 } // namespace FIFE
 #endif

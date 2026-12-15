@@ -54,6 +54,15 @@ TEST_CASE("SoundQueue cancel removes only the requested id", "[core][audio][queu
     REQUIRE_FALSE(queue.contains(first));
 }
 
+TEST_CASE("SoundQueue honours an explicit id", "[core][audio][queue]")
+{
+    FIFE::SoundQueue queue;
+    auto const id = queue.push(makeClip(), "speech", 0, 42);
+
+    REQUIRE(id == 42U);
+    REQUIRE(queue.contains(42U));
+}
+
 TEST_CASE("SoundQueue clear removes only the requested group", "[core][audio][queue]")
 {
     FIFE::SoundQueue queue;

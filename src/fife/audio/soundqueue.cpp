@@ -13,17 +13,20 @@
 
 namespace FIFE
 {
-    uint32_t SoundQueue::push(SoundClipPtr clip, std::string group, int priority)
+    uint32_t SoundQueue::push(SoundClipPtr clip, std::string group, int priority, uint32_t id)
     {
         if (!clip) {
             throw InvalidArgument("SoundQueue::push: sound clip is null");
         }
-        if (m_nextId == 0) {
-            m_nextId = 1;
+        if (id == 0) {
+            if (m_nextId == 0) {
+                m_nextId = 1;
+            }
+            id = m_nextId++;
         }
 
         QueuedSound entry;
-        entry.id       = m_nextId++;
+        entry.id       = id;
         entry.clip     = std::move(clip);
         entry.group    = std::move(group);
         entry.priority = priority;

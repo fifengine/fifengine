@@ -37,11 +37,12 @@ namespace FIFE
     class FIFE_API SoundQueue
     {
         public:
-            /** Enqueues a sound and returns its unique id.
+            /** Enqueues a sound and returns its id.
              *
+             * @param id Explicit id to use; 0 allocates the next local id.
              * @throws InvalidArgument if clip is null.
              */
-            uint32_t push(SoundClipPtr clip, std::string group, int priority = 0);
+            uint32_t push(SoundClipPtr clip, std::string group, int priority = 0, uint32_t id = 0);
 
             /** Removes and returns the next sound, or nullopt when empty.
              */

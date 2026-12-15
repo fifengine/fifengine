@@ -53,6 +53,9 @@ namespace FIFE
 
     SoundManager::~SoundManager()
     {
+        // Release queued clips while the OpenAL context is still current.
+        m_queueChannels.clear();
+
         // delete all sources
         alDeleteSources(m_createdSources, &m_sources[0]);
         m_emitterVec.clear();
@@ -383,6 +386,8 @@ namespace FIFE
         for (auto& m_activeEmitter : m_activeEmitters) {
             m_activeEmitter.first->update();
         }
+
+        updateQueueChannels();
     }
 
     SoundEmitter* SoundManager::getEmitter(uint32_t emitterId) const
@@ -766,6 +771,107 @@ namespace FIFE
         auto emitterIt = groupIt->second.begin();
         for (; emitterIt != groupIt->second.end(); ++emitterIt) {
             (*emitterIt)->setMinGain(gain);
+        }
+    }
+
+    uint32_t SoundManager::queueSound(SoundClipPtr const & clip, std::string const & group,
+                                      int priority, bool interrupt)
+    {
+        if (m_state != SM_STATE_PLAY) {
+            return 0;
+        }
+
+        QueueChannel& channel = m_queueChannels[group];
+        if (interrupt) {
+            if (channel.emitter != nullptr) {
+                channel.emitter->stop();
+            }
+            channel.currentId = 0;
+            channel.queue.clearAll();
+        }
+
+        if (m_nextQueueId == 0) {
+            m_nextQueueId = 1;
+        }
+        uint32_t const id = m_nextQueueId++;
+        channel.queue.push(clip, group, priority, id);
+
+        if (channel.currentId == 0) {
+            startNextQueued(channel);
+        }
+        return id;
+    }
+
+    bool SoundManager::cancelQueuedSound(uint32_t id)
+    {
+        if (id == 0) {
+            return false;
+        }
+
+        for (auto& entry : m_queueChannels) {
+            QueueChannel& channel = entry.second;
+            if (channel.currentId == id) {
+                if (channel.emitter != nullptr) {
+                    channel.emitter->stop();
+                }
+                channel.currentId = 0;
+                startNextQueued(channel);
+                return true;
+            }
+            if (channel.queue.cancel(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    size_t SoundManager::clearQueuedSounds(std::string const & group)
+    {
+        auto it = m_queueChannels.find(group);
+        return (it != m_queueChannels.end()) ? it->second.queue.clear(group) : 0;
+    }
+
+    size_t SoundManager::getQueuedSoundCount(std::string const & group) const
+    {
+        auto it = m_queueChannels.find(group);
+        return (it != m_queueChannels.end()) ? it->second.queue.size() : 0;
+    }
+
+    uint32_t SoundManager::getCurrentQueuedSound(std::string const & group) const
+    {
+        auto it = m_queueChannels.find(group);
+        return (it != m_queueChannels.end()) ? it->second.currentId : 0;
+    }
+
+    void SoundManager::startNextQueued(QueueChannel& channel)
+    {
+        auto next = channel.queue.popNext();
+        if (!next) {
+            channel.currentId = 0;
+            return;
+        }
+
+        if (channel.emitter == nullptr) {
+            channel.emitter = createEmitter();
+        }
+        // reset() clears group membership, so the group is assigned afterwards.
+        channel.emitter->reset();
+        channel.emitter->setLooping(false);
+        channel.emitter->setSoundClip(next->clip);
+        channel.emitter->setGroup(next->group);
+        channel.emitter->play();
+        channel.currentId = next->id;
+    }
+
+    void SoundManager::updateQueueChannels()
+    {
+        for (auto& entry : m_queueChannels) {
+            QueueChannel& channel = entry.second;
+            if ((channel.currentId != 0) &&
+                ((channel.emitter == nullptr) || channel.emitter->isFinished())) {
+                channel.currentId = 0;
+                startNextQueued(channel);
+            }
         }
     }
 
