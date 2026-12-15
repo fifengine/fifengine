@@ -30,12 +30,12 @@ namespace FIFE
      *
      * @return The new gain in dB.
      */
-    [[nodiscard]] float advanceDuckDb(
+    FIFE_API float advanceDuckDb(
         float currentDb, float targetDb, float deltaSeconds, float attackSeconds, float releaseSeconds);
 
     /** Converts a gain in dB to a linear multiplier.
      */
-    [[nodiscard]] float dbToLinear(float db);
+    FIFE_API float dbToLinear(float db);
 
     /** Computes per-group ducking gains from a set of rules.
      *
