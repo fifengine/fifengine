@@ -152,6 +152,19 @@ namespace FIFE {
 		void deleteEmitter(SoundEmitter* emitter);
 		SoundEmitter* getEmitter(uint32_t emitterId);
 		void releaseEmitter(uint32_t emitterId);
+
+		void duck(const std::string& targetGroup, const std::string& sourceGroup,
+		          float amountDb, float attackSeconds = 0.1, float releaseSeconds = 1.0);
+		void removeDuck(const std::string& targetGroup, const std::string& sourceGroup);
+		void clearDucks();
+		float getDuckGainDb(const std::string& targetGroup) const;
+
+		uint32_t queueSound(const SoundClipPtr& clip, const std::string& group,
+		                    int priority = 0, bool interrupt = false);
+		bool cancelQueuedSound(uint32_t id);
+		size_t clearQueuedSounds(const std::string& group);
+		size_t getQueuedSoundCount(const std::string& group) const;
+		uint32_t getCurrentQueuedSound(const std::string& group) const;
 			
 		ALCcontext* getContext();
 			
