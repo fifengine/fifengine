@@ -16,6 +16,7 @@
 // 3rd party library includes
 
 // FIFE includes
+#include "duckmixer.h"
 #include "fife_openal.h"
 #include "model/metamodel/modelcoords.h"
 #include "soundconfig.h"
@@ -233,6 +234,26 @@ namespace FIFE
              */
             uint32_t getCurrentQueuedSound(std::string const & group) const;
 
+            /** Attenuates targetGroup while sourceGroup is playing.
+             *
+             * @param targetGroup Group to attenuate.
+             * @param sourceGroup Group whose playback triggers the ducking.
+             * @param amountDb Attenuation in dB (must not be positive).
+             * @param attackSeconds Time to reach the attenuation.
+             * @param releaseSeconds Time to return to 0 dB.
+             */
+            void duck(std::string const & targetGroup, std::string const & sourceGroup,
+                      float amountDb, float attackSeconds = 0.1F, float releaseSeconds = 1.0F);
+
+            /** Removes a ducking rule. */
+            void removeDuck(std::string const & targetGroup, std::string const & sourceGroup);
+
+            /** Removes all ducking rules. */
+            void clearDucks();
+
+            /** Returns the current ducking gain in dB for a target group. */
+            float getDuckGainDb(std::string const & targetGroup) const;
+
             /** Creates SoundEffect of the specific type.
              * @param type See SoundEffectType
              */
@@ -445,6 +466,18 @@ namespace FIFE
 
             //! Next queue id, unique across all channels.
             uint32_t m_nextQueueId{1};
+
+            //! True when the group has an emitter that is currently playing.
+            bool isGroupPlaying(std::string const & group) const;
+
+            //! Ducking rules and their current gains.
+            DuckMixer m_duckMixer;
+
+            //! Timestamp of the previous update, for ducking attack/release.
+            uint64_t m_lastUpdateTimestamp{0};
+
+            //! Whether m_lastUpdateTimestamp holds a real timestamp (0 is valid).
+            bool m_hasUpdateTimestamp{false};
     };
 } // namespace FIFE
 #endif

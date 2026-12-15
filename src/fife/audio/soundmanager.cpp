@@ -25,6 +25,7 @@
 #include "soundemitter.h"
 #include "util/base/exception.h"
 #include "util/log/logger.h"
+#include "util/time/timemanager.h"
 #include "vfs/vfs.h"
 
 namespace FIFE
@@ -388,6 +389,26 @@ namespace FIFE
         }
 
         updateQueueChannels();
+
+        uint64_t const now = TimeManager::instance()->now64();
+        float deltaSeconds = 0.0F;
+        if (m_hasUpdateTimestamp) {
+            deltaSeconds =
+                std::min(1.0F, static_cast<float>(now - m_lastUpdateTimestamp) / 1000.0F);
+        }
+        m_lastUpdateTimestamp = now;
+        m_hasUpdateTimestamp  = true;
+
+        m_duckMixer.update(deltaSeconds, [this](std::string const & group) {
+            return isGroupPlaying(group);
+        });
+
+        for (auto const & [group, emitters] : m_groups) {
+            float const multiplier = m_duckMixer.getGainMultiplier(group);
+            for (auto* emitter : emitters) {
+                emitter->setGainMultiplier(multiplier);
+            }
+        }
     }
 
     SoundEmitter* SoundManager::getEmitter(uint32_t emitterId) const
@@ -873,6 +894,39 @@ namespace FIFE
                 startNextQueued(channel);
             }
         }
+    }
+
+    void SoundManager::duck(std::string const & targetGroup, std::string const & sourceGroup,
+                            float amountDb, float attackSeconds, float releaseSeconds)
+    {
+        m_duckMixer.addRule(targetGroup, sourceGroup, amountDb, attackSeconds, releaseSeconds);
+    }
+
+    void SoundManager::removeDuck(std::string const & targetGroup, std::string const & sourceGroup)
+    {
+        m_duckMixer.removeRule(targetGroup, sourceGroup);
+    }
+
+    void SoundManager::clearDucks()
+    {
+        m_duckMixer.clear();
+    }
+
+    float SoundManager::getDuckGainDb(std::string const & targetGroup) const
+    {
+        return m_duckMixer.getGainDb(targetGroup);
+    }
+
+    bool SoundManager::isGroupPlaying(std::string const & group) const
+    {
+        auto const groupIt = m_groups.find(group);
+        if (groupIt == m_groups.end()) {
+            return false;
+        }
+        return std::ranges::any_of(groupIt->second, [](SoundEmitter* emitter) {
+            return (emitter != nullptr) && emitter->isActive() &&
+                   (emitter->getState() == SD_PLAYING_STATE);
+        });
     }
 
 } // namespace FIFE
