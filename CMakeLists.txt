@@ -464,6 +464,7 @@ message(STATUS "----------------------------------------------------------------
 set(
   FIFE_SOURCES
   src/fife/audio/actionaudio.cpp
+  src/fife/audio/memorysounddecoder.cpp
   src/fife/audio/soundclip.cpp
   src/fife/audio/soundclipmanager.cpp
   src/fife/audio/soundemitter.cpp
@@ -713,6 +714,7 @@ set(
   src/fife/modules.h
   src/fife/audio/actionaudio.h
   src/fife/audio/fife_openal.h
+  src/fife/audio/memorysounddecoder.h
   src/fife/audio/soundclip.h
   src/fife/audio/soundclipmanager.h
   src/fife/audio/soundconfig.h
