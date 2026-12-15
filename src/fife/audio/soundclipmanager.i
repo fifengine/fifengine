@@ -7,8 +7,24 @@
 #include "audio/soundclipmanager.h"
 %}
 
+%typemap(in) (const void *data, size_t size) {
+	char *buffer = nullptr;
+	Py_ssize_t length = 0;
+	if (PyBytes_AsStringAndSize($input, &buffer, &length) == -1) {
+		SWIG_fail;
+	}
+	$1 = buffer;
+	$2 = static_cast<size_t>(length);
+}
+
 namespace FIFE {
 	class SoundClip;
+
+	enum MemoryAudioFormat {
+		MEMORY_AUDIO_OGG,
+		MEMORY_AUDIO_PCM_S16LE,
+		MEMORY_AUDIO_PCM_U8
+	};
 
 	class SoundClipManager : public IResourceManager {
 	public:
@@ -21,6 +37,9 @@ namespace FIFE {
 
 		virtual SoundClipPtr create(const std::string& name, IResourceLoader* loader = 0);
 		virtual SoundClipPtr load(const std::string& name, IResourceLoader* loader = 0);		
+		virtual SoundClipPtr loadFromMemory(const std::string& name, const void* data, size_t size,
+		                                    MemoryAudioFormat format, uint64_t sampleRate = 0,
+		                                    bool stereo = false);
 		virtual SoundClipPtr add(SoundClip* res);
 
 		virtual bool exists(const std::string& name);

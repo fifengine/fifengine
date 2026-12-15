@@ -494,7 +494,7 @@ namespace FIFE
 
         std::unique_ptr<SoundDecoder> decoder;
         switch (format) {
-        case MemoryAudioFormat::OGG: {
+        case MemoryAudioFormat::MEMORY_AUDIO_OGG: {
             if (size > std::numeric_limits<uint32_t>::max()) {
                 throw InvalidArgument("SoundClipManager::loadFromMemory: OGG data too large");
             }
@@ -504,14 +504,15 @@ namespace FIFE
             decoder   = std::make_unique<SoundDecoderOgg>(raw.release());
             break;
         }
-        case MemoryAudioFormat::PCM_S16LE:
-        case MemoryAudioFormat::PCM_U8: {
+        case MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE:
+        case MemoryAudioFormat::MEMORY_AUDIO_PCM_U8: {
             if (sampleRate == 0) {
                 throw InvalidArgument("SoundClipManager::loadFromMemory: PCM sample rate is required");
             }
             auto const* bytes = static_cast<const uint8_t*>(data);
             decoder           = std::make_unique<MemorySoundDecoder>(
-                std::span<const uint8_t>(bytes, size), sampleRate, stereo, format == MemoryAudioFormat::PCM_U8);
+                std::span<const uint8_t>(bytes, size), sampleRate, stereo,
+                format == MemoryAudioFormat::MEMORY_AUDIO_PCM_U8);
             break;
         }
         default:

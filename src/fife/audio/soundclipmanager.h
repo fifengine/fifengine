@@ -28,11 +28,11 @@ namespace FIFE
 
     /** Audio encodings accepted by SoundClipManager::loadFromMemory.
      */
-    enum class MemoryAudioFormat : uint8_t
+    enum MemoryAudioFormat : uint8_t
     {
-        OGG,
-        PCM_S16LE,
-        PCM_U8
+        MEMORY_AUDIO_OGG,
+        MEMORY_AUDIO_PCM_S16LE,
+        MEMORY_AUDIO_PCM_U8
     };
 
     /** SoundClipManager

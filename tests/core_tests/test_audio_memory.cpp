@@ -71,7 +71,7 @@ TEST_CASE("SoundClipManager loads PCM from memory", "[core][audio][memory]")
     std::vector<uint8_t> const pcm(4410 * 2, 0); // 0.1 s mono 16-bit at 44100 Hz
 
     auto clip = manager.loadFromMemory("memory-pcm", pcm.data(), pcm.size(),
-                                       FIFE::MemoryAudioFormat::PCM_S16LE, 44100, false);
+                                       FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
     REQUIRE(clip);
     REQUIRE(clip->getDecoder() != nullptr);
     REQUIRE(clip->getDecoder()->getSampleRate() == 44100U);
@@ -80,7 +80,7 @@ TEST_CASE("SoundClipManager loads PCM from memory", "[core][audio][memory]")
 
     // Same name returns the cached clip.
     REQUIRE(manager.loadFromMemory("memory-pcm", pcm.data(), pcm.size(),
-                                   FIFE::MemoryAudioFormat::PCM_S16LE, 44100, false) == clip);
+                                   FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false) == clip);
 }
 
 TEST_CASE("SoundClipManager loads OGG from memory", "[core][audio][memory]")
@@ -99,7 +99,7 @@ TEST_CASE("SoundClipManager loads OGG from memory", "[core][audio][memory]")
 
     FIFE::SoundClipManager manager;
     auto clip = manager.loadFromMemory("memory-ogg", ogg.data(), ogg.size(),
-                                       FIFE::MemoryAudioFormat::OGG);
+                                       FIFE::MemoryAudioFormat::MEMORY_AUDIO_OGG);
     REQUIRE(clip);
     REQUIRE(clip->getDecoder() != nullptr);
     REQUIRE(clip->getDecoder()->getDecodedLength() > 0U);
