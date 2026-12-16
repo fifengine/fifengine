@@ -8,6 +8,7 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -24,6 +25,15 @@
 
 namespace FIFE
 {
+
+    /** Audio encodings accepted by SoundClipManager::loadFromMemory.
+     */
+    enum MemoryAudioFormat : uint8_t
+    {
+        MEMORY_AUDIO_OGG,
+        MEMORY_AUDIO_PCM_S16LE,
+        MEMORY_AUDIO_PCM_U8
+    };
 
     /** SoundClipManager
      *
@@ -104,6 +114,27 @@ namespace FIFE
              *
              */
             virtual SoundClipPtr load(std::string const & name, IResourceLoader* loader = nullptr);
+
+            /** Creates and loads a SoundClip from memory.
+             *
+             * If a resource with this name already exists, the cached clip is returned.
+             * Requires a current OpenAL context (an initialised SoundManager).
+             *
+             * @param name Resource name.
+             * @param data Encoded audio bytes (OGG) or raw interleaved PCM.
+             * @param size Number of bytes in data.
+             * @param format Audio encoding.
+             * @param sampleRate Required for PCM formats.
+             * @param stereo PCM is interleaved stereo when true, mono otherwise.
+             * @return The loaded SoundClip.
+             */
+            virtual SoundClipPtr loadFromMemory(
+                std::string const & name,
+                void const * data,
+                size_t size,
+                MemoryAudioFormat format,
+                uint64_t sampleRate = 0,
+                bool stereo         = false);
 
             /** Add an Image to the manager
              *

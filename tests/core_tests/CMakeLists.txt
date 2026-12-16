@@ -23,6 +23,12 @@ set(
   test_atlasbook.cpp
   test_atlas_tile.cpp
   test_asset_resolver.cpp
+  test_audio_memory.cpp
+  test_audio_queue.cpp
+  test_audio_gain.cpp
+  test_audio_duck.cpp
+  test_duckmixer.cpp
+  test_soundqueue.cpp
   test_dat1.cpp
   test_dat2.cpp
   test_renderbackend_dummy.cpp

@@ -464,10 +464,13 @@ message(STATUS "----------------------------------------------------------------
 set(
   FIFE_SOURCES
   src/fife/audio/actionaudio.cpp
+  src/fife/audio/duckmixer.cpp
+  src/fife/audio/memorysounddecoder.cpp
   src/fife/audio/soundclip.cpp
   src/fife/audio/soundclipmanager.cpp
   src/fife/audio/soundemitter.cpp
   src/fife/audio/soundmanager.cpp
+  src/fife/audio/soundqueue.cpp
   src/fife/audio/soundsource.cpp
   src/fife/audio/effects/soundeffect.cpp
   src/fife/audio/effects/soundeffectmanager.cpp
@@ -712,13 +715,16 @@ set(
   src/fife/platform.h
   src/fife/modules.h
   src/fife/audio/actionaudio.h
+  src/fife/audio/duckmixer.h
   src/fife/audio/fife_openal.h
+  src/fife/audio/memorysounddecoder.h
   src/fife/audio/soundclip.h
   src/fife/audio/soundclipmanager.h
   src/fife/audio/soundconfig.h
   src/fife/audio/sounddecoder.h
   src/fife/audio/soundemitter.h
   src/fife/audio/soundmanager.h
+  src/fife/audio/soundqueue.h
   src/fife/audio/soundsource.h
   src/fife/audio/effects/soundeffect.h
   src/fife/audio/effects/soundeffectmanager.h

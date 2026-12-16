@@ -25,6 +25,7 @@
 #include "soundemitter.h"
 #include "util/base/exception.h"
 #include "util/log/logger.h"
+#include "util/time/timemanager.h"
 #include "vfs/vfs.h"
 
 namespace FIFE
@@ -53,6 +54,9 @@ namespace FIFE
 
     SoundManager::~SoundManager()
     {
+        // Release queued clips while the OpenAL context is still current.
+        m_queueChannels.clear();
+
         // delete all sources
         alDeleteSources(m_createdSources, &m_sources[0]);
         m_emitterVec.clear();
@@ -383,6 +387,27 @@ namespace FIFE
         for (auto& m_activeEmitter : m_activeEmitters) {
             m_activeEmitter.first->update();
         }
+
+        updateQueueChannels();
+
+        uint64_t const now = TimeManager::instance()->now64();
+        float deltaSeconds = 0.0F;
+        if (m_hasUpdateTimestamp) {
+            deltaSeconds = std::min(1.0F, static_cast<float>(now - m_lastUpdateTimestamp) / 1000.0F);
+        }
+        m_lastUpdateTimestamp = now;
+        m_hasUpdateTimestamp  = true;
+
+        m_duckMixer.update(deltaSeconds, [this](std::string const & group) {
+            return isGroupPlaying(group);
+        });
+
+        for (auto const& [group, emitters] : m_groups) {
+            float const multiplier = m_duckMixer.getGainMultiplier(group);
+            for (auto* emitter : emitters) {
+                emitter->setGainMultiplier(multiplier);
+            }
+        }
     }
 
     SoundEmitter* SoundManager::getEmitter(uint32_t emitterId) const
@@ -422,6 +447,14 @@ namespace FIFE
     void SoundManager::releaseEmitter(uint32_t emitterId)
     {
         auto& ptr = m_emitterVec.at(emitterId);
+        if (ptr) {
+            for (auto& entry : m_queueChannels) {
+                if (entry.second.emitter == ptr.get()) {
+                    entry.second.emitter   = nullptr;
+                    entry.second.currentId = 0;
+                }
+            }
+        }
         if (ptr && ptr->isActive()) {
             releaseSource(ptr.get());
         }
@@ -643,6 +676,8 @@ namespace FIFE
             // FL_WARN(_log(), "SoundEmitter could not be found in the given group.");
             return;
         }
+        // A group's duck multiplier must not stick to an emitter that leaves it.
+        emitter->setGainMultiplier(1.0F);
     }
 
     void SoundManager::removeGroup(std::string const & group)
@@ -767,6 +802,145 @@ namespace FIFE
         for (; emitterIt != groupIt->second.end(); ++emitterIt) {
             (*emitterIt)->setMinGain(gain);
         }
+    }
+
+    uint32_t SoundManager::queueSound(
+        SoundClipPtr const & clip, std::string const & group, int priority, bool interrupt)
+    {
+        if (!clip) {
+            throw InvalidArgument("SoundManager::queueSound: sound clip is null");
+        }
+        if (m_state != SM_STATE_PLAY) {
+            return 0;
+        }
+
+        QueueChannel& channel = m_queueChannels[group];
+        if (interrupt) {
+            if (channel.emitter != nullptr) {
+                channel.emitter->stop();
+            }
+            channel.currentId = 0;
+            channel.queue.clearAll();
+        }
+
+        if (m_nextQueueId == 0) {
+            m_nextQueueId = 1;
+        }
+        uint32_t const id = m_nextQueueId++;
+        channel.queue.push(clip, group, priority, id);
+
+        if (channel.currentId == 0) {
+            startNextQueued(channel);
+        }
+        return id;
+    }
+
+    bool SoundManager::cancelQueuedSound(uint32_t id)
+    {
+        if (id == 0) {
+            return false;
+        }
+
+        for (auto& entry : m_queueChannels) {
+            QueueChannel& channel = entry.second;
+            if (channel.currentId == id) {
+                if (channel.emitter != nullptr) {
+                    channel.emitter->stop();
+                }
+                channel.currentId = 0;
+                startNextQueued(channel);
+                return true;
+            }
+            if (channel.queue.cancel(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    size_t SoundManager::clearQueuedSounds(std::string const & group)
+    {
+        auto it = m_queueChannels.find(group);
+        return (it != m_queueChannels.end()) ? it->second.queue.clear(group) : 0;
+    }
+
+    size_t SoundManager::getQueuedSoundCount(std::string const & group) const
+    {
+        auto it = m_queueChannels.find(group);
+        return (it != m_queueChannels.end()) ? it->second.queue.size() : 0;
+    }
+
+    uint32_t SoundManager::getCurrentQueuedSound(std::string const & group) const
+    {
+        auto it = m_queueChannels.find(group);
+        return (it != m_queueChannels.end()) ? it->second.currentId : 0;
+    }
+
+    void SoundManager::startNextQueued(QueueChannel& channel)
+    {
+        auto next = channel.queue.popNext();
+        if (!next) {
+            channel.currentId = 0;
+            return;
+        }
+
+        if (channel.emitter == nullptr) {
+            channel.emitter = createEmitter();
+        }
+        // reset() clears group membership, so the group is assigned afterwards.
+        channel.emitter->reset();
+        channel.emitter->setLooping(false);
+        channel.emitter->setSoundClip(next->clip);
+        channel.emitter->setGroup(next->group);
+        channel.emitter->play();
+        channel.currentId = next->id;
+    }
+
+    void SoundManager::updateQueueChannels()
+    {
+        for (auto& entry : m_queueChannels) {
+            QueueChannel& channel = entry.second;
+            if ((channel.currentId != 0) && ((channel.emitter == nullptr) || channel.emitter->isFinished())) {
+                channel.currentId = 0;
+                startNextQueued(channel);
+            }
+        }
+    }
+
+    void SoundManager::duck(
+        std::string const & targetGroup,
+        std::string const & sourceGroup,
+        float amountDb,
+        float attackSeconds,
+        float releaseSeconds)
+    {
+        m_duckMixer.addRule(targetGroup, sourceGroup, amountDb, attackSeconds, releaseSeconds);
+    }
+
+    void SoundManager::removeDuck(std::string const & targetGroup, std::string const & sourceGroup)
+    {
+        m_duckMixer.removeRule(targetGroup, sourceGroup);
+    }
+
+    void SoundManager::clearDucks()
+    {
+        m_duckMixer.clear();
+    }
+
+    float SoundManager::getDuckGainDb(std::string const & targetGroup) const
+    {
+        return m_duckMixer.getGainDb(targetGroup);
+    }
+
+    bool SoundManager::isGroupPlaying(std::string const & group) const
+    {
+        auto const groupIt = m_groups.find(group);
+        if (groupIt == m_groups.end()) {
+            return false;
+        }
+        return std::ranges::any_of(groupIt->second, [](SoundEmitter const * emitter) {
+            return (emitter != nullptr) && emitter->isActive() && (emitter->getState() == SD_PLAYING_STATE);
+        });
     }
 
 } // namespace FIFE

@@ -317,10 +317,11 @@ namespace FIFE
             m_manager->removeFromGroup(this);
             m_group = "";
         }
-        m_samplesOffset = 0;
-        m_fadeIn        = false;
-        m_fadeOut       = false;
-        m_origGain      = 0;
+        m_samplesOffset             = 0;
+        m_fadeIn                    = false;
+        m_fadeOut                   = false;
+        m_origGain                  = 0;
+        m_internData.gainMultiplier = 1.0F;
     }
 
     void SoundEmitter::release()
@@ -498,15 +499,33 @@ namespace FIFE
 
     void SoundEmitter::setGain(float gain)
     {
-        if (isActive()) {
-            alSourcef(m_source, AL_GAIN, gain);
-        }
         m_internData.volume = gain;
+        if (isActive()) {
+            alSourcef(m_source, AL_GAIN, getEffectiveGain());
+        }
     }
 
     float SoundEmitter::getGain() const
     {
         return m_internData.volume;
+    }
+
+    void SoundEmitter::setGainMultiplier(float multiplier)
+    {
+        m_internData.gainMultiplier = std::max(0.0F, multiplier);
+        if (isActive()) {
+            alSourcef(m_source, AL_GAIN, getEffectiveGain());
+        }
+    }
+
+    float SoundEmitter::getGainMultiplier() const
+    {
+        return m_internData.gainMultiplier;
+    }
+
+    float SoundEmitter::getEffectiveGain() const
+    {
+        return m_internData.volume * m_internData.gainMultiplier;
     }
 
     void SoundEmitter::setMaxGain(float gain)
@@ -887,6 +906,7 @@ namespace FIFE
     void SoundEmitter::resetInternData()
     {
         m_internData.volume         = 1.0;
+        m_internData.gainMultiplier = 1.0;
         m_internData.maxVolume      = 1.0;
         m_internData.minVolume      = 0.0;
         m_internData.refDistance    = 1.0;

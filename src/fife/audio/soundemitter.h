@@ -188,6 +188,20 @@ namespace FIFE
              */
             float getGain() const;
 
+            /** Sets a multiplier applied on top of the base gain, e.g. for bus ducking.
+             *
+             * @param multiplier The multiplier. Negative values are clamped to 0.
+             */
+            void setGainMultiplier(float multiplier);
+
+            /** Returns the multiplier applied on top of the base gain.
+             */
+            float getGainMultiplier() const;
+
+            /** Returns base gain x gain multiplier.
+             */
+            float getEffectiveGain() const;
+
             /** Sets the max. gain of the emitter
              *
              * @param gain The gain value. 0=silence ... 1.0=normal loudness.
@@ -412,6 +426,7 @@ namespace FIFE
             struct FIFE_API internData
             {
                     float volume;
+                    float gainMultiplier;
                     float maxVolume;
                     float minVolume;
                     float refDistance;

@@ -5,18 +5,26 @@
 #include "soundclipmanager.h"
 
 // Standard C++ library includes
+#include <cstring>
 #include <format>
+#include <limits>
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 
 // 3rd party library includes
 
 // FIFE includes
+#include "audio/memorysounddecoder.h"
+#include "loaders/native/audio/sounddecoder_ogg.h"
+#include "util/base/exception.h"
 #include "util/log/logger.h"
 #include "util/resource/resource.h"
 #include "util/resource/resourcemanager.h"
+#include "vfs/raw/rawdata.h"
+#include "vfs/raw/rawdatamemsource.h"
 
 namespace FIFE
 {
@@ -472,6 +480,55 @@ namespace FIFE
         }
 
         return 0;
+    }
+
+    SoundClipPtr SoundClipManager::loadFromMemory(
+        std::string const & name,
+        void const * data,
+        size_t size,
+        MemoryAudioFormat format,
+        uint64_t sampleRate,
+        bool stereo)
+    {
+        if (exists(name)) {
+            return get(name);
+        }
+        if ((data == nullptr) || (size == 0)) {
+            throw InvalidArgument("SoundClipManager::loadFromMemory: empty audio data");
+        }
+
+        std::unique_ptr<SoundDecoder> decoder;
+        switch (format) {
+        case MemoryAudioFormat::MEMORY_AUDIO_OGG: {
+            if (size > std::numeric_limits<uint32_t>::max()) {
+                throw InvalidArgument("SoundClipManager::loadFromMemory: OGG data too large");
+            }
+            auto source = std::make_unique<RawDataMemSource>(static_cast<uint32_t>(size));
+            std::memcpy(source->getRawData(), data, size);
+            auto raw = std::make_unique<RawData>(source.release());
+            decoder  = std::make_unique<SoundDecoderOgg>(raw.release());
+            break;
+        }
+        case MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE:
+        case MemoryAudioFormat::MEMORY_AUDIO_PCM_U8: {
+            if (sampleRate == 0) {
+                throw InvalidArgument("SoundClipManager::loadFromMemory: PCM sample rate is required");
+            }
+            auto const * bytes = static_cast<uint8_t const *>(data);
+            decoder            = std::make_unique<MemorySoundDecoder>(
+                std::span<uint8_t const>(bytes, size),
+                sampleRate,
+                stereo,
+                format == MemoryAudioFormat::MEMORY_AUDIO_PCM_U8);
+            break;
+        }
+        default:
+            throw InvalidArgument("SoundClipManager::loadFromMemory: unknown audio format");
+        }
+
+        auto clip = std::make_unique<SoundClip>(name);
+        clip->loadFromDecoder(std::move(decoder));
+        return add(clip.release());
     }
 
 } // namespace FIFE
