@@ -59,8 +59,8 @@ namespace FIFE
              * If the deck is idle it crossfades from the active deck. If it is
              * already active it restarts with a self fade.
              */
-            void playOnDeck(uint32_t deck, std::vector<SoundClipPtr> const & clips,
-                            float fadeSeconds, bool loop = false);
+            void playOnDeck(
+                uint32_t deck, std::vector<SoundClipPtr> const & clips, float fadeSeconds, bool loop = false);
 
             /** Clears the pending clip list of a deck. */
             void prepareDeck(uint32_t deck);

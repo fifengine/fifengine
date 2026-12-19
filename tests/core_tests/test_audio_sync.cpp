@@ -20,8 +20,8 @@ namespace
     FIFE::SoundClipPtr makeClip(FIFE::SoundClipManager& manager, std::string const & name)
     {
         std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0);
-        return manager.loadFromMemory(name, pcm.data(), pcm.size(),
-                                      FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+        return manager.loadFromMemory(
+            name, pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
     }
 } // namespace
 

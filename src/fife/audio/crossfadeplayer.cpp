@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <string>
 #include <utility>
+#include <vector>
 
 // FIFE includes
 #include "audio/soundemitter.h"
@@ -38,8 +40,7 @@ namespace FIFE
         return (t <= 0.0F) ? 0.0F : std::sin(t * std::numbers::pi_v<float> / 2.0F);
     }
 
-    CrossfadePlayer::CrossfadePlayer(SoundManager* manager, std::string bus) :
-        m_manager(manager), m_bus(std::move(bus))
+    CrossfadePlayer::CrossfadePlayer(SoundManager* manager, std::string bus) : m_manager(manager), m_bus(std::move(bus))
     {
         if (m_manager == nullptr) {
             throw InvalidArgument("CrossfadePlayer: sound manager is null");
@@ -63,8 +64,8 @@ namespace FIFE
         playOnDeck(incoming, clips, fadeSeconds, loop);
     }
 
-    void CrossfadePlayer::playOnDeck(uint32_t deck, std::vector<SoundClipPtr> const & clips,
-                                     float fadeSeconds, bool loop)
+    void CrossfadePlayer::playOnDeck(
+        uint32_t deck, std::vector<SoundClipPtr> const & clips, float fadeSeconds, bool loop)
     {
         if (!m_manager->isActive()) {
             return;
@@ -78,7 +79,7 @@ namespace FIFE
         settleFade();
 
         float const fade   = (fadeSeconds < 0.0F) ? m_fadeSeconds : fadeSeconds;
-        bool const restart = (m_activeDeck == static_cast<int32_t>(deck));
+        bool const restart = std::cmp_equal(m_activeDeck, deck);
         if (restart) {
             stopDeckPlayback(deck);
             m_activeDeck = -1;
@@ -86,7 +87,7 @@ namespace FIFE
 
         startDeck(deck, clips, loop);
         if (restart && (fade > 0.0F)) {
-            m_decks[deck].gain = 0.0F;
+            m_decks.at(deck).gain = 0.0F;
             beginFadeIn(deck, fade);
         } else {
             beginFade(deck, fade);
@@ -140,12 +141,12 @@ namespace FIFE
         }
         settleFade();
 
-        m_fading      = true;
-        m_stopping    = true;
-        m_outgoingDeck = static_cast<uint32_t>(m_activeDeck);
-        m_fadeStartMs  = TimeManager::instance()->now64();
-        m_fadeDurationMs = static_cast<uint64_t>(fadeSeconds * 1000.0F);
-        m_fadeFromGains[m_outgoingDeck] = m_decks[m_outgoingDeck].gain;
+        m_fading                           = true;
+        m_stopping                         = true;
+        m_outgoingDeck                     = static_cast<uint32_t>(m_activeDeck);
+        m_fadeStartMs                      = TimeManager::instance()->now64();
+        m_fadeDurationMs                   = static_cast<uint64_t>(fadeSeconds * 1000.0F);
+        m_fadeFromGains.at(m_outgoingDeck) = m_decks.at(m_outgoingDeck).gain;
     }
 
     void CrossfadePlayer::update()
@@ -157,19 +158,18 @@ namespace FIFE
         if (m_fading) {
             uint64_t const now     = TimeManager::instance()->now64();
             uint64_t const elapsed = now - m_fadeStartMs;
-            float const t = (m_fadeDurationMs == 0)
-                ? 1.0F
-                : std::min(1.0F, static_cast<float>(elapsed) / static_cast<float>(m_fadeDurationMs));
+            float const t = (m_fadeDurationMs == 0) ?
+                                1.0F :
+                                std::min(1.0F, static_cast<float>(elapsed) / static_cast<float>(m_fadeDurationMs));
 
             if (m_stopping) {
-                m_decks[m_outgoingDeck].gain =
-                    m_fadeFromGains[m_outgoingDeck] * equalPowerOut(t);
+                m_decks.at(m_outgoingDeck).gain = m_fadeFromGains.at(m_outgoingDeck) * equalPowerOut(t);
             } else {
-                m_decks[m_incomingDeck].gain = m_fadeFromGains[m_incomingDeck] +
-                    ((m_fadeToGains[m_incomingDeck] - m_fadeFromGains[m_incomingDeck]) * equalPowerIn(t));
+                m_decks.at(m_incomingDeck).gain =
+                    m_fadeFromGains.at(m_incomingDeck) +
+                    ((m_fadeToGains.at(m_incomingDeck) - m_fadeFromGains.at(m_incomingDeck)) * equalPowerIn(t));
                 if (m_fadeHasOutgoing) {
-                    m_decks[m_outgoingDeck].gain =
-                        m_fadeFromGains[m_outgoingDeck] * equalPowerOut(t);
+                    m_decks.at(m_outgoingDeck).gain = m_fadeFromGains.at(m_outgoingDeck) * equalPowerOut(t);
                 }
             }
             applyGains();
@@ -185,9 +185,9 @@ namespace FIFE
         }
 
         if (m_activeDeck != -1) {
-            Deck& deck = m_decks[static_cast<uint32_t>(m_activeDeck)];
-            bool const finished = !deck.emitters.empty() &&
-                std::ranges::all_of(deck.emitters, [](SoundEmitter* emitter) {
+            Deck& deck = m_decks.at(static_cast<uint32_t>(m_activeDeck));
+            bool const finished =
+                !deck.emitters.empty() && std::ranges::all_of(deck.emitters, [](SoundEmitter* emitter) {
                     return (emitter == nullptr) || emitter->isFinished();
                 });
             if (finished) {
@@ -252,7 +252,7 @@ namespace FIFE
             deck.emitters.push_back(m_manager->createEmitter());
         }
         while (deck.emitters.size() > count) {
-            SoundEmitter* emitter = deck.emitters.back();
+            SoundEmitter const * emitter = deck.emitters.back();
             deck.emitters.pop_back();
             if (emitter != nullptr) {
                 m_manager->releaseEmitter(emitter->getId());
@@ -309,14 +309,13 @@ namespace FIFE
 
     void CrossfadePlayer::beginFade(uint32_t incoming, float fadeSeconds)
     {
-        bool const hasOutgoing =
-            (m_activeDeck != -1) && (static_cast<uint32_t>(m_activeDeck) != incoming);
+        bool const hasOutgoing = (m_activeDeck != -1) && std::cmp_not_equal(m_activeDeck, incoming);
 
         if (!hasOutgoing || (fadeSeconds <= 0.0F)) {
-            m_fading          = false;
-            m_stopping        = false;
-            m_fadeHasOutgoing = false;
-            m_decks[incoming].gain = 1.0F;
+            m_fading                  = false;
+            m_stopping                = false;
+            m_fadeHasOutgoing         = false;
+            m_decks.at(incoming).gain = 1.0F;
             if (hasOutgoing) {
                 stopDeckPlayback(static_cast<uint32_t>(m_activeDeck));
             }
@@ -325,31 +324,31 @@ namespace FIFE
             return;
         }
 
-        m_fading          = true;
-        m_stopping        = false;
-        m_fadeHasOutgoing = true;
-        m_incomingDeck    = incoming;
-        m_outgoingDeck = static_cast<uint32_t>(m_activeDeck);
-        m_fadeStartMs  = TimeManager::instance()->now64();
-        m_fadeDurationMs = static_cast<uint64_t>(fadeSeconds * 1000.0F);
-        m_fadeFromGains[m_incomingDeck] = m_decks[m_incomingDeck].gain;
-        m_fadeFromGains[m_outgoingDeck] = m_decks[m_outgoingDeck].gain;
-        m_fadeToGains[m_incomingDeck]   = 1.0F;
-        m_fadeToGains[m_outgoingDeck]   = 0.0F;
-        m_activeDeck = static_cast<int32_t>(incoming);
+        m_fading                           = true;
+        m_stopping                         = false;
+        m_fadeHasOutgoing                  = true;
+        m_incomingDeck                     = incoming;
+        m_outgoingDeck                     = static_cast<uint32_t>(m_activeDeck);
+        m_fadeStartMs                      = TimeManager::instance()->now64();
+        m_fadeDurationMs                   = static_cast<uint64_t>(fadeSeconds * 1000.0F);
+        m_fadeFromGains.at(m_incomingDeck) = m_decks.at(m_incomingDeck).gain;
+        m_fadeFromGains.at(m_outgoingDeck) = m_decks.at(m_outgoingDeck).gain;
+        m_fadeToGains.at(m_incomingDeck)   = 1.0F;
+        m_fadeToGains.at(m_outgoingDeck)   = 0.0F;
+        m_activeDeck                       = static_cast<int32_t>(incoming);
     }
 
     void CrossfadePlayer::beginFadeIn(uint32_t incoming, float fadeSeconds)
     {
-        m_fading          = true;
-        m_stopping        = false;
-        m_fadeHasOutgoing = false;
-        m_incomingDeck    = incoming;
-        m_fadeStartMs     = TimeManager::instance()->now64();
-        m_fadeDurationMs  = static_cast<uint64_t>(fadeSeconds * 1000.0F);
-        m_fadeFromGains[incoming] = 0.0F;
-        m_fadeToGains[incoming]   = 1.0F;
-        m_activeDeck              = static_cast<int32_t>(incoming);
+        m_fading                     = true;
+        m_stopping                   = false;
+        m_fadeHasOutgoing            = false;
+        m_incomingDeck               = incoming;
+        m_fadeStartMs                = TimeManager::instance()->now64();
+        m_fadeDurationMs             = static_cast<uint64_t>(fadeSeconds * 1000.0F);
+        m_fadeFromGains.at(incoming) = 0.0F;
+        m_fadeToGains.at(incoming)   = 1.0F;
+        m_activeDeck                 = static_cast<int32_t>(incoming);
     }
 
     void CrossfadePlayer::settleFade()
@@ -366,9 +365,9 @@ namespace FIFE
 
     void CrossfadePlayer::finishFade()
     {
-        m_decks[m_incomingDeck].gain = 1.0F;
+        m_decks.at(m_incomingDeck).gain = 1.0F;
         if (m_fadeHasOutgoing) {
-            m_decks[m_outgoingDeck].gain = 0.0F;
+            m_decks.at(m_outgoingDeck).gain = 0.0F;
         }
         applyGains();
         if (m_fadeHasOutgoing) {

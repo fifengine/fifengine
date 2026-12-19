@@ -395,8 +395,8 @@ namespace FIFE
         if (m_hasUpdateTimestamp) {
             deltaMs = now - m_lastUpdateTimestamp;
         }
-        m_lastUpdateTimestamp = now;
-        m_hasUpdateTimestamp  = true;
+        m_lastUpdateTimestamp    = now;
+        m_hasUpdateTimestamp     = true;
         float const deltaSeconds = std::min(1.0F, static_cast<float>(deltaMs) / 1000.0F);
 
         for (auto& bus : m_buses) {
@@ -408,8 +408,8 @@ namespace FIFE
         });
 
         for (auto const& [group, emitters] : m_groups) {
-            auto const busIt   = m_buses.find(group);
-            float const busGain = (busIt != m_buses.end()) ? busIt->second->getCurrentGain() : 1.0F;
+            auto const busIt       = m_buses.find(group);
+            float const busGain    = (busIt != m_buses.end()) ? busIt->second->getCurrentGain() : 1.0F;
             float const multiplier = busGain * m_duckMixer.getGainMultiplier(group);
             for (auto* emitter : emitters) {
                 emitter->setGainMultiplier(multiplier);

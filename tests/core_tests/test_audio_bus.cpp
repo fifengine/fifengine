@@ -120,8 +120,8 @@ TEST_CASE("SoundManager multiplies bus and duck gains", "[core][audio][bus]")
 
     FIFE::SoundClipManager clips;
     std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0);
-    auto const clip = clips.loadFromMemory("bus-duck", pcm.data(), pcm.size(),
-                                          FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+    auto const clip = clips.loadFromMemory(
+        "bus-duck", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
 
     auto* speech = soundmanager.createEmitter();
     speech->setSoundClip(clip);

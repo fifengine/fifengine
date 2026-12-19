@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string>
 #include <utility>
 
 namespace FIFE
@@ -63,11 +64,11 @@ namespace FIFE
             return;
         }
 
-        m_fading          = true;
-        m_fadeStartGain   = m_gain;
-        m_fadeTargetGain  = target;
-        m_fadeElapsedMs   = 0;
-        m_fadeDurationMs  = static_cast<uint64_t>(seconds * 1000.0F);
+        m_fading         = true;
+        m_fadeStartGain  = m_gain;
+        m_fadeTargetGain = target;
+        m_fadeElapsedMs  = 0;
+        m_fadeDurationMs = static_cast<uint64_t>(seconds * 1000.0F);
     }
 
     bool AudioBus::isFading() const
@@ -93,8 +94,7 @@ namespace FIFE
             return;
         }
 
-        float const progress =
-            static_cast<float>(m_fadeElapsedMs) / static_cast<float>(m_fadeDurationMs);
-        m_gain = m_fadeStartGain + ((m_fadeTargetGain - m_fadeStartGain) * progress);
+        float const progress = static_cast<float>(m_fadeElapsedMs) / static_cast<float>(m_fadeDurationMs);
+        m_gain               = m_fadeStartGain + ((m_fadeTargetGain - m_fadeStartGain) * progress);
     }
 } // namespace FIFE
