@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<VBox hexpand="1" vexpand="1">
+  <Label text="FIFE Audio Playground"/>
+  <Label name="status" text="audio: starting"/>
+  <Spacer vexpand="1"/>
+  <Button name="quitButton" text="Quit"/>
+</VBox>
