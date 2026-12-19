@@ -89,6 +89,10 @@ namespace FIFE
             uint32_t getDeckEmitterCount(uint32_t deck) const;
             SoundEmitter* getDeckEmitter(uint32_t deck, uint32_t index) const;
             float getDeckGain(uint32_t deck) const;
+
+            /** Manually sets a deck gain (0..1) and cancels a running fade. */
+            void setDeckGain(uint32_t deck, float gain);
+
             bool isPlaying() const;
 
         private:

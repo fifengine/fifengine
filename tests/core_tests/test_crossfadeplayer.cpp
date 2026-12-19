@@ -196,3 +196,29 @@ TEST_CASE("CrossfadePlayer starts the incoming deck silent", "[core][audio][cros
     REQUIRE(player.getDeckEmitters(1).at(0)->getGain() == Catch::Approx(0.0F));
     REQUIRE(player.getDeckEmitters(0).at(0)->getGain() == Catch::Approx(1.0F));
 }
+
+TEST_CASE("CrossfadePlayer exposes manual deck gains", "[core][audio][crossfade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+
+    FIFE::SoundClipManager clips;
+    auto const first  = makeClip(clips, "manual-1");
+    auto const second = makeClip(clips, "manual-2");
+
+    FIFE::CrossfadePlayer player(&soundmanager, "music");
+    player.play(first, 0.0F);
+    player.play(second, 0.0F);
+
+    player.setDeckGain(0, 0.25F);
+    REQUIRE(player.getDeckGain(0) == Catch::Approx(0.25F));
+    REQUIRE(player.getDeckEmitters(0).at(0)->getGain() == Catch::Approx(0.25F));
+
+    player.setDeckGain(1, 2.0F);
+    REQUIRE(player.getDeckGain(1) == Catch::Approx(1.0F));
+
+    player.setDeckGain(1, -1.0F);
+    REQUIRE(player.getDeckGain(1) == Catch::Approx(0.0F));
+}

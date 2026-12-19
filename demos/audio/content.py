@@ -51,9 +51,26 @@ def _calm() -> list[float]:
     return envelope(pad, attack=0.5, release=0.8)
 
 
+def _calm_b() -> list[float]:
+    pad = _sequence(
+        _chord(A_MINOR, 2.0),
+        _chord(C_MAJOR, 2.0),
+        _chord(A_MINOR, 2.0),
+        _chord(C_MAJOR, 2.0),
+    )
+    return envelope(pad, attack=0.5, release=0.8)
+
+
 def _tense() -> list[float]:
     drone = mix(sine(110.0, 8.0, 0.10), sine(164.81, 8.0, 0.05))
     pulse = envelope(mix(sine(220.0, 0.25, 0.08), sine(329.63, 0.25, 0.05)),
+                     attack=0.01, release=0.20)
+    return mix(drone, _repeat(pulse, 32))
+
+
+def _tense_b() -> list[float]:
+    drone = mix(sine(98.0, 8.0, 0.10), sine(146.83, 8.0, 0.05))
+    pulse = envelope(mix(sine(196.0, 0.25, 0.08), sine(293.66, 0.25, 0.05)),
                      attack=0.01, release=0.20)
     return mix(drone, _repeat(pulse, 32))
 
@@ -98,7 +115,9 @@ def build_tracks() -> dict[str, list[bytes]]:
     """Returns track name -> list of synchronized stem PCMs."""
     return {
         "calm": [to_pcm16(_fit(_calm(), 8.0))],
+        "calm_b": [to_pcm16(_fit(_calm_b(), 8.0))],
         "tense": [to_pcm16(_fit(_tense(), 8.0))],
+        "tense_b": [to_pcm16(_fit(_tense_b(), 8.0))],
         "battle": [
             to_pcm16(_fit(_battle_base(), 8.0)),
             to_pcm16(_fit(_battle_drums(), 8.0)),

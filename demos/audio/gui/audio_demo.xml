@@ -1,106 +1,190 @@
 <?xml version="1.0"?>
-<VBox hexpand="1" vexpand="1" margins="4,4" spacing="4,4">
+<VBox hexpand="1" vexpand="1" padding="16" spacing="8,8" background_color="18,19,23">
+
+  <HBox padding="8" spacing="8,8" background_color="34,36,44" border_size="1" border_color="70,75,88">
+    <Label text="TRANSPORT" font="Subhead" foreground_color="160,168,180"/>
+    <Label name="status" text="Idle" min_size="300,0" foreground_color="240,242,246"/>
+    <Spacer hexpand="1"/>
+    <Button hexpand="0" name="mix_a" text="A" min_size="28,24"/>
+    <VBox hexpand="1">
+      <VBox min_size="220,24" padding="4" border_size="1"
+            border_color="130,136,150" background_color="100,106,120">
+        <PercentageBar name="crossfader" hexpand="1" vexpand="1" foreground_color="235,180,70"
+                       helptext="Drag to mix decks A and B"/>
+      </VBox>
+      <Label name="crossfade_value" text="A 100% / B 0%" font="Small" foreground_color="168,175,185"/>
+    </VBox>
+    <Button hexpand="0" name="mix_b" text="B" min_size="28,24"/>
+  </HBox>
+
   <HBox vexpand="1" spacing="8,8">
-    <VBox min_size="230,0" padding="4">
-      <Label text="Deck A"/>
-      <Label name="deck_a_title" text="-"/>
-      <Label name="deck_a_state" text="idle"/>
-      <PercentageBar name="deck_a_gain" min_size="210,14" max_size="210,14"/>
-      <Button name="play_a" text="Play A"/>
+
+    <VBox min_size="220,0">
+      <VBox padding="8" background_color="34,36,44" border_size="1" border_color="70,75,88">
+        <Label text="DECK A" font="Subhead" foreground_color="160,168,180"/>
+        <Label name="deck_a_title" text="No track" font="Head" foreground_color="240,242,246"/>
+        <Label name="deck_a_state" text="Idle" foreground_color="168,175,185"/>
+        <VBox min_size="200,12" max_size="200,12" padding="1" border_size="1"
+              border_color="130,136,150" background_color="100,106,120">
+          <PercentageBar name="deck_a_gain" hexpand="1" vexpand="1" foreground_color="235,180,70"/>
+        </VBox>
+        <Label name="deck_a_gain_value" text="Gain 0%" font="Small" foreground_color="168,175,185"/>
+        <Label name="deck_a_progress_value" min_size="200,16" text="" font="Small" foreground_color="168,175,185"/>
+        <Button name="play_a" text="Play on A" min_size="200,30"/>
+        <Label name="deck_a_layers" text="0 layers" font="Small" foreground_color="168,175,185"/>
+      </VBox>
       <Spacer vexpand="1"/>
     </VBox>
 
-    <Spacer hexpand="1"/>
-    <VBox min_size="420,0" padding="4">
-      <Label text="Playlist"/>
-      <Label name="status" text="state: - | active: -"/>
-      <ScrollArea vexpand="1">
-        <ListBox name="playlist" min_size="220,220"/>
-      </ScrollArea>
+    <VBox hexpand="1" spacing="8,8">
+
+      <VBox hexpand="1" padding="8" background_color="34,36,44"
+            border_size="1" border_color="70,75,88">
+        <HBox hexpand="1" min_size="770,0">
+          <Label text="PLAYLIST" font="Subhead" foreground_color="160,168,180"/>
+          <Spacer hexpand="1" min_size="640,0"/>
+          <Label text="5 tracks" font="Small" foreground_color="168,175,185"/>
+        </HBox>
+        <ScrollArea vexpand="1" min_size="0,180" horizontal_scrollbar="0">
+          <VBox name="playlist" hexpand="1" font="Mono" spacing="2,2"/>
+        </ScrollArea>
+        <Label name="selected_info" text="Select a track" font="Small" foreground_color="168,175,185"/>
+        <HBox spacing="8,8">
+          <Button name="play_selected" text="Play selected" hexpand="1" min_size="170,30"/>
+          <Button name="next" text="Next cue" hexpand="1" min_size="170,30"/>
+          <Button name="stop" text="Stop" hexpand="1" min_size="170,30"/>
+          <Button name="loop" text="Loop: off" hexpand="1" min_size="170,30"/>
+        </HBox>
+      </VBox>
+
+      <VBox hexpand="1" padding="8" background_color="34,36,44" border_size="1" border_color="70,75,88">
+        <HBox hexpand="1" min_size="770,0">
+          <Label text="TENSION" font="Subhead" foreground_color="160,168,180"/>
+          <Spacer hexpand="1" min_size="570,0"/>
+          <Label name="mood_value" text="Tension 0% - Calm" foreground_color="240,242,246"/>
+        </HBox>
+        <HBox spacing="4,4">
+          <Button hexpand="0" name="mood_down" text="-" min_size="28,24"/>
+          <VBox hexpand="1" min_size="0,24" padding="4" border_size="1"
+                border_color="130,136,150" background_color="100,106,120">
+            <PercentageBar name="mood" hexpand="1" vexpand="1" foreground_color="235,180,70"
+                           helptext="Drag or use - / + to set the tension level"/>
+          </VBox>
+          <Button hexpand="0" name="mood_up" text="+" min_size="28,24"/>
+        </HBox>
+        <HBox>
+          <Label text="Calm 0.00-0.33" font="Small" hexpand="1" foreground_color="168,175,185"/>
+          <Label text="Tense 0.33-0.66" font="Small" hexpand="1" foreground_color="168,175,185"/>
+          <Label text="Battle 0.66-1.00" font="Small" hexpand="1" foreground_color="168,175,185"/>
+        </HBox>
+      </VBox>
+
+      <VBox hexpand="1" vexpand="1" min_size="0,110" padding="8" background_color="34,36,44"
+            border_size="1" border_color="70,75,88">
+        <Label text="EVENT LOG" font="Subhead" foreground_color="160,168,180"/>
+        <TextBox name="event_log" min_size="0,90" vexpand="1" is_focusable="0"/>
+      </VBox>
+
+    </VBox>
+
+    <VBox min_size="220,0">
+      <VBox padding="8" background_color="34,36,44" border_size="1" border_color="70,75,88">
+        <Label text="DECK B" font="Subhead" foreground_color="160,168,180"/>
+        <Label name="deck_b_title" text="No track" font="Head" foreground_color="240,242,246"/>
+        <Label name="deck_b_state" text="Idle" foreground_color="168,175,185"/>
+        <VBox min_size="200,12" max_size="200,12" padding="1" border_size="1"
+              border_color="130,136,150" background_color="100,106,120">
+          <PercentageBar name="deck_b_gain" hexpand="1" vexpand="1" foreground_color="235,180,70"/>
+        </VBox>
+        <Label name="deck_b_gain_value" text="Gain 0%" font="Small" foreground_color="168,175,185"/>
+        <Label name="deck_b_progress_value" min_size="200,16" text="" font="Small" foreground_color="168,175,185"/>
+        <Button name="play_b" text="Play on B" min_size="200,30"/>
+        <Label name="deck_b_layers" text="0 layers" font="Small" foreground_color="168,175,185"/>
+      </VBox>
+      <Spacer vexpand="1"/>
+    </VBox>
+
+  </HBox>
+
+  <HBox spacing="8,8">
+
+    <VBox min_size="350,180" padding="8" background_color="34,36,44"
+          border_size="1" border_color="70,75,88">
+      <Label text="VOLUME" font="Subhead" foreground_color="160,168,180"/>
       <HBox>
-        <Button name="next" text="Next"/>
-        <Button name="stop" text="Stop"/>
-        <CheckBox name="loop" text="Loop next"/>
+        <Label text="Music" min_size="55,0" foreground_color="168,175,185"/>
+        <Button hexpand="0" name="music_volume_down" text="-" min_size="28,24"/>
+        <VBox hexpand="1" min_size="80,24" padding="4" border_size="1"
+              border_color="130,136,150" background_color="100,106,120">
+          <PercentageBar name="music_volume" hexpand="1" vexpand="1" foreground_color="235,180,70"
+                         helptext="Drag or use - / + to set the music bus"/>
+        </VBox>
+        <Button hexpand="0" name="music_volume_up" text="+" min_size="28,24"/>
+        <Label name="music_volume_value" text="80%" min_size="40,0" foreground_color="168,175,185"/>
+      </HBox>
+      <HBox>
+        <Label text="SFX" min_size="55,0" foreground_color="168,175,185"/>
+        <Button hexpand="0" name="sfx_volume_down" text="-" min_size="28,24"/>
+        <VBox hexpand="1" min_size="80,24" padding="4" border_size="1"
+              border_color="130,136,150" background_color="100,106,120">
+          <PercentageBar name="sfx_volume" hexpand="1" vexpand="1" foreground_color="235,180,70"
+                         helptext="Drag or use - / + to set the effects bus"/>
+        </VBox>
+        <Button hexpand="0" name="sfx_volume_up" text="+" min_size="28,24"/>
+        <Label name="sfx_volume_value" text="80%" min_size="40,0" foreground_color="168,175,185"/>
+      </HBox>
+      <HBox>
+        <Label text="Master" min_size="55,0" foreground_color="168,175,185"/>
+        <Button hexpand="0" name="master_volume_down" text="-" min_size="28,24"/>
+        <VBox hexpand="1" min_size="80,24" padding="4" border_size="1"
+              border_color="130,136,150" background_color="100,106,120">
+          <PercentageBar name="master_volume" hexpand="1" vexpand="1" foreground_color="235,180,70"
+                         helptext="Drag or use - / + to set the master volume"/>
+        </VBox>
+        <Button hexpand="0" name="master_volume_up" text="+" min_size="28,24"/>
+        <Label name="master_volume_value" text="50%" min_size="40,0" foreground_color="168,175,185"/>
       </HBox>
     </VBox>
-    <Spacer hexpand="1"/>
 
-    <VBox min_size="230,0" padding="4">
-      <Label text="Deck B"/>
-      <Label name="deck_b_title" text="-"/>
-      <Label name="deck_b_state" text="idle"/>
-      <PercentageBar name="deck_b_gain" min_size="210,14" max_size="210,14"/>
-      <Button name="play_b" text="Play B"/>
-      <Spacer vexpand="1"/>
+    <VBox min_size="360,180" padding="8" background_color="34,36,44"
+          border_size="1" border_color="70,75,88">
+      <Label text="EFFECTS" font="Subhead" foreground_color="160,168,180"/>
+      <HBox spacing="8,8">
+        <Button name="bell" text="Bell" hexpand="1" min_size="110,30"/>
+        <Button name="error" text="Error" hexpand="1" min_size="110,30"/>
+      </HBox>
+      <HBox spacing="8,8">
+        <Button name="success" text="Success" hexpand="1" min_size="110,30"/>
+        <Button name="click" text="Click" hexpand="1" min_size="110,30"/>
+      </HBox>
+      <HBox spacing="8,8">
+        <Button name="build" text="Build" hexpand="1" min_size="110,30"/>
+        <Button name="victory" text="Victory" hexpand="1" min_size="110,30"/>
+      </HBox>
     </VBox>
-  </HBox>
 
-  <HBox>
-    <Label text="Mood:"/>
-    <Slider name="mood" scale_start="0.0" scale_end="1.0" min_size="320,20"/>
-    <Label name="mood_value" text="0.00"/>
-    <Label text="calm -> engaged by enemy"/>
-  </HBox>
-
-  <HBox spacing="6,6">
-    <Panel min_size="320,0" background_color="50,70,100">
-      <VBox>
-        <Label text="Volume:"/>
-        <HBox>
-          <Label text="Music" min_size="70,0"/>
-          <Slider name="music_volume" scale_start="0.0" scale_end="1.0" min_size="220,20"/>
-        </HBox>
-        <HBox>
-          <Label text="SFX" min_size="70,0"/>
-          <Slider name="sfx_volume" scale_start="0.0" scale_end="1.0" min_size="220,20"/>
-        </HBox>
-        <HBox>
-          <Label text="Master" min_size="70,0"/>
-          <Slider name="master_volume" scale_start="0.0" scale_end="1.0" min_size="220,20"/>
-        </HBox>
-      </VBox>
-    </Panel>
-
-    <Panel min_size="260,0" background_color="70,60,90">
-      <VBox>
-        <Label text="Effects:"/>
-        <HBox>
-          <VBox>
-            <Button name="bell" text="Bell"/>
-            <Button name="success" text="Success"/>
-            <Button name="build" text="Build"/>
-          </VBox>
-          <VBox>
-            <Button name="error" text="Error"/>
-            <Button name="click" text="Click"/>
-            <Button name="victory" text="Victory"/>
-          </VBox>
-        </HBox>
-      </VBox>
-    </Panel>
-
-    <Panel min_size="220,0" background_color="60,90,80">
-      <VBox>
-        <Label text="Voices:"/>
-        <HBox>
-          <VBox>
-            <Button name="advisor" text="Advisor"/>
-            <Button name="captain" text="Captain"/>
-          </VBox>
-          <VBox>
-            <Button name="treasurer" text="Treasurer"/>
-            <Button name="trader" text="Trader"/>
-          </VBox>
-        </HBox>
-      </VBox>
-    </Panel>
-
-    <VBox>
-      <CheckBox name="mute" text="Mute"/>
-      <Button name="reverb" text="Reverb"/>
-      <Button name="lowpass" text="Low-pass"/>
-      <Spacer vexpand="1"/>
-      <Button name="quitButton" text="Quit"/>
+    <VBox min_size="290,180" padding="8" background_color="34,36,44"
+          border_size="1" border_color="70,75,88">
+      <Label text="VOICES" font="Subhead" foreground_color="160,168,180"/>
+      <HBox spacing="8,8">
+        <Button name="advisor" text="Advisor" hexpand="1" min_size="95,30"/>
+        <Button name="treasurer" text="Treasurer" hexpand="1" min_size="95,30"/>
+      </HBox>
+      <HBox spacing="8,8">
+        <Button name="captain" text="Captain" hexpand="1" min_size="95,30"/>
+        <Button name="trader" text="Trader" hexpand="1" min_size="95,30"/>
+      </HBox>
     </VBox>
+
+    <VBox min_size="216,180" hexpand="1" padding="8" background_color="34,36,44"
+          border_size="1" border_color="70,75,88">
+      <Label text="OUTPUT" font="Subhead" foreground_color="160,168,180"/>
+      <Button name="mute" text="Mute: off" min_size="204,30"/>
+      <Button name="reverb" text="Reverb: off" min_size="204,30"/>
+      <Button name="lowpass" text="Low-pass: off" min_size="204,30"/>
+      <Spacer vexpand="1"/>
+      <Button name="quitButton" text="Quit" min_size="204,30" base_color="120,50,50"/>
+    </VBox>
+
   </HBox>
 </VBox>
