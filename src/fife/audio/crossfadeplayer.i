@@ -9,6 +9,7 @@
 namespace FIFE {
 	class SoundManager;
 	class SoundClip;
+	class SoundEmitter;
 
 	float equalPowerOut(float t);
 	float equalPowerIn(float t);
@@ -29,6 +30,8 @@ namespace FIFE {
 		float getFadeSeconds() const;
 
 		int32_t getActiveDeck() const;
+		uint32_t getDeckEmitterCount(uint32_t deck) const;
+		SoundEmitter* getDeckEmitter(uint32_t deck, uint32_t index) const;
 		float getDeckGain(uint32_t deck) const;
 		bool isPlaying() const;
 	};

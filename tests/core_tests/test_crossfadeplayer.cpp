@@ -135,6 +135,8 @@ TEST_CASE("CrossfadePlayer starts a multi-stem deck together", "[core][audio][cr
     REQUIRE(player.getActiveDeck() == 0);
     REQUIRE(player.getDeckEmitters(0).size() == 2U);
     REQUIRE_FALSE(player.getDeckEmitters(0).at(0)->isLooping());
+    REQUIRE(player.getDeckEmitterCount(0) == 2U);
+    REQUIRE(player.getDeckEmitter(0, 0) != nullptr);
 }
 
 TEST_CASE("CrossfadePlayer can target a deck and loop", "[core][audio][crossfade]")

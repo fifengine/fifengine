@@ -86,6 +86,8 @@ namespace FIFE
             /** Returns the active deck, or -1 when idle. */
             int32_t getActiveDeck() const;
             std::vector<SoundEmitter*> const & getDeckEmitters(uint32_t deck) const;
+            uint32_t getDeckEmitterCount(uint32_t deck) const;
+            SoundEmitter* getDeckEmitter(uint32_t deck, uint32_t index) const;
             float getDeckGain(uint32_t deck) const;
             bool isPlaying() const;
 

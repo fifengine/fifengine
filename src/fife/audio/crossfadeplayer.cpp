@@ -217,6 +217,16 @@ namespace FIFE
         return m_decks.at(deck).emitters;
     }
 
+    uint32_t CrossfadePlayer::getDeckEmitterCount(uint32_t deck) const
+    {
+        return static_cast<uint32_t>(m_decks.at(deck).emitters.size());
+    }
+
+    SoundEmitter* CrossfadePlayer::getDeckEmitter(uint32_t deck, uint32_t index) const
+    {
+        return m_decks.at(deck).emitters.at(index);
+    }
+
     float CrossfadePlayer::getDeckGain(uint32_t deck) const
     {
         return m_decks.at(deck).gain;
