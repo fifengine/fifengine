@@ -29,6 +29,7 @@ set(
   test_audio_gain.cpp
   test_audio_sync.cpp
   test_audio_duck.cpp
+  test_crossfadeplayer.cpp
   test_duckmixer.cpp
   test_soundqueue.cpp
   test_dat1.cpp
