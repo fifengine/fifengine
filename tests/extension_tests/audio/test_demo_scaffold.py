@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 import importlib.util
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -14,9 +15,14 @@ def test_demo_xml_files_parse():
 
 
 def test_demo_module_imports():
-    spec = importlib.util.spec_from_file_location("audio_demo_run", DEMO_DIR / "run.py")
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert hasattr(module, "AudioDemoApplication")
+    # run.py is launched from its own directory, so local imports resolve there.
+    sys.path.insert(0, str(DEMO_DIR))
+    try:
+        spec = importlib.util.spec_from_file_location("audio_demo_run", DEMO_DIR / "run.py")
+        assert spec is not None
+        assert spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        assert hasattr(module, "AudioDemoApplication")
+    finally:
+        sys.path.remove(str(DEMO_DIR))
