@@ -1016,10 +1016,12 @@ set(
   src/fife/version.i
   src/fife/audio/effects/soundeffect.i
   src/fife/audio/effects/soundfilter.i
+  src/fife/audio/audiobus.i
   src/fife/audio/soundclip.i
   src/fife/audio/soundclipmanager.i
   src/fife/audio/soundemitter.i
   src/fife/audio/soundmanager.i
+  src/fife/audio/crossfadeplayer.i
   src/fife/controller/engine.i
   src/fife/eventchannel/eventchannel.i
   src/fife/gui/guimanager.i
