@@ -44,6 +44,7 @@ class AudioDirector:
         self._stinger_player = stinger_player
         self._active_state: MusicState | None = None
         self._current_track: Track | None = None
+        self._loop = False
 
     def set_parameter(self, name: str, value: float) -> None:
         if name not in self._parameters:
@@ -85,13 +86,21 @@ class AudioDirector:
         if track is None:
             return None
         self._active_state.playlist.mark_played(track)
-        self._player.play(track.clips, self._active_state.fade_seconds)
+        self._player.play(track.clips, self._active_state.fade_seconds, loop=self._loop)
         self._current_track = track
         return track
 
     def trigger_stinger(self, clip: str, bus: str = "stinger") -> None:
         if self._stinger_player is not None:
             self._stinger_player(clip, bus)
+
+    @property
+    def loop(self) -> bool:
+        return self._loop
+
+    @loop.setter
+    def loop(self, value: bool) -> None:
+        self._loop = bool(value)
 
     @property
     def active_state(self) -> str | None:

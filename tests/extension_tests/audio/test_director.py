@@ -87,6 +87,14 @@ def test_stinger_goes_through_the_injected_player():
     assert played == [("victory", "stinger")]
 
 
+def test_loop_flag_is_forwarded():
+    player = FakePlayer()
+    director = AudioDirector(player, [_state("calm", 0, lambda _: True, "calm")])
+    director.loop = True
+    director.update(0.1)
+    assert player.calls[-1][2] is True
+
+
 def test_state_with_empty_playlist_is_safe():
     player = FakePlayer()
     director = AudioDirector(player, [MusicState(name="silent", playlist=Playlist())])
