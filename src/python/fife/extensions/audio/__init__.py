@@ -3,7 +3,8 @@
 
 """Audio policy helpers: playlists, mood parameters and the audio director."""
 
+from fife.extensions.audio.director import AudioDirector, MusicState
 from fife.extensions.audio.mood import MoodParameter
 from fife.extensions.audio.playlist import Playlist, Track
 
-__all__ = ["MoodParameter", "Playlist", "Track"]
+__all__ = ["AudioDirector", "MoodParameter", "MusicState", "Playlist", "Track"]
