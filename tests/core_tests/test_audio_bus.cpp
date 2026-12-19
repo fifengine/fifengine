@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
+
+// Standard C++ library includes
+#include <cmath>
+
+// 3rd party library includes
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+// FIFE includes
+#include "audio/audiobus.h"
+
+TEST_CASE("AudioBus keeps a name and clamps gain", "[core][audio][bus]")
+{
+    FIFE::AudioBus bus("music");
+    REQUIRE(bus.getName() == "music");
+
+    bus.setGain(-1.0F);
+    REQUIRE(bus.getGain() == 0.0F);
+
+    bus.setGain(0.5F);
+    REQUIRE(bus.getGain() == 0.5F);
+}
+
+TEST_CASE("AudioBus converts decibels", "[core][audio][bus]")
+{
+    FIFE::AudioBus bus("music");
+    bus.setGainDb(-6.0206F);
+    REQUIRE(bus.getGain() == Catch::Approx(0.5F).margin(0.001F));
+    REQUIRE(bus.getGainDb() == Catch::Approx(-6.0206F).margin(0.01F));
+
+    bus.setGain(0.0F);
+    REQUIRE(std::isinf(bus.getGainDb()));
+}
+
+TEST_CASE("AudioBus mute zeroes the current gain but keeps the gain", "[core][audio][bus]")
+{
+    FIFE::AudioBus bus("music");
+    bus.setGain(0.5F);
+    bus.setMuted(true);
+    REQUIRE(bus.getCurrentGain() == 0.0F);
+    REQUIRE(bus.getGain() == 0.5F);
+
+    bus.setMuted(false);
+    REQUIRE(bus.getCurrentGain() == 0.5F);
+}
+
+TEST_CASE("AudioBus fades linearly", "[core][audio][bus]")
+{
+    FIFE::AudioBus bus("music");
+    bus.setGain(1.0F);
+    bus.fadeTo(0.0F, 1.0F);
+    REQUIRE(bus.isFading());
+
+    bus.update(500);
+    REQUIRE(bus.getCurrentGain() == Catch::Approx(0.5F));
+
+    bus.update(1000);
+    REQUIRE(bus.getCurrentGain() == Catch::Approx(0.0F));
+    REQUIRE_FALSE(bus.isFading());
+}
+
+TEST_CASE("AudioBus cancels a fade when gain is set", "[core][audio][bus]")
+{
+    FIFE::AudioBus bus("music");
+    bus.fadeTo(0.0F, 1.0F);
+    bus.setGain(0.25F);
+    bus.update(500);
+    REQUIRE(bus.getCurrentGain() == Catch::Approx(0.25F));
+}
+
+TEST_CASE("AudioBus applies a zero-length fade immediately", "[core][audio][bus]")
+{
+    FIFE::AudioBus bus("music");
+    bus.fadeTo(0.25F, 0.0F);
+    REQUIRE(bus.getCurrentGain() == Catch::Approx(0.25F));
+    REQUIRE_FALSE(bus.isFading());
+}
