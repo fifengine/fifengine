@@ -8,8 +8,8 @@
     <Setting name="ScreenResolution" type="str">1280x800</Setting>
     <Setting name="BitsPerPixel" type="int"> 0 </Setting>
     <Setting name="Display" type="int"> 0 </Setting>
-    <Setting name="WindowPositionX" type="int"> -1 </Setting>
-    <Setting name="WindowPositionY" type="int"> -1 </Setting>
+    <Setting name="WindowPositionX" type="int"> 200 </Setting>
+    <Setting name="WindowPositionY" type="int"> 100 </Setting>
     <Setting name="InitialVolume" type="float"> 5.0 </Setting>
     <Setting name="SDLRemoveFakeAlpha" type="bool"> True </Setting>
     <Setting name="GLCompressImages" type="bool"> False </Setting>

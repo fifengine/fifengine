@@ -24,11 +24,46 @@ def audio_action(method):
 
     @functools.wraps(method)
     def wrapper(self, *args, **kwargs):
+        # PyChan injects the widget and event; explicit arguments are kept.
+        kwargs.pop("widget", None)
+        kwargs.pop("event", None)
         if not self.audio_ok or self._audio_shutdown:
             return None
         return method(self, *args, **kwargs)
 
     return wrapper
+
+
+class WindowMover(fife.IKeyListener):
+    """Moves the SDL window with Ctrl+arrow keys (useful without a window manager)."""
+
+    STEP = 32
+
+    def __init__(self, engine, position):
+        self._engine = engine
+        self._position = position
+        fife.IKeyListener.__init__(self)
+        engine.getEventManager().addKeyListener(self)
+
+    def keyPressed(self, event):
+        if not event.isControlPressed():
+            return
+        deltas = {
+            fife.Key.LEFT: (-self.STEP, 0),
+            fife.Key.RIGHT: (self.STEP, 0),
+            fife.Key.UP: (0, -self.STEP),
+            fife.Key.DOWN: (0, self.STEP),
+        }
+        delta = deltas.get(event.getKey().getValue())
+        if delta is None:
+            return
+        self._position[0] = max(0, self._position[0] + delta[0])
+        self._position[1] = max(0, self._position[1] + delta[1])
+        self._engine.getWindow().setPosition(*self._position)
+        event.consume()
+
+    def keyReleased(self, event):
+        pass
 
 
 class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
@@ -55,6 +90,7 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         self._lowpass_filter = None
         self._reverb_on = False
         self._lowpass_on = False
+        self._window_position = self._initial_window_position()
 
         self._build_catalogue()
         if self.audio_ok:
@@ -63,6 +99,12 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
             self._audio_shutdown = False
 
         self._build_gui()
+        self._window_mover = WindowMover(self.engine, self._window_position)
+
+    def _initial_window_position(self):
+        x = int(self._finalSetting.get("WindowPositionX", 200))
+        y = int(self._finalSetting.get("WindowPositionY", 100))
+        return [x if x >= 0 else 200, y if y >= 0 else 100]
 
     def _build_catalogue(self):
         self._tracks = {
@@ -146,6 +188,8 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
 
     def _build_gui(self):
         self.gui = pychan.loadXML("gui/audio_demo.xml")
+        backend = self.engine.getRenderBackend()
+        self.gui.min_size = (backend.getScreenWidth(), backend.getScreenHeight())
         events = {
             "quitButton": self.quit,
             "play_a": lambda: self._play_selected(0),
@@ -337,7 +381,7 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
     def _refresh_ui(self):
         status = self.gui.findChild(name="status")
         if not self.audio_ok or self._audio_shutdown:
-            status.text = "audio unavailable"
+            status.text = "state: - | active: - (audio unavailable)"
             return
 
         active = self.raw_player.getActiveDeck()
@@ -349,7 +393,7 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
 
         self.gui.findChild(name="mood_value").text = f"{self.danger.value:.2f}"
         state = self.director.active_state or "-"
-        status.text = f"state: {state} | active deck: {active if active != -1 else '-'}"
+        status.text = f"state: {state} | active: {active if active != -1 else '-'}"
 
     def _shutdown_audio(self):
         if self._audio_shutdown:

@@ -1,11 +1,5 @@
 <?xml version="1.0"?>
-<VBox hexpand="1" vexpand="1" margins="8,8" spacing="6,6">
-  <HBox>
-    <Label text="FIFE Audio Playground"/>
-    <Spacer hexpand="1"/>
-    <Label name="status" text="audio: starting"/>
-  </HBox>
-
+<VBox hexpand="1" vexpand="1" margins="4,4" spacing="4,4">
   <HBox vexpand="1" spacing="8,8">
     <VBox min_size="230,0" padding="4">
       <Label text="Deck A"/>
@@ -16,8 +10,10 @@
       <Spacer vexpand="1"/>
     </VBox>
 
-    <VBox hexpand="1" padding="4">
+    <Spacer hexpand="1"/>
+    <VBox min_size="420,0" padding="4">
       <Label text="Playlist"/>
+      <Label name="status" text="state: - | active: -"/>
       <ScrollArea vexpand="1">
         <ListBox name="playlist" min_size="220,220"/>
       </ScrollArea>
@@ -27,6 +23,7 @@
         <CheckBox name="loop" text="Loop next"/>
       </HBox>
     </VBox>
+    <Spacer hexpand="1"/>
 
     <VBox min_size="230,0" padding="4">
       <Label text="Deck B"/>
@@ -45,35 +42,65 @@
     <Label text="calm -> engaged by enemy"/>
   </HBox>
 
-  <HBox>
-    <Label text="Effects:"/>
-    <Button name="bell" text="Bell"/>
-    <Button name="error" text="Error"/>
-    <Button name="success" text="Success"/>
-    <Button name="click" text="Click"/>
-    <Button name="build" text="Build"/>
-    <Button name="victory" text="Victory stinger"/>
-  </HBox>
+  <HBox spacing="6,6">
+    <Panel min_size="320,0" background_color="50,70,100">
+      <VBox>
+        <Label text="Volume:"/>
+        <HBox>
+          <Label text="Music" min_size="70,0"/>
+          <Slider name="music_volume" scale_start="0.0" scale_end="1.0" min_size="220,20"/>
+        </HBox>
+        <HBox>
+          <Label text="SFX" min_size="70,0"/>
+          <Slider name="sfx_volume" scale_start="0.0" scale_end="1.0" min_size="220,20"/>
+        </HBox>
+        <HBox>
+          <Label text="Master" min_size="70,0"/>
+          <Slider name="master_volume" scale_start="0.0" scale_end="1.0" min_size="220,20"/>
+        </HBox>
+      </VBox>
+    </Panel>
 
-  <HBox>
-    <Label text="Voices:"/>
-    <Button name="advisor" text="Advisor"/>
-    <Button name="treasurer" text="Treasurer"/>
-    <Button name="captain" text="Captain"/>
-    <Button name="trader" text="Trader"/>
-  </HBox>
+    <Panel min_size="260,0" background_color="70,60,90">
+      <VBox>
+        <Label text="Effects:"/>
+        <HBox>
+          <VBox>
+            <Button name="bell" text="Bell"/>
+            <Button name="success" text="Success"/>
+            <Button name="build" text="Build"/>
+          </VBox>
+          <VBox>
+            <Button name="error" text="Error"/>
+            <Button name="click" text="Click"/>
+            <Button name="victory" text="Victory"/>
+          </VBox>
+        </HBox>
+      </VBox>
+    </Panel>
 
-  <HBox>
-    <Label text="Music"/>
-    <Slider name="music_volume" scale_start="0.0" scale_end="1.0" min_size="150,20"/>
-    <Label text="SFX"/>
-    <Slider name="sfx_volume" scale_start="0.0" scale_end="1.0" min_size="150,20"/>
-    <Label text="Master"/>
-    <Slider name="master_volume" scale_start="0.0" scale_end="1.0" min_size="150,20"/>
-    <CheckBox name="mute" text="Mute"/>
-    <Button name="reverb" text="Reverb"/>
-    <Button name="lowpass" text="Low-pass"/>
-    <Spacer hexpand="1"/>
-    <Button name="quitButton" text="Quit"/>
+    <Panel min_size="220,0" background_color="60,90,80">
+      <VBox>
+        <Label text="Voices:"/>
+        <HBox>
+          <VBox>
+            <Button name="advisor" text="Advisor"/>
+            <Button name="captain" text="Captain"/>
+          </VBox>
+          <VBox>
+            <Button name="treasurer" text="Treasurer"/>
+            <Button name="trader" text="Trader"/>
+          </VBox>
+        </HBox>
+      </VBox>
+    </Panel>
+
+    <VBox>
+      <CheckBox name="mute" text="Mute"/>
+      <Button name="reverb" text="Reverb"/>
+      <Button name="lowpass" text="Low-pass"/>
+      <Spacer vexpand="1"/>
+      <Button name="quitButton" text="Quit"/>
+    </VBox>
   </HBox>
 </VBox>

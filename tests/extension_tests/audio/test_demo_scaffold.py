@@ -14,7 +14,7 @@ def test_demo_xml_files_parse():
     ET.parse(DEMO_DIR / "config" / "fonts.xml")
 
 
-def test_demo_module_imports():
+def _load_demo_module():
     # run.py is launched from its own directory, so local imports resolve there.
     sys.path.insert(0, str(DEMO_DIR))
     try:
@@ -23,6 +23,27 @@ def test_demo_module_imports():
         assert spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        assert hasattr(module, "AudioDemoApplication")
+        return module
     finally:
         sys.path.remove(str(DEMO_DIR))
+
+
+def test_demo_module_imports():
+    module = _load_demo_module()
+    assert hasattr(module, "AudioDemoApplication")
+
+
+def test_audio_action_drops_widget_callback_arguments():
+    module = _load_demo_module()
+
+    class Fake:
+        audio_ok = True
+        _audio_shutdown = False
+
+        @module.audio_action
+        def handler(self, name):
+            self.name = name
+
+    fake = Fake()
+    fake.handler("bell", widget=object(), event=object())
+    assert fake.name == "bell"
