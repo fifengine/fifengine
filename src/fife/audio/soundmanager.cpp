@@ -499,6 +499,41 @@ namespace FIFE
         m_buses.erase(name);
     }
 
+    void SoundManager::playSynchronized(std::vector<SoundEmitter*> const & emitters)
+    {
+        if ((m_state != SM_STATE_PLAY) || emitters.empty()) {
+            return;
+        }
+
+        ALCcontext* context = alcGetCurrentContext();
+        if (context != nullptr) {
+            alcSuspendContext(context);
+        }
+        for (auto* emitter : emitters) {
+            if (emitter == nullptr) {
+                continue;
+            }
+            // Set the playing state first: setEmitterSource() -> syncData()
+            // attaches the clip and starts the source in the same batch.
+            emitter->play();
+            if (!emitter->isActive() && !m_freeSources.empty()) {
+                setEmitterSource(emitter);
+            }
+        }
+        if (context != nullptr) {
+            alcProcessContext(context);
+        }
+    }
+
+    void SoundManager::playGroupSynchronized(std::string const & group)
+    {
+        auto const groupIt = m_groups.find(group);
+        if (groupIt == m_groups.end()) {
+            return;
+        }
+        playSynchronized(groupIt->second);
+    }
+
     void SoundManager::setEmitterSource(SoundEmitter* emitter)
     {
         std::pair<std::map<SoundEmitter*, ALuint>::iterator, bool> ret;

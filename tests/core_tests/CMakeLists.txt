@@ -27,6 +27,7 @@ set(
   test_audio_memory.cpp
   test_audio_queue.cpp
   test_audio_gain.cpp
+  test_audio_sync.cpp
   test_audio_duck.cpp
   test_duckmixer.cpp
   test_soundqueue.cpp

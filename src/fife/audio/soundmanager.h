@@ -212,6 +212,15 @@ namespace FIFE
             /** Removes a mix bus. Emitters of its group return to gain 1. */
             void removeBus(std::string const & name);
 
+            /** Starts all given emitters in one mixer cycle.
+             *
+             * Inactive emitters get a free source first when one is available.
+             */
+            void playSynchronized(std::vector<SoundEmitter*> const & emitters);
+
+            /** Starts all emitters of a group in one mixer cycle. */
+            void playGroupSynchronized(std::string const & group);
+
             /** Queues a sound for playback in a group.
              *
              * The highest-priority queued sound of a group starts when the group is idle.
