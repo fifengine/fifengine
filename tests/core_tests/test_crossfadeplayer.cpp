@@ -117,3 +117,61 @@ TEST_CASE("CrossfadePlayer releases its emitters on destruction", "[core][audio]
     }
     REQUIRE(soundmanager.getEmitter(0) == nullptr);
 }
+
+TEST_CASE("CrossfadePlayer starts a multi-stem deck together", "[core][audio][crossfade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+
+    FIFE::SoundClipManager clips;
+    auto const base  = makeClip(clips, "stem-base");
+    auto const drums = makeClip(clips, "stem-drums");
+
+    FIFE::CrossfadePlayer player(&soundmanager, "music");
+    player.play({base, drums}, 0.0F);
+
+    REQUIRE(player.getActiveDeck() == 0);
+    REQUIRE(player.getDeckEmitters(0).size() == 2U);
+    REQUIRE_FALSE(player.getDeckEmitters(0).at(0)->isLooping());
+}
+
+TEST_CASE("CrossfadePlayer can target a deck and loop", "[core][audio][crossfade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makeClip(clips, "deck-target");
+
+    FIFE::CrossfadePlayer player(&soundmanager, "music");
+    player.playOnDeck(1, {clip}, 0.0F, true);
+
+    REQUIRE(player.getActiveDeck() == 1);
+    REQUIRE(player.getDeckEmitters(1).size() == 1U);
+    REQUIRE(player.getDeckEmitters(1).at(0)->isLooping());
+}
+
+TEST_CASE("CrossfadePlayer prepares a deck from single clips", "[core][audio][crossfade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+
+    FIFE::SoundClipManager clips;
+    auto const first  = makeClip(clips, "prepare-1");
+    auto const second = makeClip(clips, "prepare-2");
+
+    FIFE::CrossfadePlayer player(&soundmanager, "music");
+    player.prepareDeck(0);
+    player.addClipToDeck(0, first);
+    player.addClipToDeck(0, second);
+    player.playDeck(0, 0.0F);
+
+    REQUIRE(player.getActiveDeck() == 0);
+    REQUIRE(player.getDeckEmitters(0).size() == 2U);
+}

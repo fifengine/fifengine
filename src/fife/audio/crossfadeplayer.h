@@ -51,6 +51,26 @@ namespace FIFE
              */
             void play(SoundClipPtr const & clip, float fadeSeconds, bool loop = false);
 
+            /** Plays a set of synchronized stems on the idle deck. */
+            void play(std::vector<SoundClipPtr> const & clips, float fadeSeconds, bool loop = false);
+
+            /** Plays on a specific deck (0 or 1).
+             *
+             * If the deck is idle it crossfades from the active deck. If it is
+             * already active it restarts with a self fade.
+             */
+            void playOnDeck(uint32_t deck, std::vector<SoundClipPtr> const & clips,
+                            float fadeSeconds, bool loop = false);
+
+            /** Clears the pending clip list of a deck. */
+            void prepareDeck(uint32_t deck);
+
+            /** Appends a clip to a deck's pending list. */
+            void addClipToDeck(uint32_t deck, SoundClipPtr const & clip);
+
+            /** Plays the pending clip list of a deck. */
+            void playDeck(uint32_t deck, float fadeSeconds, bool loop = false);
+
             /** Stops the active deck.
              *
              * @param fadeSeconds 0 stops immediately.
@@ -82,6 +102,8 @@ namespace FIFE
             void stopDeckPlayback(uint32_t deckIndex);
             void releaseDeck(uint32_t deckIndex);
             void beginFade(uint32_t incoming, float fadeSeconds);
+            void beginFadeIn(uint32_t incoming, float fadeSeconds);
+            void settleFade();
             void finishFade();
             void finishStop();
             void applyGains();
@@ -97,8 +119,10 @@ namespace FIFE
             uint64_t m_fadeStartMs{0};
             uint64_t m_fadeDurationMs{0};
             float m_fadeSeconds{2.0F};
+            bool m_fadeHasOutgoing{false};
             std::array<float, 2> m_fadeFromGains{0.0F, 0.0F};
             std::array<float, 2> m_fadeToGains{0.0F, 0.0F};
+            std::array<std::vector<SoundClipPtr>, 2> m_pending;
     };
 } // namespace FIFE
 
