@@ -45,6 +45,7 @@ class AudioDirector:
         self._active_state: MusicState | None = None
         self._current_track: Track | None = None
         self._loop = False
+        self._stopped = False
 
     def set_parameter(self, name: str, value: float) -> None:
         if name not in self._parameters:
@@ -55,6 +56,9 @@ class AudioDirector:
         return self._parameters[name].value
 
     def update(self, delta_seconds: float) -> None:
+        if self._player is None:
+            return
+
         values = {
             name: parameter.update(delta_seconds)
             for name, parameter in self._parameters.items()
@@ -63,9 +67,10 @@ class AudioDirector:
         if state is not self._active_state:
             self._active_state = state
             self._current_track = None
-            self.play_next()
-        elif not self._player.is_playing():
-            self.play_next()
+            if not self._stopped:
+                self._advance()
+        elif not self._stopped and not self._player.is_playing():
+            self._advance()
 
     def _select_state(self, values: dict[str, float]) -> MusicState | None:
         best = None
@@ -74,9 +79,12 @@ class AudioDirector:
                 best = state
         return best
 
-    def play_next(self) -> Track | None:
+    def _advance(self) -> Track | None:
         if self._active_state is None:
+            self._player.stop()
+            self._current_track = None
             return None
+
         mood = (
             self._parameters["danger"].value
             if "danger" in self._parameters
@@ -84,11 +92,34 @@ class AudioDirector:
         )
         track = self._active_state.playlist.choose(mood)
         if track is None:
+            self._player.stop()
+            self._current_track = None
             return None
+
         self._active_state.playlist.mark_played(track)
         self._player.play(track.clips, self._active_state.fade_seconds, loop=self._loop)
         self._current_track = track
         return track
+
+    def play_next(self) -> Track | None:
+        """Resumes playback and advances to the next track."""
+        self._stopped = False
+        return self._advance()
+
+    def stop(self) -> None:
+        """Stops playback until play_next() is called."""
+        self._stopped = True
+        self._current_track = None
+        if self._player is not None:
+            self._player.stop()
+
+    def detach(self) -> None:
+        """Releases the player and stinger references (for teardown)."""
+        self._stopped = True
+        self._player = None
+        self._stinger_player = None
+        self._active_state = None
+        self._current_track = None
 
     def trigger_stinger(self, clip: str, bus: str = "stinger") -> None:
         if self._stinger_player is not None:

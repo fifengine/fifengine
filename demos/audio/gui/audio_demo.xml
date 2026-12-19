@@ -24,7 +24,7 @@
       <HBox>
         <Button name="next" text="Next"/>
         <Button name="stop" text="Stop"/>
-        <CheckBox name="loop" text="Loop"/>
+        <CheckBox name="loop" text="Loop next"/>
       </HBox>
     </VBox>
 

@@ -56,6 +56,9 @@ class AudioBus
 - `setMuted(true)` makes `getCurrentGain()` return 0 without losing the
   underlying gain.
 - Removing a bus makes its group fall back to gain 1 on the next update.
+- `SoundManager::update` advances every bus once per frame. Do not call
+  `AudioBus.update` yourself on a bus owned by a pumping `SoundManager`, or its
+  fades advance twice.
 
 ## Master volume
 

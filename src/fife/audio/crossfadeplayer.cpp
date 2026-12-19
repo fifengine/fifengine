@@ -267,6 +267,7 @@ namespace FIFE
         }
         Deck& deck = m_decks.at(deckIndex);
         ensureEmitters(deck, clips.size());
+        deck.gain = 0.0F;
 
         for (size_t i = 0; i < clips.size(); ++i) {
             if (!clips.at(i)) {
@@ -277,6 +278,7 @@ namespace FIFE
             emitter->setLooping(loop);
             emitter->setSoundClip(clips.at(i));
             emitter->setGroup(m_bus);
+            emitter->setGain(deck.gain);
         }
         m_manager->playSynchronized(deck.emitters);
         deck.active = true;
@@ -287,6 +289,7 @@ namespace FIFE
         Deck& deck = m_decks.at(deckIndex);
         for (auto* emitter : deck.emitters) {
             if (emitter != nullptr) {
+                emitter->setGain(0.0F);
                 emitter->stop();
             }
         }
@@ -336,6 +339,7 @@ namespace FIFE
         m_fadeToGains.at(m_incomingDeck)   = 1.0F;
         m_fadeToGains.at(m_outgoingDeck)   = 0.0F;
         m_activeDeck                       = static_cast<int32_t>(incoming);
+        applyGains();
     }
 
     void CrossfadePlayer::beginFadeIn(uint32_t incoming, float fadeSeconds)
@@ -349,6 +353,7 @@ namespace FIFE
         m_fadeFromGains.at(incoming) = 0.0F;
         m_fadeToGains.at(incoming)   = 1.0F;
         m_activeDeck                 = static_cast<int32_t>(incoming);
+        applyGains();
     }
 
     void CrossfadePlayer::settleFade()

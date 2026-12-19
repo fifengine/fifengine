@@ -10,6 +10,7 @@ class FakePlayer:
     def __init__(self):
         self.calls = []
         self.playing = False
+        self.stop_calls = 0
 
     def play(self, clips, fade_seconds, loop=False):
         self.calls.append((clips, fade_seconds, loop))
@@ -20,6 +21,7 @@ class FakePlayer:
 
     def stop(self):
         self.playing = False
+        self.stop_calls += 1
 
 
 def _state(name, priority, predicate, track_id):
@@ -101,3 +103,43 @@ def test_state_with_empty_playlist_is_safe():
     director.update(0.1)
     assert director.active_state == "silent"
     assert player.calls == []
+    assert player.stop_calls == 1
+
+
+def test_stop_prevents_resurrection():
+    player = FakePlayer()
+    director = AudioDirector(player, [_state("calm", 0, lambda _: True, "calm")])
+    director.update(0.1)
+    assert len(player.calls) == 1
+
+    director.stop()
+    assert not player.playing
+
+    director.update(0.1)
+    assert len(player.calls) == 1
+
+
+def test_play_next_resumes_after_stop():
+    player = FakePlayer()
+    director = AudioDirector(player, [_state("calm", 0, lambda _: True, "calm")])
+    director.update(0.1)
+    director.stop()
+    director.play_next()
+    assert len(player.calls) == 2
+
+
+def test_detach_stops_director_activity():
+    player = FakePlayer()
+    stingers = []
+    director = AudioDirector(
+        player,
+        [_state("calm", 0, lambda _: True, "calm")],
+        stinger_player=lambda clip, bus: stingers.append(clip),
+    )
+    director.update(0.1)
+    director.detach()
+    director.update(0.1)
+    director.trigger_stinger("victory")
+
+    assert len(player.calls) == 1
+    assert stingers == []

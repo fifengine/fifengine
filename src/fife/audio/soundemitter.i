@@ -38,6 +38,7 @@ namespace FIFE {
 		uint32_t getId() const;
 		bool isActive() const;
 		uint8_t getEffectCount();
+		SoundFilter* getDirectFilter();
 
 		void setSoundClip(const SoundClipPtr& soundClip);
 		SoundClipPtr getSoundClip();

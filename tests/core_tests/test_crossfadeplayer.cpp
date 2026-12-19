@@ -177,3 +177,22 @@ TEST_CASE("CrossfadePlayer prepares a deck from single clips", "[core][audio][cr
     REQUIRE(player.getActiveDeck() == 0);
     REQUIRE(player.getDeckEmitters(0).size() == 2U);
 }
+
+TEST_CASE("CrossfadePlayer starts the incoming deck silent", "[core][audio][crossfade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+
+    FIFE::SoundClipManager clips;
+    auto const first  = makeClip(clips, "incoming-1");
+    auto const second = makeClip(clips, "incoming-2");
+
+    FIFE::CrossfadePlayer player(&soundmanager, "music");
+    player.play(first, 0.0F);
+    player.play(second, 10.0F);
+
+    REQUIRE(player.getDeckEmitters(1).at(0)->getGain() == Catch::Approx(0.0F));
+    REQUIRE(player.getDeckEmitters(0).at(0)->getGain() == Catch::Approx(1.0F));
+}

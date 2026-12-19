@@ -34,7 +34,7 @@ def audio_action(method):
 class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
     """Playground window for the FIFE audio layer."""
 
-    def __init__(self):
+    def __init__(self, auto_quit_seconds=None):
         super().__init__()
         pychan.manager.hook.guimanager.setDefaultFont("FreeSans", 12)
 
@@ -45,6 +45,9 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         print("audio:", "ok" if self.audio_ok else "unavailable")
 
         self._last_time = time.perf_counter()
+        self._auto_quit_at = (
+            time.perf_counter() + auto_quit_seconds if auto_quit_seconds is not None else None
+        )
         self._audio_shutdown = True
         self._loop = False
         self._deck_tracks = {0: "-", 1: "-"}
@@ -52,8 +55,6 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         self._lowpass_filter = None
         self._reverb_on = False
         self._lowpass_on = False
-        self._reverb_emitters = set()
-        self._lowpass_emitters = set()
 
         self._build_catalogue()
         if self.audio_ok:
@@ -119,21 +120,21 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
             "calm",
             Playlist([self._tracks["calm"]]),
             priority=0,
-            predicate=lambda values: values["danger"] < 0.33,
+            predicate=lambda _: not self.danger.is_above(0.33),
             fade_seconds=2.0,
         )
         tense = MusicState(
             "tense",
             Playlist([self._tracks["tense"]]),
             priority=10,
-            predicate=lambda values: 0.33 <= values["danger"] < 0.66,
+            predicate=lambda _: self.danger.is_above(0.33) and not self.danger.is_above(0.66),
             fade_seconds=1.5,
         )
         battle = MusicState(
             "battle",
             Playlist([self._tracks["battle"]]),
             priority=20,
-            predicate=lambda values: values["danger"] >= 0.66,
+            predicate=lambda _: self.danger.is_above(0.66),
             fade_seconds=1.0,
         )
         self.director = AudioDirector(
@@ -285,7 +286,6 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         if not self._reverb_on and self._reverb_effect is not None:
             for emitter in self._deck_emitters():
                 self.soundmanager.removeEmitterFromSoundEffect(self._reverb_effect, emitter)
-            self._reverb_emitters.clear()
 
     @audio_action
     def _toggle_lowpass(self):
@@ -298,19 +298,16 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         if not self._lowpass_on and self._lowpass_filter is not None:
             for emitter in self._deck_emitters():
                 self.soundmanager.removeEmitterFromDirectSoundFilter(self._lowpass_filter, emitter)
-            self._lowpass_emitters.clear()
 
     def _sync_effects(self):
         if not self._reverb_on and not self._lowpass_on:
             return
         for emitter in self._deck_emitters():
-            emitter_id = emitter.getId()
-            if self._reverb_on and emitter_id not in self._reverb_emitters:
+            # startDeck() resets emitters, so reconcile against their real state.
+            if self._reverb_on and emitter.getEffectCount() == 0:
                 self.soundmanager.addEmitterToSoundEffect(self._reverb_effect, emitter)
-                self._reverb_emitters.add(emitter_id)
-            if self._lowpass_on and emitter_id not in self._lowpass_emitters:
+            if self._lowpass_on and emitter.getDirectFilter() is None:
                 self.soundmanager.addEmitterToDirectSoundFilter(self._lowpass_filter, emitter)
-                self._lowpass_emitters.add(emitter_id)
 
     # ------------------------------------------------------------- main loop
     def _pump(self):
@@ -319,11 +316,23 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         self._last_time = now
 
         if self.audio_ok and not self._audio_shutdown:
+            before = self.director.current_track
             self.director.update(delta)
+            after = self.director.current_track
+            if after is not before:
+                deck = self.raw_player.getActiveDeck()
+                if after is not None and deck != -1:
+                    self._deck_tracks[deck] = after.id
+                elif after is None:
+                    self._deck_tracks = {0: "-", 1: "-"}
             self.raw_player.update()
             self._sync_effects()
 
         self._refresh_ui()
+
+        if self._auto_quit_at is not None and now >= self._auto_quit_at:
+            self._auto_quit_at = None
+            self.quit()
 
     def _refresh_ui(self):
         status = self.gui.findChild(name="status")
@@ -332,8 +341,6 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
             return
 
         active = self.raw_player.getActiveDeck()
-        if self.director.current_track is not None and active != -1:
-            self._deck_tracks[active] = self.director.current_track.id
 
         for deck, prefix in ((0, "deck_a"), (1, "deck_b")):
             self.gui.findChild(name=f"{prefix}_title").text = self._deck_tracks[deck]
@@ -348,9 +355,12 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         if self._audio_shutdown:
             return
         self._audio_shutdown = True
-        if self.player is not None:
-            self.player.stop()
-            self.player = None
+        if self.director is not None:
+            self.director.stop()
+            self.director.detach()
+            self.director = None
+        # Drop every reference to the C++ player before engine.destroy().
+        self.player = None
         self.raw_player = None
         self._clear_short_sounds()
 
@@ -367,4 +377,10 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
 
 
 if __name__ == "__main__":
-    AudioDemoApplication().run()
+    import sys
+
+    auto_quit = None
+    if "--auto-quit" in sys.argv:
+        index = sys.argv.index("--auto-quit")
+        auto_quit = float(sys.argv[index + 1])
+    AudioDemoApplication(auto_quit).run()
