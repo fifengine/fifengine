@@ -16,6 +16,7 @@
 // 3rd party library includes
 
 // FIFE includes
+#include "audiobus.h"
 #include "duckmixer.h"
 #include "fife_openal.h"
 #include "model/metamodel/modelcoords.h"
@@ -197,6 +198,19 @@ namespace FIFE
              * @param emitter The emitter-instance.
              */
             void releaseSource(SoundEmitter* emitter);
+
+            /** Creates or returns the mix bus with this name.
+             *
+             * @throws InvalidArgument if name is empty.
+             */
+            AudioBus* createBus(std::string const & name);
+
+            /** Returns the mix bus with this name, or nullptr.
+             */
+            AudioBus* getBus(std::string const & name) const;
+
+            /** Removes a mix bus. Emitters of its group return to gain 1. */
+            void removeBus(std::string const & name);
 
             /** Queues a sound for playback in a group.
              *
@@ -476,6 +490,9 @@ namespace FIFE
 
             //! Ducking rules and their current gains.
             DuckMixer m_duckMixer;
+
+            //! Mix buses by group name.
+            std::map<std::string, std::unique_ptr<AudioBus>> m_buses;
 
             //! Timestamp of the previous update, for ducking attack/release.
             uint64_t m_lastUpdateTimestamp{0};

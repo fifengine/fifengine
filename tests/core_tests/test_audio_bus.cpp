@@ -2,7 +2,10 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // Standard C++ library includes
+#include <chrono>
 #include <cmath>
+#include <thread>
+#include <vector>
 
 // 3rd party library includes
 #include <catch2/catch_approx.hpp>
@@ -10,6 +13,10 @@
 
 // FIFE includes
 #include "audio/audiobus.h"
+#include "audio/soundclipmanager.h"
+#include "audio/soundemitter.h"
+#include "audio/soundmanager.h"
+#include "fixture.h"
 
 TEST_CASE("AudioBus keeps a name and clamps gain", "[core][audio][bus]")
 {
@@ -76,4 +83,64 @@ TEST_CASE("AudioBus applies a zero-length fade immediately", "[core][audio][bus]
     bus.fadeTo(0.25F, 0.0F);
     REQUIRE(bus.getCurrentGain() == Catch::Approx(0.25F));
     REQUIRE_FALSE(bus.isFading());
+}
+
+TEST_CASE("SoundManager applies a bus gain to its group", "[core][audio][bus]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setGroup("music");
+
+    FIFE::AudioBus* bus = soundmanager.createBus("music");
+    REQUIRE(bus != nullptr);
+    REQUIRE(soundmanager.createBus("music") == bus);
+
+    bus->setGain(0.5F);
+    soundmanager.update();
+    REQUIRE(emitter->getGainMultiplier() == Catch::Approx(0.5F));
+
+    soundmanager.removeBus("music");
+    REQUIRE(soundmanager.getBus("music") == nullptr);
+    soundmanager.update();
+    REQUIRE(emitter->getGainMultiplier() == Catch::Approx(1.0F));
+}
+
+TEST_CASE("SoundManager multiplies bus and duck gains", "[core][audio][bus]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0);
+    auto const clip = clips.loadFromMemory("bus-duck", pcm.data(), pcm.size(),
+                                          FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+
+    auto* speech = soundmanager.createEmitter();
+    speech->setSoundClip(clip);
+    speech->setLooping(true);
+    speech->setGroup("speech");
+    speech->play();
+
+    _init.tm->update();
+    soundmanager.update();
+    REQUIRE(speech->isActive());
+
+    auto* music = soundmanager.createEmitter();
+    music->setGroup("music");
+    soundmanager.createBus("music")->setGain(0.5F);
+    soundmanager.duck("music", "speech", -12.0F, 0.0F, 0.0F);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    _init.tm->update();
+    soundmanager.update();
+
+    REQUIRE(music->getGainMultiplier() == Catch::Approx(0.5F * FIFE::dbToLinear(-12.0F)));
 }
