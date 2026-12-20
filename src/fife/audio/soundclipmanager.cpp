@@ -13,6 +13,7 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 // 3rd party library includes
 
@@ -126,7 +127,13 @@ namespace FIFE
 
         // was not found so create and load resource
         SoundClipPtr const ptr = create(name, loader);
-        ptr->load();
+        try {
+            ptr->load();
+        } catch (...) {
+            // Do not leave a half-created resource in the manager.
+            remove(name);
+            throw;
+        }
 
         if (ptr->getState() == IResource::RES_NOT_LOADED) {
             {
@@ -411,21 +418,25 @@ namespace FIFE
 
     void SoundClipManager::removeUnreferenced()
     {
-        auto it    = m_sclipHandleMap.begin();
-        auto itend = m_sclipHandleMap.end();
-
-        int32_t count = 0;
-        for (; it != itend; ++it) {
-            if (it->second.use_count() == 2) {
-                remove(it->second->getHandle());
-                count++;
+        // Collect first: remove() erases from the map we iterate over.
+        std::vector<ResourceHandle> handles;
+        handles.reserve(m_sclipHandleMap.size());
+        for (auto const& [handle, resource] : m_sclipHandleMap) {
+            if (resource.use_count() == 2) {
+                handles.push_back(handle);
             }
+        }
+
+        for (ResourceHandle const handle : handles) {
+            remove(handle);
         }
 
         {
             FL_DBG(
                 _log(),
-                std::format("SoundClipManager::removeUnreferenced() - Removed {} unreferenced resources.", count));
+                std::format(
+                    "SoundClipManager::removeUnreferenced() - Removed {} unreferenced resources.",
+                    handles.size()));
         }
     }
 
