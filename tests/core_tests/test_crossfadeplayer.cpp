@@ -2,9 +2,11 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // Standard C++ library includes
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 // 3rd party library includes
@@ -18,6 +20,7 @@
 #include "audio/soundemitter.h"
 #include "audio/soundmanager.h"
 #include "fixture.h"
+#include "util/base/exception.h"
 
 namespace
 {
@@ -221,4 +224,92 @@ TEST_CASE("CrossfadePlayer exposes manual deck gains", "[core][audio][crossfade]
 
     player.setDeckGain(1, -1.0F);
     REQUIRE(player.getDeckGain(1) == Catch::Approx(0.0F));
+
+    REQUIRE_THROWS_AS(player.setDeckGain(2, 0.5F), FIFE::InvalidArgument);
+}
+
+TEST_CASE("CrossfadePlayer advances a running fade with time", "[core][audio][crossfade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+
+    FIFE::SoundClipManager clips;
+    auto const first  = makeClip(clips, "timed-1");
+    auto const second = makeClip(clips, "timed-2");
+
+    FIFE::CrossfadePlayer player(&soundmanager, "music");
+    player.play(first, 0.0F);
+    _init.tm->update();
+
+    player.play(second, 1.0F); // 1 s crossfade to deck 1
+    REQUIRE(player.getActiveDeck() == 1);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    _init.tm->update();
+    player.update();
+    REQUIRE(player.getDeckGain(0) < 1.0F);
+    REQUIRE(player.getDeckGain(0) > 0.0F);
+    REQUIRE(player.getDeckGain(1) > 0.0F);
+    REQUIRE(player.getDeckGain(1) < 1.0F);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(800));
+    _init.tm->update();
+    player.update();
+    REQUIRE(player.getDeckGain(1) == Catch::Approx(1.0F));
+    REQUIRE(player.getDeckGain(0) == Catch::Approx(0.0F));
+}
+
+TEST_CASE("CrossfadePlayer stops with a fade", "[core][audio][crossfade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makeClip(clips, "stop-fade");
+
+    FIFE::CrossfadePlayer player(&soundmanager, "music");
+    player.play(clip, 0.0F);
+    _init.tm->update();
+
+    player.stop(1.0F);
+    REQUIRE(player.getActiveDeck() == 0);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    _init.tm->update();
+    player.update();
+    REQUIRE(player.getDeckGain(0) < 1.0F);
+    REQUIRE(player.getDeckGain(0) > 0.0F);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(800));
+    _init.tm->update();
+    player.update();
+    REQUIRE(player.getActiveDeck() == -1);
+    REQUIRE_FALSE(player.isPlaying());
+}
+
+TEST_CASE("CrossfadePlayer reuses its deck emitters", "[core][audio][crossfade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+
+    FIFE::SoundClipManager clips;
+    auto const first  = makeClip(clips, "reuse-1");
+    auto const second = makeClip(clips, "reuse-2");
+
+    FIFE::CrossfadePlayer player(&soundmanager, "music");
+    player.playOnDeck(0, {first, second}, 0.0F);
+    REQUIRE(player.getDeckEmitterCount(0) == 2U);
+
+    // A deck keeps spare emitters until it is asked for fewer clips.
+    player.playOnDeck(0, {first}, 0.0F);
+    REQUIRE(player.getDeckEmitterCount(0) == 1U);
+
+    player.playOnDeck(0, {first, second}, 0.0F);
+    REQUIRE(player.getDeckEmitterCount(0) == 2U);
 }

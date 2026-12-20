@@ -197,3 +197,41 @@ TEST_CASE("SoundEmitter::reset clears playback state and group membership", "[co
     soundmanager.update();
     CHECK(emitter->getState() == FIFE::SD_PLAYING_STATE);
 }
+
+TEST_CASE("SoundEmitter exposes clip format and round-trips cursor and position", "[core][audio][emitter]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "cursor-clip");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    _init.tm->update();
+    emitter->play();
+    soundmanager.update();
+    REQUIRE(emitter->isActive());
+
+    CHECK(emitter->getDuration() == 100U);
+    CHECK(emitter->getSampleRate() == 44100U);
+    CHECK(emitter->getBitResolution() == 16);
+    CHECK_FALSE(emitter->isStereo());
+    CHECK(emitter->getDecodedLength() == 8820U);
+
+    emitter->setCursor(FIFE::SD_TIME_POS, 0.05F);
+    CHECK(emitter->getCursor(FIFE::SD_TIME_POS) == Catch::Approx(0.05F).margin(0.02F));
+
+    emitter->setPosition(FIFE::AudioSpaceCoordinate(1.0, 2.0, 3.0));
+    CHECK(emitter->isPosition());
+    CHECK(emitter->getPosition().x == Catch::Approx(1.0));
+    emitter->setPosition(FIFE::AudioSpaceCoordinate(0.0, 0.0, 0.0));
+    CHECK_FALSE(emitter->isPosition());
+
+    emitter->setLooping(true);
+    CHECK(emitter->isLooping());
+    CHECK_FALSE(emitter->isFinished());
+}
