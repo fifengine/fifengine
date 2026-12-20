@@ -37,9 +37,16 @@ class MoodParameter:
         return min(self._maximum, max(self._minimum, value))
 
     def set_target(self, value: float) -> None:
+        """Set the target value, clamped to the configured bounds."""
         self._target = self._clamp(value)
 
     def update(self, delta_seconds: float) -> float:
+        """Advance the value towards the target.
+
+        Returns
+        -------
+            The updated value.
+        """
         if self._smoothing <= 0.0 or delta_seconds <= 0.0:
             self._value = self._target
         else:
@@ -48,6 +55,12 @@ class MoodParameter:
         return self._value
 
     def is_above(self, threshold: float) -> bool:
+        """Return True while the value is latched above a threshold.
+
+        Returns
+        -------
+            The latched state for this threshold.
+        """
         band = self._hysteresis / 2.0
         key = (threshold, "above")
         state = self._latches.get(key, self._value >= threshold)
@@ -59,6 +72,12 @@ class MoodParameter:
         return state
 
     def is_below(self, threshold: float) -> bool:
+        """Return True while the value is latched below a threshold.
+
+        Returns
+        -------
+            The latched state for this threshold.
+        """
         band = self._hysteresis / 2.0
         key = (threshold, "below")
         state = self._latches.get(key, self._value <= threshold)
@@ -71,16 +90,40 @@ class MoodParameter:
 
     @property
     def name(self) -> str:
+        """The parameter name.
+
+        Returns
+        -------
+            The parameter name.
+        """
         return self._name
 
     @property
     def value(self) -> float:
+        """The current smoothed value.
+
+        Returns
+        -------
+            The current value.
+        """
         return self._value
 
     @property
     def target(self) -> float:
+        """The target value.
+
+        Returns
+        -------
+            The target value.
+        """
         return self._target
 
     @property
     def hysteresis(self) -> float:
+        """The hysteresis band.
+
+        Returns
+        -------
+            The hysteresis band.
+        """
         return self._hysteresis

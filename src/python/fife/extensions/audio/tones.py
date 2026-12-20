@@ -19,6 +19,12 @@ def sine(
     amplitude: float = 0.3,
     sample_rate: int = SAMPLE_RATE,
 ) -> list[float]:
+    """Generate a sine wave.
+
+    Returns
+    -------
+        The generated samples.
+    """
     count = int(seconds * sample_rate)
     return [
         amplitude * math.sin(2.0 * math.pi * frequency * index / sample_rate)
@@ -32,6 +38,12 @@ def noise(
     seed: int = 0,
     sample_rate: int = SAMPLE_RATE,
 ) -> list[float]:
+    """Generate seeded white noise.
+
+    Returns
+    -------
+        The generated samples.
+    """
     rng = random.Random(seed)
     count = int(seconds * sample_rate)
     return [rng.uniform(-amplitude, amplitude) for _ in range(count)]
@@ -42,7 +54,12 @@ def envelope(
     attack: float = 0.01,
     release: float = 0.1,
 ) -> list[float]:
-    """Applies linear attack/release ramps; attack and release are seconds."""
+    """Apply linear attack/release ramps; attack and release are seconds.
+
+    Returns
+    -------
+        The enveloped samples.
+    """
     count = len(samples)
     if count == 0:
         return []
@@ -58,6 +75,12 @@ def envelope(
 
 
 def mix(*buffers: list[float]) -> list[float]:
+    """Mix buffers, padding shorter ones with silence.
+
+    Returns
+    -------
+        The mixed samples.
+    """
     length = max((len(buffer) for buffer in buffers), default=0)
     result = [0.0] * length
     for buffer in buffers:
@@ -67,7 +90,12 @@ def mix(*buffers: list[float]) -> list[float]:
 
 
 def to_pcm16(samples: list[float]) -> bytes:
-    """Clamps to [-1, 1] and returns little-endian signed 16-bit PCM."""
+    """Clamp to [-1, 1] and return little-endian signed 16-bit PCM.
+
+    Returns
+    -------
+        The encoded PCM bytes.
+    """
     values = array("h")
     for sample in samples:
         if sample >= 0.0:

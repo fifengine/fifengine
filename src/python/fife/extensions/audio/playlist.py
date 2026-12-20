@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import random
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable
 
 
 @dataclass
@@ -42,9 +42,16 @@ class Playlist:
         self._history: deque[str] = deque(maxlen=self._avoid_repeat)
 
     def add(self, track: Track) -> None:
+        """Add a track to the playlist."""
         self._tracks.append(track)
 
     def choose(self, mood: float | None = None) -> Track | None:
+        """Choose a weighted track, optionally filtered by mood.
+
+        Returns
+        -------
+            The chosen track, or None when the playlist is empty.
+        """
         candidates = list(self._tracks)
         if mood is not None:
             candidates = [
@@ -66,8 +73,15 @@ class Playlist:
         return self._rng.choices(pool, weights=weights, k=1)[0]
 
     def mark_played(self, track: Track) -> None:
+        """Remember a played track so it is avoided next time."""
         self._history.append(track.id)
 
     @property
     def history(self) -> tuple[str, ...]:
+        """The recently played track ids.
+
+        Returns
+        -------
+            The ids still in the no-repeat window.
+        """
         return tuple(self._history)

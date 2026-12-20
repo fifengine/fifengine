@@ -20,12 +20,19 @@ class CrossfadeAudioPlayer:
 
     @property
     def active_deck(self) -> int:
+        """The active deck index, or -1 when idle.
+
+        Returns
+        -------
+            The active deck index.
+        """
         return self._player.getActiveDeck()
 
     def _idle_deck(self) -> int:
         return 0 if self._player.getActiveDeck() != 0 else 1
 
     def play(self, clips: list[str], fade_seconds: float, loop: bool = False) -> None:
+        """Play clips on the idle deck."""
         self.play_on_deck(self._idle_deck(), clips, fade_seconds, loop)
 
     def play_on_deck(
@@ -35,6 +42,7 @@ class CrossfadeAudioPlayer:
         fade_seconds: float,
         loop: bool = False,
     ) -> None:
+        """Play clips on a specific deck."""
         if not clips:
             return
         self._player.prepareDeck(deck)
@@ -43,7 +51,14 @@ class CrossfadeAudioPlayer:
         self._player.playDeck(deck, fade_seconds, loop)
 
     def is_playing(self) -> bool:
+        """Return whether a deck is playing.
+
+        Returns
+        -------
+            True while a deck is active.
+        """
         return self._player.isPlaying()
 
     def stop(self) -> None:
+        """Stop both decks."""
         self._player.stop(0.0)

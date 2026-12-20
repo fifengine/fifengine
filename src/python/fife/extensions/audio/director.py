@@ -5,8 +5,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Callable, Iterable
 
 from fife.extensions.audio.mood import MoodParameter
 from fife.extensions.audio.playlist import Playlist, Track
@@ -48,14 +48,28 @@ class AudioDirector:
         self._stopped = False
 
     def set_parameter(self, name: str, value: float) -> None:
+        """Set the target of a named parameter.
+
+        Raises
+        ------
+        KeyError
+            If the parameter name is unknown.
+        """
         if name not in self._parameters:
             raise KeyError(name)
         self._parameters[name].set_target(value)
 
     def get_parameter(self, name: str) -> float:
+        """Return the smoothed value of a named parameter.
+
+        Returns
+        -------
+            The current parameter value.
+        """
         return self._parameters[name].value
 
     def update(self, delta_seconds: float) -> None:
+        """Advance parameters, select a state and keep the player fed."""
         if self._player is None:
             return
 
@@ -100,12 +114,17 @@ class AudioDirector:
         return track
 
     def play_next(self) -> Track | None:
-        """Resumes playback and advances to the next track."""
+        """Resume playback and advance to the next track.
+
+        Returns
+        -------
+            The started track, or None when nothing could be played.
+        """
         self._stopped = False
         return self._advance()
 
     def stop(self) -> None:
-        """Stops playback until play_next() is called."""
+        """Stop playback until play_next() is called."""
         self._stopped = True
         self._current_track = None
         if self._player is not None:
@@ -120,11 +139,18 @@ class AudioDirector:
         self._current_track = None
 
     def trigger_stinger(self, clip: str, bus: str = "stinger") -> None:
+        """Play a one-shot stinger on the given bus."""
         if self._stinger_player is not None:
             self._stinger_player(clip, bus)
 
     @property
     def loop(self) -> bool:
+        """Whether the next cue should loop.
+
+        Returns
+        -------
+            The loop flag.
+        """
         return self._loop
 
     @loop.setter
@@ -133,8 +159,20 @@ class AudioDirector:
 
     @property
     def active_state(self) -> str | None:
+        """The active state name.
+
+        Returns
+        -------
+            The state name, or None before the first selection.
+        """
         return self._active_state.name if self._active_state is not None else None
 
     @property
     def current_track(self) -> Track | None:
+        """The track currently playing.
+
+        Returns
+        -------
+            The current track, or None.
+        """
         return self._current_track
