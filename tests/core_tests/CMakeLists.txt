@@ -32,6 +32,7 @@ set(
   test_crossfadeplayer.cpp
   test_duckmixer.cpp
   test_soundqueue.cpp
+  test_soundemitter.cpp
   test_dat1.cpp
   test_dat2.cpp
   test_renderbackend_dummy.cpp

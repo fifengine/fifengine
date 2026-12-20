@@ -445,6 +445,8 @@ namespace FIFE
 
             //! emitter-vector, holds all emitters
             std::vector<std::unique_ptr<SoundEmitter>> m_emitterVec;
+            //! emitters waiting for destruction after the current update
+            std::vector<std::unique_ptr<SoundEmitter>> m_pendingRelease;
             //! OpenAL context
             ALCcontext* m_context;
             //! OpenAL device
@@ -487,6 +489,9 @@ namespace FIFE
 
             //! Advances channels whose current sound has finished.
             void updateQueueChannels();
+
+            //! Destroys emitters whose release was requested.
+            void processPendingReleases();
 
             //! Queue channels by group name.
             std::map<std::string, QueueChannel> m_queueChannels;

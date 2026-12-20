@@ -54,12 +54,15 @@ namespace FIFE
 
     SoundManager::~SoundManager()
     {
-        // Release queued clips while the OpenAL context is still current.
+        // Release queued clips and pending emitters while the OpenAL context is still current.
         m_queueChannels.clear();
+        m_pendingRelease.clear();
+
+        // Emitters hold sources and stream buffers; destroy them before the device goes away.
+        m_emitterVec.clear();
 
         // delete all sources
         alDeleteSources(m_createdSources, &m_sources[0]);
-        m_emitterVec.clear();
 
         if (m_device != nullptr) {
             alcDestroyContext(m_context);
@@ -339,6 +342,8 @@ namespace FIFE
 
     void SoundManager::update()
     {
+        processPendingReleases();
+
         if (m_state != SM_STATE_PLAY) {
             return;
         }
@@ -453,19 +458,34 @@ namespace FIFE
 
     void SoundManager::releaseEmitter(uint32_t emitterId)
     {
+        if (emitterId >= m_emitterVec.size()) {
+            return;
+        }
         auto& ptr = m_emitterVec.at(emitterId);
-        if (ptr) {
-            for (auto& entry : m_queueChannels) {
-                if (entry.second.emitter == ptr.get()) {
-                    entry.second.emitter   = nullptr;
-                    entry.second.currentId = 0;
-                }
+        if (!ptr) {
+            return;
+        }
+        for (auto& entry : m_queueChannels) {
+            if (entry.second.emitter == ptr.get()) {
+                entry.second.emitter   = nullptr;
+                entry.second.currentId = 0;
             }
         }
-        if (ptr && ptr->isActive()) {
-            releaseSource(ptr.get());
+        // The emitter may be on the caller's stack (e.g. SoundEmitter::release()
+        // called from a listener) and can still be referenced by groups or active
+        // emitters. Drop the owning pointer now and destroy it between updates.
+        m_pendingRelease.push_back(std::move(ptr));
+    }
+
+    void SoundManager::processPendingReleases()
+    {
+        for (auto& emitter : m_pendingRelease) {
+            if (emitter != nullptr) {
+                // Detaches the source, group, stream and clip while OpenAL is current.
+                emitter->reset();
+            }
         }
-        ptr.reset();
+        m_pendingRelease.clear();
     }
 
     void SoundManager::deleteEmitter(SoundEmitter* emitter) // cppcheck-suppress constParameterPointer
