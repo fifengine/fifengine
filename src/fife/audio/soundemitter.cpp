@@ -293,7 +293,7 @@ namespace FIFE
                 m_soundClip->quitStreaming(m_streamId);
                 m_streamStarted = false;
             }
-            m_streamId = 0;
+            m_streamId    = 0;
             m_soundClipId = 0;
             // release the soundClip
             // SoundClipManager::instance()->free(m_soundClipId);
@@ -449,14 +449,25 @@ namespace FIFE
         uint64_t const timestamp = m_internData.playTimestamp;
         if (inTime > 0.0F) {
             m_fadeIn = FadeEnvelope{
-                true, false, timestamp, addSaturating(timestamp, toTimestampMillis64(inTime)), 0.0F, 1.0F};
+                .active         = true,
+                .stopOnEnd      = false,
+                .startTimestamp = timestamp,
+                .endTimestamp   = addSaturating(timestamp, toTimestampMillis64(inTime)),
+                .startGain      = 0.0F,
+                .endGain        = 1.0F};
         }
         if (outTime > 0.0F) {
-            uint64_t const end = addSaturating(
-                timestamp, SDLTimeCompat::fromLegacy32Ticks(toTimestampMillis(getDuration())));
+            uint64_t const end =
+                addSaturating(timestamp, SDLTimeCompat::fromLegacy32Ticks(toTimestampMillis(getDuration())));
             // The fade may already have started when outTime exceeds the clip duration.
             uint64_t const start = subtractClamped(end, toTimestampMillis64(outTime));
-            m_fadeOut            = FadeEnvelope{true, true, start, end, 1.0F, 0.0F};
+            m_fadeOut            = FadeEnvelope{
+                .active         = true,
+                .stopOnEnd      = true,
+                .startTimestamp = start,
+                .endTimestamp   = end,
+                .startGain      = 1.0F,
+                .endGain        = 0.0F};
         }
         updateFadeGain(timestamp);
     }
@@ -488,9 +499,14 @@ namespace FIFE
             return;
         }
         uint64_t const timestamp = TimeManager::instance()->now64();
-        float const current = std::min(envelopeGain(m_fadeIn, timestamp), envelopeGain(m_fadeOut, timestamp));
-        m_fadeOut = FadeEnvelope{
-            true, true, timestamp, addSaturating(timestamp, toTimestampMillis64(time)), current, 0.0F};
+        float const current      = std::min(envelopeGain(m_fadeIn, timestamp), envelopeGain(m_fadeOut, timestamp));
+        m_fadeOut                = FadeEnvelope{
+            .active         = true,
+            .stopOnEnd      = true,
+            .startTimestamp = timestamp,
+            .endTimestamp   = addSaturating(timestamp, toTimestampMillis64(time)),
+            .startGain      = current,
+            .endGain        = 0.0F};
         updateFadeGain(timestamp);
     }
 

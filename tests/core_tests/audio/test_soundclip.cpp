@@ -40,8 +40,7 @@ namespace
 TEST_CASE("SoundClip rejects names that are not ogg files", "[core][audio][clip]")
 {
     // Short names must not underflow the suffix check.
-    for (std::string const name : {"", "a", "mp3", "a.ogg.wav"})
-    {
+    for (std::string const name : {"", "a", "mp3", "a.ogg.wav"}) {
         FIFE::SoundClip clip(name);
         REQUIRE_THROWS_AS(clip.load(), FIFE::InvalidFormat);
     }

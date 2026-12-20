@@ -403,7 +403,7 @@ namespace FIFE
         }
     }
 
-    void SoundEffectManager::activateEffect(SoundEffect* effect, SoundEmitter* emitter)
+    void SoundEffectManager::activateEffect(SoundEffect* effect, SoundEmitter* emitter) const
     {
         if ((effect == nullptr) || (emitter == nullptr) || !isActive() || !effect->isEnabled()) {
             return;
@@ -418,7 +418,7 @@ namespace FIFE
             static_cast<ALint>(filter));
     }
 
-    void SoundEffectManager::deactivateEffect(SoundEffect const * effect, SoundEmitter* emitter)
+    void SoundEffectManager::deactivateEffect(SoundEffect const * effect, SoundEmitter* emitter) const
     {
         if ((effect == nullptr) || (emitter == nullptr) || !isActive() || !effect->isEnabled()) {
             return;

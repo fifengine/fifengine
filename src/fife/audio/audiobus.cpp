@@ -76,10 +76,10 @@ namespace FIFE
             return;
         }
 
-        m_fading         = true;
-        m_fadeStartGain  = m_gain;
-        m_fadeTargetGain = target;
-        m_fadeElapsedMs  = 0;
+        m_fading            = true;
+        m_fadeStartGain     = m_gain;
+        m_fadeTargetGain    = target;
+        m_fadeElapsedMs     = 0;
         double const millis = static_cast<double>(seconds) * 1000.0;
         m_fadeDurationMs    = (millis >= static_cast<double>(std::numeric_limits<uint64_t>::max())) ?
                                   std::numeric_limits<uint64_t>::max() :

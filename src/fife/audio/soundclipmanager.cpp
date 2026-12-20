@@ -435,8 +435,7 @@ namespace FIFE
             FL_DBG(
                 _log(),
                 std::format(
-                    "SoundClipManager::removeUnreferenced() - Removed {} unreferenced resources.",
-                    handles.size()));
+                    "SoundClipManager::removeUnreferenced() - Removed {} unreferenced resources.", handles.size()));
         }
     }
 

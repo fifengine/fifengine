@@ -89,7 +89,7 @@ TEST_CASE("SoundClipManager frees and removes unreferenced clips", "[core][audio
     REQUIRE(soundmanager.isActive());
 
     FIFE::SoundClipManager manager;
-    auto clip                  = makePcmClip(manager, "mgr-unreferenced");
+    auto clip                         = makePcmClip(manager, "mgr-unreferenced");
     FIFE::ResourceHandle const handle = clip->getHandle();
 
     manager.freeAll();

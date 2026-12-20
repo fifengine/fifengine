@@ -1011,7 +1011,7 @@ namespace FIFE
             }
             // Idle channel: give the source back instead of keeping one
             // emitter per channel alive until the manager is destroyed.
-            if ((channel.currentId == 0) && (channel.emitter != nullptr) && (channel.queue.size() == 0)) {
+            if ((channel.currentId == 0) && (channel.emitter != nullptr) && channel.queue.empty()) {
                 releaseEmitter(channel.emitter->getId());
                 channel.emitter = nullptr;
             }

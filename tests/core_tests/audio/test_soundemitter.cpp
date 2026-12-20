@@ -43,8 +43,8 @@ TEST_CASE("SoundEmitter::release defers destruction to the next update", "[core]
     auto* emitter = soundmanager.createEmitter();
     REQUIRE(emitter != nullptr);
     emitter->setSoundClip(clip);
-    uint32_t const id  = emitter->getId();
-    long const before  = clip.use_count();
+    uint32_t const id    = emitter->getId();
+    int64_t const before = clip.use_count();
 
     emitter->release();
     CHECK(soundmanager.getEmitter(id) == nullptr);

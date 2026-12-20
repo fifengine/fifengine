@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // Standard C++ library includes
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -23,7 +24,7 @@ TEST_CASE("SoundManager::init is idempotent", "[core][audio][manager]")
     FIFE::SoundManager soundmanager;
     soundmanager.init();
     REQUIRE(soundmanager.isActive());
-    ALCcontext* const context = soundmanager.getContext();
+    ALCcontext const * const context = soundmanager.getContext();
     REQUIRE(context != nullptr);
 
     // UH calls setup_sound() on every settings toggle: a second init must not
@@ -61,7 +62,7 @@ TEST_CASE("SoundManager mute is idempotent and survives volume changes", "[core]
 
     soundmanager.setVolume(0.8F);
     soundmanager.mute();
-    soundmanager.mute();         // a repeated mute must not lose the restore value
+    soundmanager.mute();          // a repeated mute must not lose the restore value
     soundmanager.setVolume(0.5F); // changing the volume while muted stays silent
 
     ALfloat gain = 1.0F;
@@ -171,7 +172,7 @@ TEST_CASE("SoundManager controls a group of emitters", "[core][audio][manager]")
     CHECK(first->getGroup().empty());
     CHECK(second->getGroup().empty());
     soundmanager.removeGroup("sfx"); // already gone
-    soundmanager.removeGroup("");     // empty name is ignored
+    soundmanager.removeGroup("");    // empty name is ignored
 }
 
 TEST_CASE("SoundManager recycles sources when they run out", "[core][audio][manager]")
@@ -198,10 +199,9 @@ TEST_CASE("SoundManager recycles sources when they run out", "[core][audio][mana
 
     _init.tm->update();
     soundmanager.playSynchronized(emitters);
-    size_t active = 0;
-    for (auto* emitter : emitters) {
-        active += emitter->isActive() ? 1 : 0;
-    }
+    size_t const active = static_cast<size_t>(std::ranges::count_if(emitters, [](FIFE::SoundEmitter const * emitter) {
+        return emitter->isActive();
+    }));
     CHECK(active == FIFE::MAX_SOURCES);
     CHECK_FALSE(emitters.at(FIFE::MAX_SOURCES)->isActive());
 
@@ -209,4 +209,36 @@ TEST_CASE("SoundManager recycles sources when they run out", "[core][audio][mana
     emitters.front()->reset();
     soundmanager.update();
     CHECK(emitters.at(FIFE::MAX_SOURCES)->isActive());
+}
+
+TEST_CASE("OpenAL calls leave no error behind", "[core][audio][manager]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+    static_cast<void>(takeOpenALError()); // drop errors from initialization
+
+    FIFE::SoundClipManager clips;
+    std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0);
+    auto const clip = clips.loadFromMemory(
+        "error-clip", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    emitter->setPosition(FIFE::AudioSpaceCoordinate(1.0, 2.0, 3.0));
+    _init.tm->update();
+    emitter->play();
+    soundmanager.update();
+    emitter->pause();
+    emitter->play();
+    emitter->stop();
+
+    CHECK(takeOpenALError() == AL_NO_ERROR);
+
+    // The helper reports and clears an error exactly once.
+    alSourcei(999999, AL_LOOPING, AL_TRUE);
+    CHECK(takeOpenALError() == AL_INVALID_NAME);
+    CHECK(takeOpenALError() == AL_NO_ERROR);
 }
