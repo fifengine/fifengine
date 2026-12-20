@@ -104,7 +104,8 @@ namespace FIFE
         m_active(false),
         m_fadeGain(1.0F),
         m_pauseTimestamp(0),
-        m_playCheckDifference(0)
+        m_playCheckDifference(0),
+        m_priority(0)
     {
         resetInternData();
 
@@ -424,6 +425,16 @@ namespace FIFE
     bool SoundEmitter::isLooping() const
     {
         return m_internData.loop;
+    }
+
+    void SoundEmitter::setPriority(int priority)
+    {
+        m_priority = priority;
+    }
+
+    int SoundEmitter::getPriority() const
+    {
+        return m_priority;
     }
 
     void SoundEmitter::play()

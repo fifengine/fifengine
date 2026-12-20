@@ -446,6 +446,13 @@ namespace FIFE
              */
             void setEmitterSource(SoundEmitter* emitter);
 
+            /** Gives the emitter a source, stealing one from a lower-priority
+             *  emitter when none is free.
+             *
+             * @return True if the emitter now has a source.
+             */
+            bool acquireSource(SoundEmitter* emitter);
+
             //! emitter-vector, holds all emitters
             std::vector<std::unique_ptr<SoundEmitter>> m_emitterVec;
             //! ids of emitters waiting for destruction after the current update

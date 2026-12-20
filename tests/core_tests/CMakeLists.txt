@@ -38,6 +38,7 @@ set(
   audio/test_soundmanager.cpp
   audio/test_actionaudio.cpp
   audio/test_effects.cpp
+  audio/test_soundsource.cpp
   vfs/test_dat1.cpp
   vfs/test_dat2.cpp
   video/test_renderbackend_dummy.cpp

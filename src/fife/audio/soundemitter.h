@@ -152,6 +152,17 @@ namespace FIFE
              */
             bool isLooping() const;
 
+            /** Sets the voice priority. When all OpenAL sources are in use, an
+             *  emitter may only take the source of a lower-priority emitter.
+             *
+             * @param priority Higher values are more important. Default 0.
+             */
+            void setPriority(int priority);
+
+            /** Returns the voice priority.
+             */
+            int getPriority() const;
+
             /** Plays the associated audio file.
              */
             void play();
@@ -483,6 +494,8 @@ namespace FIFE
 
             //! time difference between play and first check
             uint64_t m_playCheckDifference;
+            //! voice priority for source stealing
+            int m_priority;
             //! holds pointer to applied SoundEffects
             std::vector<SoundEffect*> m_effects;
             //! listeners for sound related events

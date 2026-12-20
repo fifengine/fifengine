@@ -211,6 +211,50 @@ TEST_CASE("SoundManager recycles sources when they run out", "[core][audio][mana
     CHECK(emitters.at(FIFE::MAX_SOURCES)->isActive());
 }
 
+TEST_CASE("SoundManager steals the source of a lower-priority emitter", "[core][audio][manager]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    std::vector<uint8_t> const pcm(static_cast<std::size_t>(4410) * 2, 0);
+    auto const clip = clips.loadFromMemory(
+        "priority-clip", pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
+
+    std::vector<FIFE::SoundEmitter*> emitters;
+    for (uint16_t i = 0; i < FIFE::MAX_SOURCES; ++i) {
+        auto* emitter = soundmanager.createEmitter();
+        emitter->setSoundClip(clip);
+        emitter->setLooping(true);
+        emitters.push_back(emitter);
+    }
+    // Make one specific emitter the weakest voice.
+    emitters.front()->setPriority(-1);
+
+    _init.tm->update();
+    soundmanager.playSynchronized(emitters);
+    REQUIRE(emitters.back()->isActive());
+
+    auto* urgent = soundmanager.createEmitter();
+    urgent->setSoundClip(clip);
+    urgent->setLooping(true);
+    urgent->setPriority(10);
+
+    soundmanager.playSynchronized({urgent});
+    CHECK(urgent->isActive());
+    CHECK_FALSE(emitters.front()->isActive());
+
+    // Equal priority never steals.
+    auto* normal = soundmanager.createEmitter();
+    normal->setSoundClip(clip);
+    normal->setLooping(true);
+    soundmanager.playSynchronized({normal});
+    CHECK_FALSE(normal->isActive());
+}
+
 TEST_CASE("OpenAL calls leave no error behind", "[core][audio][manager]")
 {
     TestFixture const _init;

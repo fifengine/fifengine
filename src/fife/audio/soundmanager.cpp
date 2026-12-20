@@ -399,8 +399,8 @@ namespace FIFE
                 }
                 continue;
             }
-            if (!active && !m_freeSources.empty()) {
-                setEmitterSource(emitter.get());
+            if (!active) {
+                acquireSource(emitter.get());
             }
         }
         // then update active
@@ -569,8 +569,8 @@ namespace FIFE
             // Set the playing state first: setEmitterSource() -> syncData()
             // attaches the clip and starts the source in the same batch.
             emitter->play();
-            if (!emitter->isActive() && !m_freeSources.empty()) {
-                setEmitterSource(emitter);
+            if (!emitter->isActive()) {
+                acquireSource(emitter);
             }
         }
         if (context != nullptr) {
@@ -596,6 +596,34 @@ namespace FIFE
         }
         emitter->setSource(m_freeSources.front());
         m_freeSources.pop();
+    }
+
+    bool SoundManager::acquireSource(SoundEmitter* emitter)
+    {
+        if (!m_freeSources.empty()) {
+            setEmitterSource(emitter);
+            return true;
+        }
+        if (emitter->getPriority() <= 0) {
+            return false;
+        }
+
+        // Steal from the lowest-priority active emitter, but never from one
+        // with the same or a higher priority.
+        SoundEmitter* victim = nullptr;
+        for (auto const& [activeEmitter, source] : m_activeEmitters) {
+            static_cast<void>(source);
+            if ((activeEmitter->getPriority() < emitter->getPriority()) &&
+                ((victim == nullptr) || (activeEmitter->getPriority() < victim->getPriority()))) {
+                victim = activeEmitter;
+            }
+        }
+        if (victim == nullptr) {
+            return false;
+        }
+        releaseSource(victim);
+        setEmitterSource(emitter);
+        return true;
     }
 
     void SoundManager::releaseSource(SoundEmitter* emitter)
