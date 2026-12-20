@@ -93,7 +93,7 @@ namespace FIFE
 
             /** Unmutes to volume before mute() was called.
              */
-            void unmute() const;
+            void unmute();
 
             /** Plays all SoundEmitters.
              */
@@ -454,8 +454,8 @@ namespace FIFE
             ALCcontext* m_context;
             //! OpenAL device
             ALCdevice* m_device;
-            //! volume before mute() was called
-            float m_muteVol;
+            //! whether the listener is muted
+            bool m_muted;
             //! volume to support setVolume-calls before initialization
             float m_volume;
             //! distance that removes a active Emitter

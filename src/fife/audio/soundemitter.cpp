@@ -463,6 +463,8 @@ namespace FIFE
 
     void SoundEmitter::stop()
     {
+        bool const wasStopped = (m_internData.soundState == SD_STOPPED_STATE);
+
         m_fadeIn   = FadeEnvelope{};
         m_fadeOut  = FadeEnvelope{};
         m_fadeGain = 1.0F;
@@ -472,7 +474,11 @@ namespace FIFE
         }
         m_internData.soundState    = SD_STOPPED_STATE;
         m_internData.playTimestamp = 0;
-        callOnSoundFinished();
+        // update() may call stop() again for a source that OpenAL reports as
+        // stopped; listeners must only hear about the first stop.
+        if (!wasStopped) {
+            callOnSoundFinished();
+        }
     }
 
     void SoundEmitter::stop(float time)
@@ -847,6 +853,11 @@ namespace FIFE
     {
         if (!isActive()) {
             return m_internData.soundState;
+        }
+        // stop() rewinds the source, which makes OpenAL report AL_INITIAL. The
+        // emitter's own state stays authoritative until it is played again.
+        if (m_internData.soundState == SD_STOPPED_STATE) {
+            return SD_STOPPED_STATE;
         }
         ALint state = 0;
         alGetSourcei(m_source, AL_SOURCE_STATE, &state);

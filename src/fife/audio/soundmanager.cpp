@@ -42,7 +42,7 @@ namespace FIFE
     SoundManager::SoundManager() :
         m_context(nullptr),
         m_device(nullptr),
-        m_muteVol(0),
+        m_muted(false),
         m_volume(1.0),
         m_maxDistance(50.0),
         m_distanceModel(SD_DISTANCE_INVERSE_CLAMPED),
@@ -149,9 +149,8 @@ namespace FIFE
 
     void SoundManager::setVolume(float vol)
     {
-        m_volume  = vol;
-        m_muteVol = vol;
-        if (isActive()) {
+        m_volume = vol;
+        if (isActive() && !m_muted) {
             alListenerf(AL_GAIN, vol);
         }
     }
@@ -163,16 +162,17 @@ namespace FIFE
 
     void SoundManager::mute()
     {
+        m_muted = true;
         if (isActive()) {
-            alGetListenerf(AL_GAIN, &m_muteVol);
             alListenerf(AL_GAIN, 0);
         }
     }
 
-    void SoundManager::unmute() const
+    void SoundManager::unmute()
     {
+        m_muted = false;
         if (isActive()) {
-            alListenerf(AL_GAIN, m_muteVol);
+            alListenerf(AL_GAIN, m_volume);
         }
     }
 
