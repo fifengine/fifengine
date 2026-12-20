@@ -18,7 +18,9 @@ def _load_demo_module():
     # run.py is launched from its own directory, so local imports resolve there.
     sys.path.insert(0, str(DEMO_DIR))
     try:
-        spec = importlib.util.spec_from_file_location("audio_demo_run", DEMO_DIR / "run.py")
+        spec = importlib.util.spec_from_file_location(
+            "audio_demo_run", DEMO_DIR / "run.py"
+        )
         assert spec is not None
         assert spec.loader is not None
         module = importlib.util.module_from_spec(spec)

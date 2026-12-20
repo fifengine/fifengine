@@ -75,7 +75,9 @@ class AudioDirector:
     def _select_state(self, values: dict[str, float]) -> MusicState | None:
         best = None
         for state in self._states:
-            if state.predicate(values) and (best is None or state.priority > best.priority):
+            if state.predicate(values) and (
+                best is None or state.priority > best.priority
+            ):
                 best = state
         return best
 
@@ -85,11 +87,7 @@ class AudioDirector:
             self._current_track = None
             return None
 
-        mood = (
-            self._parameters["danger"].value
-            if "danger" in self._parameters
-            else None
-        )
+        mood = self._parameters["danger"].value if "danger" in self._parameters else None
         track = self._active_state.playlist.choose(mood)
         if track is None:
             self._player.stop()

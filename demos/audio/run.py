@@ -101,7 +101,9 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
 
         self._last_time = time.perf_counter()
         self._auto_quit_at = (
-            time.perf_counter() + auto_quit_seconds if auto_quit_seconds is not None else None
+            time.perf_counter() + auto_quit_seconds
+            if auto_quit_seconds is not None
+            else None
         )
         self._screenshot_path = screenshot_path
         self._screenshot_at = (
@@ -169,11 +171,19 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
                 )
         for name, pcm in self._effect_pcm.items():
             self.clips.loadFromMemory(
-                f"effect:{name}", pcm, fife.MEMORY_AUDIO_PCM_S16LE, content.SAMPLE_RATE, False
+                f"effect:{name}",
+                pcm,
+                fife.MEMORY_AUDIO_PCM_S16LE,
+                content.SAMPLE_RATE,
+                False,
             )
         for name, pcm in self._voice_pcm.items():
             self.clips.loadFromMemory(
-                f"voice:{name}", pcm, fife.MEMORY_AUDIO_PCM_S16LE, content.SAMPLE_RATE, False
+                f"voice:{name}",
+                pcm,
+                fife.MEMORY_AUDIO_PCM_S16LE,
+                content.SAMPLE_RATE,
+                False,
             )
 
     def _build_audio(self):
@@ -203,7 +213,8 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
             "tense",
             Playlist([self._tracks["tense"], self._tracks["tense_b"]]),
             priority=10,
-            predicate=lambda _: self.danger.is_above(0.33) and not self.danger.is_above(0.66),
+            predicate=lambda _: self.danger.is_above(0.33)
+            and not self.danger.is_above(0.66),
             fade_seconds=1.5,
         )
         battle = MusicState(
@@ -421,7 +432,9 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         self.player.play_on_deck(deck, track.clips, 1.5, self._loop)
         self._deck_tracks[deck] = track.id
         self._refresh_playlist()
-        self._log_event(f"Playing {self._display_name(track.id)} on Deck {'A' if deck == 0 else 'B'}")
+        self._log_event(
+            f"Playing {self._display_name(track.id)} on Deck {'A' if deck == 0 else 'B'}"
+        )
 
     @audio_action
     def _play_selected_track(self):
@@ -433,7 +446,9 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         self.player.play_on_deck(deck, track.clips, 1.5, self._loop)
         self._deck_tracks[deck] = track.id
         self._refresh_playlist()
-        self._log_event(f"Playing {self._display_name(track.id)} on Deck {'A' if deck == 0 else 'B'}")
+        self._log_event(
+            f"Playing {self._display_name(track.id)} on Deck {'A' if deck == 0 else 'B'}"
+        )
 
     @audio_action
     def _next_track(self):
@@ -495,7 +510,9 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
         self.gui.findChild(name="master_volume_value").text = f"{int(value * 100)}%"
 
     def _style_toggle(self, name, enabled, enabled_color):
-        self.gui.findChild(name=name).base_color = enabled_color if enabled else (60, 64, 76)
+        self.gui.findChild(name=name).base_color = (
+            enabled_color if enabled else (60, 64, 76)
+        )
 
     @audio_action
     def _toggle_mute(self):
@@ -524,18 +541,26 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
 
     def _update_crossfade_label(self):
         value_a = self.gui.findChild(name="crossfader").value
-        self.gui.findChild(name="crossfade_value").text = f"A {value_a}% / B {100 - value_a}%"
+        self.gui.findChild(name="crossfade_value").text = (
+            f"A {value_a}% / B {100 - value_a}%"
+        )
 
     @audio_action
     def _toggle_reverb(self):
         self._reverb_on = not self._reverb_on
         if self._reverb_on and self._reverb_effect is None:
-            self._reverb_effect = self.soundmanager.createSoundEffectPreset(fife.SE_PRESET_ARENA)
+            self._reverb_effect = self.soundmanager.createSoundEffectPreset(
+                fife.SE_PRESET_ARENA
+            )
             self.soundmanager.enableSoundEffect(self._reverb_effect)
         if not self._reverb_on and self._reverb_effect is not None:
             for emitter in self._deck_emitters():
-                self.soundmanager.removeEmitterFromSoundEffect(self._reverb_effect, emitter)
-        self.gui.findChild(name="reverb").text = f"Reverb: {'on' if self._reverb_on else 'off'}"
+                self.soundmanager.removeEmitterFromSoundEffect(
+                    self._reverb_effect, emitter
+                )
+        self.gui.findChild(name="reverb").text = (
+            f"Reverb: {'on' if self._reverb_on else 'off'}"
+        )
         self._style_toggle("reverb", self._reverb_on, (140, 105, 40))
         self._log_event(f"Reverb {'on' if self._reverb_on else 'off'}")
 
@@ -543,14 +568,20 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
     def _toggle_lowpass(self):
         self._lowpass_on = not self._lowpass_on
         if self._lowpass_on and self._lowpass_filter is None:
-            self._lowpass_filter = self.soundmanager.createSoundFilter(fife.SF_FILTER_LOWPASS)
+            self._lowpass_filter = self.soundmanager.createSoundFilter(
+                fife.SF_FILTER_LOWPASS
+            )
             self._lowpass_filter.setGain(0.8)
             self._lowpass_filter.setGainHf(0.2)
             self.soundmanager.enableDirectSoundFilter(self._lowpass_filter)
         if not self._lowpass_on and self._lowpass_filter is not None:
             for emitter in self._deck_emitters():
-                self.soundmanager.removeEmitterFromDirectSoundFilter(self._lowpass_filter, emitter)
-        self.gui.findChild(name="lowpass").text = f"Low-pass: {'on' if self._lowpass_on else 'off'}"
+                self.soundmanager.removeEmitterFromDirectSoundFilter(
+                    self._lowpass_filter, emitter
+                )
+        self.gui.findChild(name="lowpass").text = (
+            f"Low-pass: {'on' if self._lowpass_on else 'off'}"
+        )
         self._style_toggle("lowpass", self._lowpass_on, (70, 100, 140))
         self._log_event(f"Low-pass {'on' if self._lowpass_on else 'off'}")
 
@@ -562,7 +593,9 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
             if self._reverb_on and emitter.getEffectCount() == 0:
                 self.soundmanager.addEmitterToSoundEffect(self._reverb_effect, emitter)
             if self._lowpass_on and emitter.getDirectFilter() is None:
-                self.soundmanager.addEmitterToDirectSoundFilter(self._lowpass_filter, emitter)
+                self.soundmanager.addEmitterToDirectSoundFilter(
+                    self._lowpass_filter, emitter
+                )
 
     # ------------------------------------------------------------- main loop
     def _pump(self):
@@ -628,7 +661,9 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
             gain = int(self.raw_player.getDeckGain(deck) * 100)
             self.gui.findChild(name=f"{prefix}_gain").value = gain
             self.gui.findChild(name=f"{prefix}_gain_value").text = f"Gain {gain}%"
-            layers = len(self._track_lookup[title].clips) if title in self._track_lookup else 0
+            layers = (
+                len(self._track_lookup[title].clips) if title in self._track_lookup else 0
+            )
             layer_word = "layer" if layers == 1 else "layers"
             self.gui.findChild(name=f"{prefix}_layers").text = f"{layers} {layer_word}"
 
@@ -638,7 +673,11 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
                 else 0.0
             )
             position = 0.0
-            if title != "-" and duration > 0.0 and self.raw_player.getDeckEmitterCount(deck) > 0:
+            if (
+                title != "-"
+                and duration > 0.0
+                and self.raw_player.getDeckEmitterCount(deck) > 0
+            ):
                 position = min(
                     duration,
                     self.raw_player.getDeckEmitter(deck, 0).getCursor(fife.SD_TIME_POS),
@@ -682,7 +721,9 @@ class AudioDemoApplication(pychanbasicapplication.PychanApplicationBase):
 
         value = self.danger.value
         zone = "Calm" if value < 0.33 else "Tense" if value < 0.66 else "Battle"
-        self.gui.findChild(name="mood_value").text = f"Tension {int(value * 100)}% - {zone}"
+        self.gui.findChild(name="mood_value").text = (
+            f"Tension {int(value * 100)}% - {zone}"
+        )
         self._update_crossfade_label()
 
     def _confirm_quit(self):

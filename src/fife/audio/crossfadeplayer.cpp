@@ -237,8 +237,8 @@ namespace FIFE
         if (deck > 1) {
             throw InvalidArgument("CrossfadePlayer::setDeckGain: invalid deck");
         }
-        m_fading   = false;
-        m_stopping = false;
+        m_fading              = false;
+        m_stopping            = false;
         m_decks.at(deck).gain = std::clamp(gain, 0.0F, 1.0F);
         applyGains();
     }

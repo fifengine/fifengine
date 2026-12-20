@@ -37,7 +37,9 @@ def _repeat(buffer: list[float], times: int) -> list[float]:
     return buffer * times
 
 
-def _chord(frequencies: tuple[float, ...], seconds: float, amplitude: float = 0.12) -> list[float]:
+def _chord(
+    frequencies: tuple[float, ...], seconds: float, amplitude: float = 0.12
+) -> list[float]:
     return mix(*(sine(frequency, seconds, amplitude) for frequency in frequencies))
 
 
@@ -63,15 +65,17 @@ def _calm_b() -> list[float]:
 
 def _tense() -> list[float]:
     drone = mix(sine(110.0, 8.0, 0.10), sine(164.81, 8.0, 0.05))
-    pulse = envelope(mix(sine(220.0, 0.25, 0.08), sine(329.63, 0.25, 0.05)),
-                     attack=0.01, release=0.20)
+    pulse = envelope(
+        mix(sine(220.0, 0.25, 0.08), sine(329.63, 0.25, 0.05)), attack=0.01, release=0.20
+    )
     return mix(drone, _repeat(pulse, 32))
 
 
 def _tense_b() -> list[float]:
     drone = mix(sine(98.0, 8.0, 0.10), sine(146.83, 8.0, 0.05))
-    pulse = envelope(mix(sine(196.0, 0.25, 0.08), sine(293.66, 0.25, 0.05)),
-                     attack=0.01, release=0.20)
+    pulse = envelope(
+        mix(sine(196.0, 0.25, 0.08), sine(293.66, 0.25, 0.05)), attack=0.01, release=0.20
+    )
     return mix(drone, _repeat(pulse, 32))
 
 
@@ -102,7 +106,9 @@ def _victory() -> list[float]:
     return notes
 
 
-def _voice(fundamental: float, formants: tuple[float, float], seconds: float = 0.6) -> bytes:
+def _voice(
+    fundamental: float, formants: tuple[float, float], seconds: float = 0.6
+) -> bytes:
     samples = mix(
         sine(fundamental, seconds, 0.15),
         sine(formants[0], seconds, 0.08),
@@ -128,10 +134,12 @@ def build_tracks() -> dict[str, list[bytes]]:
 
 
 def build_effects() -> dict[str, bytes]:
-    bell = envelope(mix(sine(880.0, 1.0, 0.25), sine(1320.0, 1.0, 0.10)),
-                    attack=0.005, release=0.90)
-    error = envelope(mix(sine(110.0, 0.4, 0.20), sine(130.0, 0.4, 0.20)),
-                     attack=0.01, release=0.30)
+    bell = envelope(
+        mix(sine(880.0, 1.0, 0.25), sine(1320.0, 1.0, 0.10)), attack=0.005, release=0.90
+    )
+    error = envelope(
+        mix(sine(110.0, 0.4, 0.20), sine(130.0, 0.4, 0.20)), attack=0.01, release=0.30
+    )
     success = _sequence(
         envelope(sine(523.25, 0.15, 0.20), attack=0.01, release=0.10),
         envelope(sine(659.25, 0.15, 0.20), attack=0.01, release=0.10),
