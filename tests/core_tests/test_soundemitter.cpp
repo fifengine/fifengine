@@ -2,12 +2,15 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // Standard C++ library includes
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <vector>
 
 // 3rd party library includes
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 // FIFE includes
@@ -51,4 +54,146 @@ TEST_CASE("SoundEmitter::release defers destruction to the next update", "[core]
 
     soundmanager.update();
     CHECK(clip.use_count() == before - 1);
+}
+
+TEST_CASE("SoundEmitter fade-in ramps the effective gain", "[core][audio][emitter][fade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "fade-in-clip");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    emitter->setGain(1.0F);
+
+    _init.tm->update(); // establish a clock before scheduling the fade
+    emitter->play(1.0F, 0.0F);
+
+    // The base gain is untouched; only the effective gain ramps.
+    CHECK(emitter->getGain() == Catch::Approx(1.0F));
+    CHECK(emitter->getEffectiveGain() == Catch::Approx(0.0F).margin(0.001F));
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    _init.tm->update();
+    emitter->update();
+    CHECK(emitter->getEffectiveGain() > 0.0F);
+    CHECK(emitter->getEffectiveGain() < 1.0F);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(900));
+    _init.tm->update();
+    emitter->update();
+    CHECK(emitter->getEffectiveGain() == Catch::Approx(1.0F));
+}
+
+TEST_CASE("A fade-out completes while a fade-in is running", "[core][audio][emitter][fade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "fade-overlap-clip");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    emitter->setLooping(true);
+
+    _init.tm->update();
+    emitter->play(5.0F, 0.2F); // long fade in, short fade out
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    _init.tm->update();
+    emitter->update();
+    CHECK(emitter->getState() == FIFE::SD_STOPPED_STATE);
+}
+
+TEST_CASE("setGain during a fade is not overwritten when the fade ends", "[core][audio][emitter][fade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "fade-gain-clip");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+
+    _init.tm->update();
+    emitter->play(1.0F, 0.0F);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    _init.tm->update();
+    emitter->update();
+    emitter->setGain(0.25F);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(900));
+    _init.tm->update();
+    emitter->update();
+    CHECK(emitter->getGain() == Catch::Approx(0.25F));
+    CHECK(emitter->getEffectiveGain() == Catch::Approx(0.25F));
+}
+
+TEST_CASE("stop with no time stops immediately", "[core][audio][emitter][fade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "stop-now-clip");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    _init.tm->update();
+    emitter->play();
+    REQUIRE(emitter->getState() == FIFE::SD_PLAYING_STATE);
+
+    emitter->stop(0.0F);
+    CHECK(emitter->getState() == FIFE::SD_STOPPED_STATE);
+}
+
+TEST_CASE("SoundEmitter::reset clears playback state and group membership", "[core][audio][emitter][reset]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "reset-clip");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    emitter->setGroup("music");
+    emitter->setGainMultiplier(0.5F);
+    _init.tm->update();
+    emitter->play();
+    soundmanager.update();
+    REQUIRE(emitter->isActive());
+
+    // Documented contract: reset() detaches the emitter from its group and
+    // drops the bus multiplier; clients must re-assign both afterwards.
+    emitter->reset();
+    CHECK_FALSE(emitter->isActive());
+    CHECK(emitter->getGroup().empty());
+    CHECK(emitter->getGainMultiplier() == Catch::Approx(1.0F));
+
+    emitter->setSoundClip(clip);
+    emitter->setGroup("music");
+    emitter->play();
+    soundmanager.update();
+    CHECK(emitter->getState() == FIFE::SD_PLAYING_STATE);
 }

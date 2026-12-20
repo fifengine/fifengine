@@ -102,21 +102,14 @@ namespace FIFE
 
         m_samplesOffset(0),
         m_active(false),
-        m_fadeIn(false),
-        m_fadeOut(false),
-        m_origGain(0.0F),
-        m_fadeInStartTimestamp(0),
-        m_fadeInEndTimestamp(0),
-        m_fadeOutStartTimestamp(0),
-        m_fadeOutEndTimestamp(0),
+        m_fadeGain(1.0F),
         m_playCheckDifference(0)
     {
+        resetInternData();
 
         if (!m_manager->isActive()) {
             return;
         }
-
-        resetInternData();
     }
 
     SoundEmitter::~SoundEmitter()
@@ -164,7 +157,7 @@ namespace FIFE
         if (!m_soundClip || m_internData.soundState == SD_STOPPED_STATE) {
             return;
         }
-        if (m_fadeIn || m_fadeOut) {
+        if (m_fadeIn.active || m_fadeOut.active) {
             checkFade();
         }
         // non streaming
@@ -320,9 +313,9 @@ namespace FIFE
             m_group = "";
         }
         m_samplesOffset             = 0;
-        m_fadeIn                    = false;
-        m_fadeOut                   = false;
-        m_origGain                  = 0;
+        m_fadeIn                    = FadeEnvelope{};
+        m_fadeOut                   = FadeEnvelope{};
+        m_fadeGain                  = 1.0F;
         m_internData.gainMultiplier = 1.0F;
     }
 
@@ -430,7 +423,13 @@ namespace FIFE
 
     void SoundEmitter::play()
     {
+        // A (re)start cancels a running fade or a scheduled fade-out stop.
+        m_fadeIn   = FadeEnvelope{};
+        m_fadeOut  = FadeEnvelope{};
+        m_fadeGain = 1.0F;
+
         if (m_soundClip && isActive()) {
+            alSourcef(m_source, AL_GAIN, getEffectiveGain());
             alSourcePlay(m_source);
         }
         m_internData.playTimestamp = TimeManager::instance()->now64();
@@ -445,29 +444,28 @@ namespace FIFE
 
     void SoundEmitter::play(float inTime, float outTime)
     {
-        float const zero = 0;
-        m_origGain       = m_internData.volume;
-        if (!Mathf::Equal(zero, inTime)) {
-            m_fadeIn = true;
-            setGain(0.0F);
-            play();
-            m_fadeInStartTimestamp = m_internData.playTimestamp;
-            m_fadeInEndTimestamp   = addSaturating(m_fadeInStartTimestamp, toTimestampMillis64(inTime));
+        play();
+
+        uint64_t const timestamp = m_internData.playTimestamp;
+        if (inTime > 0.0F) {
+            m_fadeIn = FadeEnvelope{
+                true, false, timestamp, addSaturating(timestamp, toTimestampMillis64(inTime)), 0.0F, 1.0F};
         }
-        if (getState() != SD_PLAYING_STATE) {
-            play();
+        if (outTime > 0.0F) {
+            uint64_t const end = addSaturating(
+                timestamp, SDLTimeCompat::fromLegacy32Ticks(toTimestampMillis(getDuration())));
+            // The fade may already have started when outTime exceeds the clip duration.
+            uint64_t const start = subtractClamped(end, toTimestampMillis64(outTime));
+            m_fadeOut            = FadeEnvelope{true, true, start, end, 1.0F, 0.0F};
         }
-        if (!Mathf::Equal(zero, outTime)) {
-            m_fadeOut = true;
-            setGain(0.0F);
-            m_fadeOutEndTimestamp = addSaturating(
-                m_internData.playTimestamp, SDLTimeCompat::fromLegacy32Ticks(toTimestampMillis(getDuration())));
-            m_fadeOutStartTimestamp = subtractClamped(m_fadeOutEndTimestamp, toTimestampMillis64(outTime));
-        }
+        updateFadeGain(timestamp);
     }
 
     void SoundEmitter::stop()
     {
+        m_fadeIn   = FadeEnvelope{};
+        m_fadeOut  = FadeEnvelope{};
+        m_fadeGain = 1.0F;
         if (m_soundClip && isActive()) {
             alSourceStop(m_source);
             rewind();
@@ -479,10 +477,15 @@ namespace FIFE
 
     void SoundEmitter::stop(float time)
     {
-        m_fadeOut               = true;
-        m_origGain              = m_internData.volume;
-        m_fadeOutStartTimestamp = TimeManager::instance()->now64();
-        m_fadeOutEndTimestamp   = addSaturating(m_fadeOutStartTimestamp, toTimestampMillis64(time));
+        if (!(time > 0.0F) || (getState() != SD_PLAYING_STATE)) {
+            stop();
+            return;
+        }
+        uint64_t const timestamp = TimeManager::instance()->now64();
+        float const current = std::min(envelopeGain(m_fadeIn, timestamp), envelopeGain(m_fadeOut, timestamp));
+        m_fadeOut = FadeEnvelope{
+            true, true, timestamp, addSaturating(timestamp, toTimestampMillis64(time)), current, 0.0F};
+        updateFadeGain(timestamp);
     }
 
     void SoundEmitter::pause()
@@ -535,7 +538,7 @@ namespace FIFE
 
     float SoundEmitter::getEffectiveGain() const
     {
-        return m_internData.volume * m_internData.gainMultiplier;
+        return m_internData.volume * m_internData.gainMultiplier * m_fadeGain;
     }
 
     void SoundEmitter::setMaxGain(float gain)
@@ -938,30 +941,49 @@ namespace FIFE
         m_internData.relative       = false;
     }
 
+    float SoundEmitter::envelopeGain(FadeEnvelope const & envelope, uint64_t timestamp)
+    {
+        if (!envelope.active) {
+            return 1.0F;
+        }
+        if (envelope.endTimestamp <= envelope.startTimestamp) {
+            return envelope.endGain;
+        }
+        if (timestamp <= envelope.startTimestamp) {
+            return envelope.startGain;
+        }
+        if (timestamp >= envelope.endTimestamp) {
+            return envelope.endGain;
+        }
+        float const t = static_cast<float>(timestamp - envelope.startTimestamp) /
+                        static_cast<float>(envelope.endTimestamp - envelope.startTimestamp);
+        return envelope.startGain + ((envelope.endGain - envelope.startGain) * t);
+    }
+
+    void SoundEmitter::updateFadeGain(uint64_t timestamp)
+    {
+        // Fade-in and fade-out may overlap: the louder ramp wins the limiter,
+        // so the quieter envelope is the one that is heard.
+        m_fadeGain = std::min(envelopeGain(m_fadeIn, timestamp), envelopeGain(m_fadeOut, timestamp));
+        if (isActive()) {
+            alSourcef(m_source, AL_GAIN, getEffectiveGain());
+        }
+    }
+
     void SoundEmitter::checkFade()
     {
         uint64_t const timestamp = TimeManager::instance()->now64();
-        if (m_fadeIn) {
-            float const delta = m_origGain / static_cast<float>(m_fadeInEndTimestamp - m_fadeInStartTimestamp);
-            if (timestamp >= m_fadeInEndTimestamp) {
-                m_fadeIn = false;
-                setGain(m_origGain);
-            } else {
-                float gain = delta * static_cast<float>(timestamp - m_fadeInStartTimestamp);
-                gain       = std::min(gain, m_origGain);
-                setGain(gain);
-            }
-        } else if (m_fadeOut) {
-            float const delta = m_origGain / static_cast<float>(m_fadeOutEndTimestamp - m_fadeOutStartTimestamp);
-            if (timestamp >= m_fadeOutEndTimestamp) {
-                m_fadeOut = false;
-                stop();
-                setGain(m_origGain);
-            } else {
-                float gain = delta * static_cast<float>(m_fadeOutEndTimestamp - timestamp);
-                gain       = std::max(gain, 0.0F);
-                setGain(gain);
-            }
+        if (m_fadeIn.active && (timestamp >= m_fadeIn.endTimestamp)) {
+            m_fadeIn.active = false;
+        }
+        bool stopAfterFade = false;
+        if (m_fadeOut.active && (timestamp >= m_fadeOut.endTimestamp)) {
+            m_fadeOut.active = false;
+            stopAfterFade    = m_fadeOut.stopOnEnd;
+        }
+        updateFadeGain(timestamp);
+        if (stopAfterFade) {
+            stop();
         }
     }
 

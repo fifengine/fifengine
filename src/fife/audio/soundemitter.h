@@ -453,20 +453,32 @@ namespace FIFE
             float m_samplesOffset;
             //! is active
             bool m_active;
-            //! fade in clip
-            bool m_fadeIn;
-            //! fade out clip
-            bool m_fadeOut;
-            //! original gain
-            float m_origGain;
-            //! fade in start time
-            uint64_t m_fadeInStartTimestamp;
-            //! fade in end time
-            uint64_t m_fadeInEndTimestamp;
-            //! fade out start time
-            uint64_t m_fadeOutStartTimestamp;
-            //! fade out end time
-            uint64_t m_fadeOutEndTimestamp;
+
+            //! A linear fade ramp applied on top of the base gain.
+            struct FadeEnvelope
+            {
+                    bool active{false};
+                    //! Stop the emitter when the ramp ends.
+                    bool stopOnEnd{false};
+                    uint64_t startTimestamp{0};
+                    uint64_t endTimestamp{0};
+                    float startGain{1.0F};
+                    float endGain{1.0F};
+            };
+
+            //! Returns the envelope's multiplier at the given timestamp.
+            static float envelopeGain(FadeEnvelope const & envelope, uint64_t timestamp);
+
+            //! Recomputes m_fadeGain from both envelopes and applies it to the source.
+            void updateFadeGain(uint64_t timestamp);
+
+            //! fade-in ramp (silence to base gain)
+            FadeEnvelope m_fadeIn;
+            //! fade-out ramp (current gain to silence, then stop)
+            FadeEnvelope m_fadeOut;
+            //! combined fade multiplier
+            float m_fadeGain;
+
             //! time difference between play and first check
             uint64_t m_playCheckDifference;
             //! holds pointer to applied SoundEffects
