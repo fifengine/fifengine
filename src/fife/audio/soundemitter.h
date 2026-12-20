@@ -419,6 +419,8 @@ namespace FIFE
             uint32_t m_soundClipId;
             //! The id of the stream
             uint32_t m_streamId;
+            //! True while m_streamId owns streaming buffers
+            bool m_streamStarted;
             //! The emitter-id
             uint32_t m_emitterId;
 

@@ -97,6 +97,7 @@ namespace FIFE
 
         m_soundClipId(0),
         m_streamId(0),
+        m_streamStarted(false),
         m_emitterId(uid),
 
         m_samplesOffset(0),
@@ -295,10 +296,11 @@ namespace FIFE
         }
         // reset clip
         if (m_soundClip) {
-            if (m_soundClip->isStream()) {
+            if (m_streamStarted) {
                 m_soundClip->quitStreaming(m_streamId);
-                m_streamId = 0;
+                m_streamStarted = false;
             }
+            m_streamId = 0;
             m_soundClipId = 0;
             // release the soundClip
             // SoundClipManager::instance()->free(m_soundClipId);
@@ -356,6 +358,9 @@ namespace FIFE
 
     void SoundEmitter::attachSoundClip()
     {
+        if (!m_soundClip) {
+            return;
+        }
         if (!m_soundClip->isStream()) {
             if (!isActive()) {
                 return;
@@ -365,14 +370,18 @@ namespace FIFE
             alSourcei(m_source, AL_LOOPING, m_internData.loop ? AL_TRUE : AL_FALSE);
 
         } else {
-            // streaming
-            m_streamId = m_soundClip->beginStreaming();
-            m_soundClip->acquireStream(m_streamId);
+            // streaming: a stream needs an OpenAL source; starting one earlier
+            // would leak it when the attach runs again from syncData().
             if (!isActive()) {
                 return;
             }
-            // queue initial buffers
-            alSourceQueueBuffers(m_source, BUFFER_NUM, m_soundClip->getBuffers(m_streamId));
+            if (!m_streamStarted) {
+                m_streamId      = m_soundClip->beginStreaming();
+                m_streamStarted = true;
+                m_soundClip->acquireStream(m_streamId);
+                // queue initial buffers
+                alSourceQueueBuffers(m_source, BUFFER_NUM, m_soundClip->getBuffers(m_streamId));
+            }
             alSourcei(m_source, AL_LOOPING, AL_FALSE);
         }
 
@@ -393,9 +402,10 @@ namespace FIFE
             alSourcei(m_source, AL_BUFFER, AL_NONE);
             CHECK_OPENAL_LOG(_log(), LogManager::LEVEL_ERROR, "error detaching sound clip");
         }
-        if (m_soundClip->isStream()) {
+        if (m_streamStarted) {
             m_soundClip->quitStreaming(m_streamId);
-            m_streamId = 0;
+            m_streamStarted = false;
+            m_streamId      = 0;
         }
         m_soundClipId = 0;
         m_soundClip.reset();
@@ -646,6 +656,9 @@ namespace FIFE
 
             CHECK_OPENAL_LOG(_log(), LogManager::LEVEL_ERROR, "error setting cursor position")
         } else {
+            if (!m_streamStarted) {
+                return;
+            }
             switch (type) {
             case SD_BYTE_POS:
                 m_samplesOffset = value / sampleFrameBytes(this);

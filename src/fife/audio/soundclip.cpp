@@ -79,7 +79,7 @@ namespace FIFE
             if (m_loader != nullptr) {
                 m_loader->load(this);
             } else { // no loader specified so find one to use
-                if (m_name.find(".ogg", m_name.size() - 4) != std::string::npos) {
+                if (m_name.ends_with(".ogg")) {
                     OggLoader loader;
                     loader.load(this);
                 } else {
@@ -159,7 +159,7 @@ namespace FIFE
                         alDeleteBuffers(BUFFER_NUM, buf->buffers.data());
                     }
                 }
-            } else {
+            } else if (!m_buffervec.empty() && m_buffervec.at(0)) {
                 // for non-streaming soundclips
                 SoundBufferEntry const * ptr = m_buffervec.at(0).get();
                 for (uint32_t i = 0; i < ptr->usedbufs; i++) {
@@ -168,7 +168,10 @@ namespace FIFE
             }
             m_buffervec.clear();
         }
-        m_state = IResource::RES_NOT_LOADED;
+        // A freed clip has no buffers and therefore no stream. load() recomputes
+        // both from the decoder.
+        m_isStream = false;
+        m_state    = IResource::RES_NOT_LOADED;
     }
 
     bool SoundClip::isStream() const
@@ -178,11 +181,17 @@ namespace FIFE
 
     uint32_t SoundClip::countBuffers() const
     {
+        if (m_buffervec.empty() || !m_buffervec.at(0)) {
+            return 0;
+        }
         return m_buffervec.at(0)->usedbufs;
     }
 
     ALuint* SoundClip::getBuffers(uint32_t streamid) const
     {
+        if ((streamid >= m_buffervec.size()) || !m_buffervec.at(streamid)) {
+            return nullptr;
+        }
         return m_buffervec.at(streamid)->buffers.data();
     }
 
@@ -218,6 +227,9 @@ namespace FIFE
 
     bool SoundClip::setStreamPos(uint32_t streamid, SoundPositionType type, float value)
     {
+        if ((!m_decoder) || (streamid >= m_buffervec.size()) || !m_buffervec.at(streamid)) {
+            return true;
+        }
         uint64_t pos = 0;
         // convert position to bytes
         switch (type) {
@@ -245,6 +257,9 @@ namespace FIFE
 
     float SoundClip::getStreamPos(uint32_t streamid, SoundPositionType type) const
     {
+        if ((!m_decoder) || (streamid >= m_buffervec.size()) || !m_buffervec.at(streamid)) {
+            return 0.0F;
+        }
         uint64_t const pos = m_buffervec.at(streamid)->deccursor;
         switch (type) {
         case SD_BYTE_POS:
@@ -261,6 +276,9 @@ namespace FIFE
 
     void SoundClip::acquireStream(uint32_t streamid)
     {
+        if ((streamid >= m_buffervec.size()) || !m_buffervec.at(streamid)) {
+            return;
+        }
         SoundBufferEntry const * ptr = m_buffervec.at(streamid).get();
 
         bool const reachedEOF = std::ranges::any_of(ptr->buffers, [&](unsigned int buffer) {
@@ -271,6 +289,9 @@ namespace FIFE
 
     bool SoundClip::getStream(uint32_t streamid, ALuint buffer)
     {
+        if ((!m_decoder) || (streamid >= m_buffervec.size()) || !m_buffervec.at(streamid)) {
+            return true;
+        }
         SoundBufferEntry* ptr = m_buffervec.at(streamid).get();
 
         if (ptr->deccursor >= m_decoder->getDecodedLength()) {
@@ -308,14 +329,20 @@ namespace FIFE
 
     void SoundClip::quitStreaming(uint32_t streamid)
     {
-        // release the buffers
+        if ((streamid >= m_buffervec.size()) || !m_buffervec.at(streamid)) {
+            return;
+        }
+        // release the buffers and invalidate the stream id
         SoundBufferEntry* ptr = m_buffervec.at(streamid).get();
         alDeleteBuffers(BUFFER_NUM, ptr->buffers.data());
-        ptr->buffers.at(0) = 0;
+        endStreaming(streamid);
     }
 
     void SoundClip::endStreaming(uint32_t streamid)
     {
+        if (streamid >= m_buffervec.size()) {
+            return;
+        }
         m_buffervec.at(streamid).reset();
     }
 
