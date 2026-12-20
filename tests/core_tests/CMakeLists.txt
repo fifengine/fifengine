@@ -37,6 +37,7 @@ set(
   test_soundclipmanager.cpp
   test_soundmanager.cpp
   test_actionaudio.cpp
+  test_effects.cpp
   test_dat1.cpp
   test_dat2.cpp
   test_renderbackend_dummy.cpp
