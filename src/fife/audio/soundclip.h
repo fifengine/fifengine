@@ -40,6 +40,9 @@ namespace FIFE
     };
 
     /**  Class to handle the buffers of an audio file
+     *
+     *  A clip owns its OpenAL buffers. Do not free() or destroy it while a
+     *  SoundEmitter is still streaming from it; reset the emitter first.
      */
     class FIFE_API SoundClip : public IResource
     {
