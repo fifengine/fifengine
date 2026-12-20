@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# display-test.sh — Display diagnostic tests for devcontainers
+# run_tests_display.sh — Display diagnostic tests for devcontainers
 # ==============================================================================
 
 APP="${APP:-xeyes}"
@@ -12,7 +12,7 @@ FORCE_INSTALL=0
 
 usage() {
   cat <<'EOF'
-Usage: display-test.sh [OPTIONS]
+Usage: run_tests_display.sh [OPTIONS]
   --app APP        App/command to launch (xeyes|xclock|glxgears|custom) [default: xeyes]
   --debug          Print full diagnostics and exit
   --check          Verify display setup only (no install/launch)
@@ -22,9 +22,9 @@ Usage: display-test.sh [OPTIONS]
 EOF
 }
 
-log()   { echo "[display-test] $*"; }
-warn()  { echo "[display-test] ⚠️  $*" >&2; }
-err()   { echo "[display-test] ❌ $*" >&2; exit 1; }
+log()   { echo "[run_tests_display] $*"; }
+warn()  { echo "[run_tests_display] ⚠️  $*" >&2; }
+err()   { echo "[run_tests_display] ❌ $*" >&2; exit 1; }
 
 # ── CLI Parsing ──────────────────────────────────────────────────────────────
 parse_args() {

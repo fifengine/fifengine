@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds and runs the audio C++ tests with AddressSanitizer + UBSan.
 #
-# Usage: build-tools/run_audio_sanitizers.sh [catch2 args...]
+# Usage: build-tools/run_sanitizers_audio.sh [catch2 args...]
 
 set -euo pipefail
 

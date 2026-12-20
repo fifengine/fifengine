@@ -89,7 +89,7 @@ export FIFE_GL_REQUIRE_CONTEXT=1
 
 ### OpenGL ES 2.0 (requires Xvfb):
 
-build-tools/run_glcore_tests.sh
+build-tools/run_tests_opengl.sh
 
 The script runs `out/build/glcore-es2` and `out/build/glcore-core` under
 Xvfb with `LIBGL_ALWAYS_SOFTWARE=true`, `GALLIUM_DRIVER=llvmpipe`,
@@ -103,7 +103,7 @@ arguments.
   attribute state directly. All GL calls for the new backend are made by the
   glad-only `glcore_draw.cpp`; `renderbackendgl.cpp` makes none.
 - A real GLES2 context is exercised locally with Mesa llvmpipe under Xvfb:
-  `build-tools/run_glcore_tests.sh` (it runs both the ES2 and core build
+  `build-tools/run_tests_opengl.sh` (it runs both the ES2 and core build
   directories under Xvfb). The `[glcore][es2][render]` test creates an ES2
   context through SDL, links the ESSL 100 programs, draws a triangle via the
   glad-only helper and verifies pixel readback. Set `FIFE_GL_REQUIRE_CONTEXT=1`
