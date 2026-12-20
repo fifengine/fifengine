@@ -15,12 +15,14 @@
       <Label name="crossfade_value" text="A 100% / B 0%" font="Small" foreground_color="168,175,185"/>
     </VBox>
     <Button hexpand="0" name="mix_b" text="B" min_size="28,24"/>
+    <Spacer min_size="16,0"/>
   </HBox>
 
-  <HBox vexpand="1" spacing="8,8">
+  <!-- Cap the row to the window's inner width so both deck gutters stay equal. -->
+  <HBox name="main_row" vexpand="1" spacing="8,8" min_size="1248,0" max_size="1248,100000">
 
-    <VBox min_size="220,0">
-      <VBox padding="8" background_color="34,36,44" border_size="1" border_color="70,75,88">
+    <VBox name="deck_a_wrap" min_size="220,0">
+      <VBox name="deck_a_card" padding="8" background_color="34,36,44" border_size="1" border_color="70,75,88">
         <Label text="DECK A" font="Subhead" foreground_color="160,168,180"/>
         <Label name="deck_a_title" text="No track" font="Head" foreground_color="240,242,246"/>
         <Label name="deck_a_state" text="Idle" foreground_color="168,175,185"/>
@@ -36,13 +38,13 @@
       <Spacer vexpand="1"/>
     </VBox>
 
-    <VBox hexpand="1" spacing="8,8">
+    <VBox name="center_column" hexpand="1" spacing="8,8">
 
-      <VBox hexpand="1" padding="8" background_color="34,36,44"
+      <VBox name="playlist_card" hexpand="1" padding="8" background_color="34,36,44"
             border_size="1" border_color="70,75,88">
-        <HBox hexpand="1" min_size="770,0">
+        <HBox hexpand="1">
           <Label text="PLAYLIST" font="Subhead" foreground_color="160,168,180"/>
-          <Spacer hexpand="1" min_size="640,0"/>
+          <Spacer hexpand="1" min_size="620,0"/>
           <Label text="5 tracks" font="Small" foreground_color="168,175,185"/>
         </HBox>
         <ScrollArea vexpand="1" min_size="0,150" horizontal_scrollbar="0">
@@ -50,15 +52,15 @@
         </ScrollArea>
         <Label name="selected_info" text="Select a track" font="Small" foreground_color="168,175,185"/>
         <HBox spacing="8,8">
-          <Button name="play_selected" text="Play selected" hexpand="1" min_size="170,30"/>
-          <Button name="next" text="Next cue" hexpand="1" min_size="170,30"/>
-          <Button name="stop" text="Stop" hexpand="1" min_size="170,30"/>
-          <Button name="loop" text="Loop: off" hexpand="1" min_size="170,30"/>
+          <Button name="play_selected" text="Play selected" hexpand="1" min_size="150,30"/>
+          <Button name="next" text="Next cue" hexpand="1" min_size="150,30"/>
+          <Button name="stop" text="Stop" hexpand="1" min_size="150,30"/>
+          <Button name="loop" text="Loop: off" hexpand="1" min_size="150,30"/>
         </HBox>
       </VBox>
 
       <VBox hexpand="1" padding="8" background_color="34,36,44" border_size="1" border_color="70,75,88">
-        <HBox hexpand="1" min_size="770,0">
+        <HBox hexpand="1">
           <Label text="TENSION" font="Subhead" foreground_color="160,168,180"/>
           <Spacer hexpand="1" min_size="570,0"/>
           <Label name="mood_value" text="Tension 0% - Calm" foreground_color="240,242,246"/>
@@ -79,7 +81,7 @@
         </HBox>
       </VBox>
 
-      <VBox hexpand="1" vexpand="1" min_size="0,90" padding="8" background_color="34,36,44"
+      <VBox name="log_card" hexpand="1" vexpand="1" min_size="0,90" padding="8" background_color="34,36,44"
             border_size="1" border_color="70,75,88">
         <Label text="EVENT LOG" font="Subhead" foreground_color="160,168,180"/>
         <TextBox name="event_log" min_size="0,90" vexpand="1" is_focusable="0"/>
@@ -87,8 +89,8 @@
 
     </VBox>
 
-    <VBox min_size="220,0">
-      <VBox padding="8" background_color="34,36,44" border_size="1" border_color="70,75,88">
+    <VBox name="deck_b_wrap" min_size="220,0">
+      <VBox name="deck_b_card" padding="8" background_color="34,36,44" border_size="1" border_color="70,75,88">
         <Label text="DECK B" font="Subhead" foreground_color="160,168,180"/>
         <Label name="deck_b_title" text="No track" font="Head" foreground_color="240,242,246"/>
         <Label name="deck_b_state" text="Idle" foreground_color="168,175,185"/>
@@ -163,7 +165,7 @@
       </HBox>
     </VBox>
 
-    <VBox min_size="290,180" padding="8" background_color="34,36,44"
+    <VBox min_size="270,180" padding="8" background_color="34,36,44"
           border_size="1" border_color="70,75,88">
       <Label text="VOICES" font="Subhead" foreground_color="160,168,180"/>
       <HBox spacing="8,8">
@@ -185,6 +187,7 @@
       <Spacer vexpand="1"/>
       <Button name="quitButton" text="Quit" min_size="204,30" base_color="120,50,50"/>
     </VBox>
+    <Spacer min_size="16,0"/>
 
   </HBox>
 </VBox>
