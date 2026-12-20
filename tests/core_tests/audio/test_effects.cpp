@@ -12,9 +12,22 @@
 #include "audio/effects/soundeffect.h"
 #include "audio/effects/soundeffectmanager.h"
 #include "audio/effects/soundfilter.h"
+#include "audio/soundemitter.h"
 #include "audio/soundmanager.h"
 #include "fixture.h"
 #include "util/base/exception.h"
+
+namespace
+{
+    struct EffectsFixture : TestFixture
+    {
+            FIFE::SoundManager soundmanager;
+            EffectsFixture()
+            {
+                soundmanager.init();
+            }
+    };
+} // namespace
 
 TEST_CASE("SoundEffectManager creates and deletes effects and filters", "[core][audio][effects]")
 {
@@ -96,6 +109,27 @@ TEST_CASE("SoundEffectManager ignores null effects, filters and emitters", "[cor
     manager.deleteSoundEffect(effect);
 }
 
+TEST_CASE("Releasing an emitter unregisters it from its direct filter", "[core][audio][effects]")
+{
+    EffectsFixture _init;
+
+    auto* filter = _init.soundmanager.createSoundFilter(FIFE::SF_FILTER_LOWPASS);
+    REQUIRE(filter != nullptr);
+    auto* emitter = _init.soundmanager.createEmitter();
+    REQUIRE(emitter != nullptr);
+
+    _init.soundmanager.addEmitterToDirectSoundFilter(filter, emitter);
+    REQUIRE(emitter->getDirectFilter() == filter);
+
+    emitter->release();
+    _init.soundmanager.update(); // destroys the pending emitter
+
+    // The filter registry must not keep the freed emitter.
+    _init.soundmanager.enableDirectSoundFilter(filter);
+    _init.soundmanager.disableDirectSoundFilter(filter);
+    _init.soundmanager.deleteSoundFilter(filter);
+}
+
 TEST_CASE("SoundFilter clamps gains and keeps its type while enabled", "[core][audio][effects]")
 {
     TestFixture const _init;
@@ -164,18 +198,6 @@ TEST_CASE("SoundEffect parameters clamp their documented ranges", "[core][audio]
     eax.setDecayHfLimit(false);
     CHECK_FALSE(eax.isDecayHfLimit());
 }
-
-namespace
-{
-    struct EffectsFixture : TestFixture
-    {
-            FIFE::SoundManager soundmanager;
-            EffectsFixture()
-            {
-                soundmanager.init();
-            }
-    };
-} // namespace
 
 TEST_CASE("Reverb parameters round-trip", "[core][audio][effects]")
 {

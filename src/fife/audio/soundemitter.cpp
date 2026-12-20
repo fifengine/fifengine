@@ -103,6 +103,7 @@ namespace FIFE
         m_samplesOffset(0),
         m_active(false),
         m_fadeGain(1.0F),
+        m_pauseTimestamp(0),
         m_playCheckDifference(0)
     {
         resetInternData();
@@ -272,7 +273,9 @@ namespace FIFE
     {
         // remove effects and filter
         if (m_directFilter != nullptr) {
-            m_manager->deactivateFilter(m_directFilter, this);
+            // Unregister, not only deactivate: the filter keeps emitter pointers.
+            m_manager->removeEmitterFromDirectSoundFilter(m_directFilter, this);
+            m_directFilter = nullptr;
         }
         std::vector<SoundEffect*> const effects = m_effects;
         for (auto const & effect : effects) {
@@ -316,6 +319,7 @@ namespace FIFE
         m_fadeIn                    = FadeEnvelope{};
         m_fadeOut                   = FadeEnvelope{};
         m_fadeGain                  = 1.0F;
+        m_pauseTimestamp            = 0;
         m_internData.gainMultiplier = 1.0F;
     }
 
@@ -351,27 +355,28 @@ namespace FIFE
 
     void SoundEmitter::attachSoundClip()
     {
-        if (!m_soundClip) {
+        if (!m_soundClip || !isActive()) {
             return;
         }
-        if (!m_soundClip->isStream()) {
-            if (!isActive()) {
-                return;
-            }
-            // non-streaming
-            alSourceQueueBuffers(m_source, toOpenALSize(m_soundClip->countBuffers()), m_soundClip->getBuffers());
-            alSourcei(m_source, AL_LOOPING, m_internData.loop ? AL_TRUE : AL_FALSE);
 
+        ALint queued = 0;
+        alGetSourcei(m_source, AL_BUFFERS_QUEUED, &queued);
+
+        if (!m_soundClip->isStream()) {
+            // non-streaming
+            if (queued == 0) {
+                alSourceQueueBuffers(m_source, toOpenALSize(m_soundClip->countBuffers()), m_soundClip->getBuffers());
+            }
+            alSourcei(m_source, AL_LOOPING, m_internData.loop ? AL_TRUE : AL_FALSE);
         } else {
             // streaming: a stream needs an OpenAL source; starting one earlier
             // would leak it when the attach runs again from syncData().
-            if (!isActive()) {
-                return;
-            }
             if (!m_streamStarted) {
                 m_streamId      = m_soundClip->beginStreaming();
                 m_streamStarted = true;
                 m_soundClip->acquireStream(m_streamId);
+            }
+            if (queued == 0) {
                 // queue initial buffers
                 alSourceQueueBuffers(m_source, BUFFER_NUM, m_soundClip->getBuffers(m_streamId));
             }
@@ -423,16 +428,31 @@ namespace FIFE
 
     void SoundEmitter::play()
     {
-        // A (re)start cancels a running fade or a scheduled fade-out stop.
-        m_fadeIn   = FadeEnvelope{};
-        m_fadeOut  = FadeEnvelope{};
-        m_fadeGain = 1.0F;
+        uint64_t const now = TimeManager::instance()->now64();
+        if (m_internData.soundState == SD_PAUSED_STATE) {
+            // Resume: fade envelopes continue where they stopped.
+            uint64_t const pausedFor = (now > m_pauseTimestamp) ? now - m_pauseTimestamp : 0;
+            if (m_fadeIn.active) {
+                m_fadeIn.startTimestamp = addSaturating(m_fadeIn.startTimestamp, pausedFor);
+                m_fadeIn.endTimestamp   = addSaturating(m_fadeIn.endTimestamp, pausedFor);
+            }
+            if (m_fadeOut.active) {
+                m_fadeOut.startTimestamp = addSaturating(m_fadeOut.startTimestamp, pausedFor);
+                m_fadeOut.endTimestamp   = addSaturating(m_fadeOut.endTimestamp, pausedFor);
+            }
+            m_pauseTimestamp = 0;
+        } else {
+            // A (re)start cancels a running fade or a scheduled fade-out stop.
+            m_fadeIn   = FadeEnvelope{};
+            m_fadeOut  = FadeEnvelope{};
+            m_fadeGain = 1.0F;
+        }
 
         if (m_soundClip && isActive()) {
             alSourcef(m_source, AL_GAIN, getEffectiveGain());
             alSourcePlay(m_source);
         }
-        m_internData.playTimestamp = TimeManager::instance()->now64();
+        m_internData.playTimestamp = now;
         m_playCheckDifference      = 0;
         // resume
         if (m_internData.soundState == SD_PAUSED_STATE) {
@@ -514,6 +534,10 @@ namespace FIFE
     {
         if (m_soundClip && isActive()) {
             alSourcePause(m_source);
+        }
+        // Remember when the fade clock has to stop.
+        if (m_internData.soundState != SD_PAUSED_STATE) {
+            m_pauseTimestamp = TimeManager::instance()->now64();
         }
         m_internData.soundState = SD_PAUSED_STATE;
     }
@@ -943,6 +967,10 @@ namespace FIFE
                 m_internData.playTimestamp = TimeManager::instance()->now64() - timediff;
                 alSourcePlay(m_source);
             }
+        } else {
+            // A source can be assigned before the first play(): queue the
+            // clip now so a later play() is not silent.
+            attachSoundClip();
         }
     }
 

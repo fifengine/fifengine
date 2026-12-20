@@ -478,6 +478,8 @@ namespace FIFE
             FadeEnvelope m_fadeOut;
             //! combined fade multiplier
             float m_fadeGain;
+            //! time when the emitter was paused, for shifting fade envelopes
+            uint64_t m_pauseTimestamp;
 
             //! time difference between play and first check
             uint64_t m_playCheckDifference;

@@ -54,12 +54,12 @@ namespace FIFE
 
     SoundManager::~SoundManager()
     {
-        // Release queued clips and pending emitters while the OpenAL context is still current.
+        // Release queued clips while the OpenAL context is still current.
         m_queueChannels.clear();
-        m_pendingRelease.clear();
 
         // Emitters hold sources and stream buffers; destroy them before the device goes away.
         m_emitterVec.clear();
+        m_pendingReleaseIds.clear();
 
         // delete all sources
         alDeleteSources(m_createdSources, &m_sources[0]);
@@ -356,6 +356,7 @@ namespace FIFE
 
     void SoundManager::update()
     {
+        // Releases requested from outside a frame (e.g. Python) are safe to finish now.
         processPendingReleases();
 
         if (m_state != SM_STATE_PLAY) {
@@ -434,11 +435,18 @@ namespace FIFE
                 emitter->setGainMultiplier(multiplier);
             }
         }
+
+        // Releases requested during this frame are only destroyed once no
+        // emitter call is on the stack anymore.
+        processPendingReleases();
     }
 
     SoundEmitter* SoundManager::getEmitter(uint32_t emitterId) const
     {
         if (emitterId >= m_emitterVec.size()) {
+            return nullptr;
+        }
+        if (std::ranges::find(m_pendingReleaseIds, emitterId) != m_pendingReleaseIds.end()) {
             return nullptr;
         }
         return m_emitterVec.at(emitterId).get();
@@ -479,30 +487,38 @@ namespace FIFE
             return;
         }
         auto& ptr = m_emitterVec.at(emitterId);
-        if (!ptr) {
+        if (!ptr || (std::ranges::find(m_pendingReleaseIds, emitterId) != m_pendingReleaseIds.end())) {
             return;
         }
+
         for (auto& entry : m_queueChannels) {
             if (entry.second.emitter == ptr.get()) {
                 entry.second.emitter   = nullptr;
                 entry.second.currentId = 0;
             }
         }
-        // The emitter may be on the caller's stack (e.g. SoundEmitter::release()
-        // called from a listener) and can still be referenced by groups or active
-        // emitters. Drop the owning pointer now and destroy it between updates.
-        m_pendingRelease.push_back(std::move(ptr));
+        // Leave the group now so group operations cannot reach a released
+        // emitter while its destruction is still pending.
+        ptr->setGroup("");
+        m_pendingReleaseIds.push_back(emitterId);
     }
 
     void SoundManager::processPendingReleases()
     {
-        for (auto& emitter : m_pendingRelease) {
-            if (emitter != nullptr) {
-                // Detaches the source, group, stream and clip while OpenAL is current.
-                emitter->reset();
+        // Runs only between emitter calls: destroying here cannot invalidate a
+        // caller's stack frame or an iterator of a running update loop.
+        for (uint32_t const emitterId : m_pendingReleaseIds) {
+            auto& ptr = m_emitterVec.at(emitterId);
+            if (!ptr) {
+                continue;
             }
+            if (ptr->isActive()) {
+                releaseSource(ptr.get());
+            }
+            ptr->reset();
+            ptr.reset();
         }
-        m_pendingRelease.clear();
+        m_pendingReleaseIds.clear();
     }
 
     void SoundManager::deleteEmitter(SoundEmitter* emitter) // cppcheck-suppress constParameterPointer
@@ -851,9 +867,10 @@ namespace FIFE
             // FL_WARN(_log(), "Unknown group can not stopped");
             return;
         }
-        auto emitterIt = groupIt->second.begin();
-        for (; emitterIt != groupIt->second.end(); ++emitterIt) {
-            (*emitterIt)->stop();
+        // Copy: a finish listener may release an emitter and erase it from the group.
+        std::vector<SoundEmitter*> const emitters = groupIt->second;
+        for (auto* emitter : emitters) {
+            emitter->stop();
         }
     }
 

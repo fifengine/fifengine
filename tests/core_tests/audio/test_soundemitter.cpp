@@ -27,7 +27,55 @@ namespace
         return manager.loadFromMemory(
             name, pcm.data(), pcm.size(), FIFE::MemoryAudioFormat::MEMORY_AUDIO_PCM_S16LE, 44100, false);
     }
+
+    class ReleasingListener : public FIFE::SoundEmitterListener
+    {
+        public:
+            explicit ReleasingListener(FIFE::SoundEmitter* emitter) : m_emitter(emitter)
+            {
+            }
+
+            void onSoundFinished(uint32_t emitterId, uint32_t soundClipId) override
+            {
+                static_cast<void>(emitterId);
+                static_cast<void>(soundClipId);
+                m_emitter->release();
+            }
+
+        private:
+            FIFE::SoundEmitter* m_emitter;
+    };
 } // namespace
+
+TEST_CASE("Releasing an emitter from a finish listener is safe", "[core][audio][emitter][lifetime]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "listener-release");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    uint32_t const id = emitter->getId();
+    ReleasingListener listener(emitter);
+    emitter->addListener(&listener);
+
+    _init.tm->update();
+    emitter->play();
+    soundmanager.update();
+
+    // Let the clip finish: update() -> stop() -> listener -> release().
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    _init.tm->update();
+    soundmanager.update();
+
+    CHECK(soundmanager.getEmitter(id) == nullptr);
+    soundmanager.update();
+}
 
 TEST_CASE("SoundEmitter::release defers destruction to the next update", "[core][audio][emitter][lifetime]")
 {
@@ -162,6 +210,70 @@ TEST_CASE("stop with no time stops immediately", "[core][audio][emitter][fade]")
 
     emitter->stop(0.0F);
     CHECK(emitter->getState() == FIFE::SD_STOPPED_STATE);
+}
+
+TEST_CASE("Pausing and resuming keeps a fade running", "[core][audio][emitter][fade]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "fade-pause-clip");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+
+    _init.tm->update();
+    emitter->play(1.0F, 0.0F);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    _init.tm->update();
+    emitter->update();
+    float const beforePause = emitter->getEffectiveGain();
+    REQUIRE(beforePause > 0.0F);
+    REQUIRE(beforePause < 1.0F);
+
+    emitter->pause();
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    _init.tm->update();
+    emitter->play(); // resume
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    _init.tm->update();
+    emitter->update();
+    // The 400 ms pause must not count as fade time.
+    CHECK(emitter->getEffectiveGain() < 1.0F);
+    CHECK(emitter->getEffectiveGain() > beforePause);
+}
+
+TEST_CASE("A source assigned before play attaches the clip", "[core][audio][emitter]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makePcmClip(clips, "pre-source-clip");
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setSoundClip(clip);
+    emitter->setLooping(true);
+
+    _init.tm->update();
+    soundmanager.update(); // gives the emitter a source although it never played
+    REQUIRE(emitter->isActive());
+
+    ALint queued = 0;
+    alGetSourcei(emitter->getSource(), AL_BUFFERS_QUEUED, &queued);
+    CHECK(queued > 0);
+
+    emitter->play();
+    CHECK(emitter->getState() == FIFE::SD_PLAYING_STATE);
 }
 
 TEST_CASE("SoundEmitter::reset clears playback state and group membership", "[core][audio][emitter][reset]")

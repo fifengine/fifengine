@@ -448,8 +448,8 @@ namespace FIFE
 
             //! emitter-vector, holds all emitters
             std::vector<std::unique_ptr<SoundEmitter>> m_emitterVec;
-            //! emitters waiting for destruction after the current update
-            std::vector<std::unique_ptr<SoundEmitter>> m_pendingRelease;
+            //! ids of emitters waiting for destruction after the current update
+            std::vector<uint32_t> m_pendingReleaseIds;
             //! OpenAL context
             ALCcontext* m_context;
             //! OpenAL device
