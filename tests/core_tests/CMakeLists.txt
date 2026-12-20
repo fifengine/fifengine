@@ -14,109 +14,109 @@ endif()
 
 set(
   FIFE_CORE_TEST_SOURCES
-  test_particle_cpu_authority.cpp
-  test_alpha_dilation.cpp
-  test_texture_params.cpp
-  test_image_mipmap_cap.cpp
-  test_texture_region.cpp
-  test_atlas.cpp
-  test_atlasbook.cpp
-  test_atlas_tile.cpp
-  test_asset_resolver.cpp
-  test_audio_bus.cpp
-  test_audio_memory.cpp
-  test_audio_queue.cpp
-  test_audio_gain.cpp
-  test_audio_sync.cpp
-  test_audio_duck.cpp
-  test_crossfadeplayer.cpp
-  test_duckmixer.cpp
-  test_soundqueue.cpp
-  test_soundemitter.cpp
-  test_soundclip.cpp
-  test_soundclipmanager.cpp
-  test_soundmanager.cpp
-  test_actionaudio.cpp
-  test_effects.cpp
-  test_dat1.cpp
-  test_dat2.cpp
-  test_renderbackend_dummy.cpp
-  test_enginesettings.cpp
-  test_engine_log.cpp
-  test_event_touch.cpp
-  test_fife_math.cpp
-  test_gui.cpp
-  test_imagepool.cpp
-  test_images.cpp
-  test_glimage_texture.cpp
-  test_key.cpp
-  test_logger.cpp
-  test_matrix.cpp
-  test_point.cpp
-  test_rect.cpp
-  test_sharedptr.cpp
-  test_trigger_distance.cpp
-  test_trigger_events.cpp
-  test_text_layout.cpp
-  test_utf.cpp
-  test_vfs.cpp
-  test_zip.cpp
-  test_multicell_blocking.cpp
-  test_multicell_pathfinding.cpp
-  test_route_follow.cpp
-  test_pathrenderer.cpp
-  test_particle_attachment.cpp
-  test_particle_dummy.cpp
-  test_particle_emitter.cpp
-  test_particle_manager.cpp
-  test_particle_renderer.cpp
-  test_renderernode.cpp
-  test_font_types.cpp
-  test_font_face.cpp
-  test_font_instance.cpp
-  test_font_definition_loader.cpp
-  test_font_manager.cpp
-  test_text_wrap.cpp
-  test_textrenderpool.cpp
-  test_window.cpp
-  test_speechbubble.cpp
-  test_renderdoc_debugger.cpp
-  test_diagnostics_manager.cpp
-  test_source_primitives.cpp
+  model/test_particle_cpu_authority.cpp
+  video/test_alpha_dilation.cpp
+  video/test_texture_params.cpp
+  video/test_image_mipmap_cap.cpp
+  video/test_texture_region.cpp
+  loaders/test_atlas.cpp
+  video/test_atlasbook.cpp
+  video/test_atlas_tile.cpp
+  video/test_asset_resolver.cpp
+  audio/test_audio_bus.cpp
+  audio/test_audio_memory.cpp
+  audio/test_audio_queue.cpp
+  audio/test_audio_gain.cpp
+  audio/test_audio_sync.cpp
+  audio/test_audio_duck.cpp
+  audio/test_crossfadeplayer.cpp
+  audio/test_duckmixer.cpp
+  audio/test_soundqueue.cpp
+  audio/test_soundemitter.cpp
+  audio/test_soundclip.cpp
+  audio/test_soundclipmanager.cpp
+  audio/test_soundmanager.cpp
+  audio/test_actionaudio.cpp
+  audio/test_effects.cpp
+  vfs/test_dat1.cpp
+  vfs/test_dat2.cpp
+  video/test_renderbackend_dummy.cpp
+  controller/test_enginesettings.cpp
+  controller/test_engine_log.cpp
+  eventchannel/test_event_touch.cpp
+  util/test_fife_math.cpp
+  gui/test_gui.cpp
+  video/test_imagepool.cpp
+  video/test_images.cpp
+  video/test_glimage_texture.cpp
+  eventchannel/test_key.cpp
+  util/test_logger.cpp
+  util/test_matrix.cpp
+  util/test_point.cpp
+  util/test_rect.cpp
+  util/test_sharedptr.cpp
+  model/test_trigger_distance.cpp
+  model/test_trigger_events.cpp
+  video/test_text_layout.cpp
+  util/test_utf.cpp
+  vfs/test_vfs.cpp
+  vfs/test_zip.cpp
+  model/test_multicell_blocking.cpp
+  pathfinder/test_multicell_pathfinding.cpp
+  pathfinder/test_route_follow.cpp
+  view/test_pathrenderer.cpp
+  model/test_particle_attachment.cpp
+  model/test_particle_dummy.cpp
+  model/test_particle_emitter.cpp
+  model/test_particle_manager.cpp
+  view/test_particle_renderer.cpp
+  model/test_renderernode.cpp
+  video/test_font_types.cpp
+  video/test_font_face.cpp
+  video/test_font_instance.cpp
+  video/test_font_definition_loader.cpp
+  video/test_font_manager.cpp
+  video/test_text_wrap.cpp
+  video/test_textrenderpool.cpp
+  video/test_window.cpp
+  view/test_speechbubble.cpp
+  debug/test_renderdoc_debugger.cpp
+  debug/test_diagnostics_manager.cpp
+  video/test_source_primitives.cpp
 )
 
 if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2)
   list(APPEND FIFE_CORE_TEST_SOURCES
-    test_glcore_atlas.cpp
-    test_glcore_buffers.cpp
-    test_glcore_context.cpp
-    test_glcore_es2.cpp
-    test_glcore_es2_render.cpp
-    test_glcore_features.cpp
-    test_glcore_gui.cpp
-    test_glcore_hooks.cpp
-    test_glcore_image.cpp
-    test_glcore_primitives.cpp
-    test_glcore_selection.cpp
-    test_glcore_shaders.cpp
-    test_glcore_state.cpp
-    test_glcore_texture_policy.cpp
-    test_glcore_texture_upload.cpp
-    test_glcore_validation.cpp
+    video/test_glcore_atlas.cpp
+    video/test_glcore_buffers.cpp
+    video/test_glcore_context.cpp
+    video/test_glcore_es2.cpp
+    video/test_glcore_es2_render.cpp
+    video/test_glcore_features.cpp
+    gui/test_glcore_gui.cpp
+    video/test_glcore_hooks.cpp
+    video/test_glcore_image.cpp
+    video/test_glcore_primitives.cpp
+    video/test_glcore_selection.cpp
+    video/test_glcore_shaders.cpp
+    video/test_glcore_state.cpp
+    video/test_glcore_texture_policy.cpp
+    video/test_glcore_texture_upload.cpp
+    video/test_glcore_validation.cpp
   )
 endif()
 
 if(ENABLE_OPENGL_CORE OR ENABLE_OPENGL_ES2 OR ENABLE_OPENGL_43 OR ENABLE_OPENGL_ES31)
   list(APPEND FIFE_CORE_TEST_SOURCES
-    test_modern_gl_backend_names.cpp
-    test_modern_gl_capabilities.cpp
-    test_modern_gl_shader_dialects.cpp
-    test_particle_batches.cpp
+    video/test_modern_gl_backend_names.cpp
+    video/test_modern_gl_capabilities.cpp
+    video/test_modern_gl_shader_dialects.cpp
+    video/test_particle_batches.cpp
   )
 endif()
 
 if(ENABLE_MOVIE)
-  list(APPEND FIFE_CORE_TEST_SOURCES test_movie.cpp)
+  list(APPEND FIFE_CORE_TEST_SOURCES video/test_movie.cpp)
 endif()
 
 message(STATUS "All tests are linked into a single executable `all_tests`.")
@@ -135,6 +135,7 @@ target_include_directories(all_tests
   PRIVATE
     ${PROJECT_SOURCE_DIR}/src
     ${PROJECT_SOURCE_DIR}/src/fife
+    ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}/src
 )
 
