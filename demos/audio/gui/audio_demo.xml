@@ -45,7 +45,7 @@
           <Spacer hexpand="1" min_size="640,0"/>
           <Label text="5 tracks" font="Small" foreground_color="168,175,185"/>
         </HBox>
-        <ScrollArea vexpand="1" min_size="0,180" horizontal_scrollbar="0">
+        <ScrollArea vexpand="1" min_size="0,150" horizontal_scrollbar="0">
           <VBox name="playlist" hexpand="1" font="Mono" spacing="2,2"/>
         </ScrollArea>
         <Label name="selected_info" text="Select a track" font="Small" foreground_color="168,175,185"/>
@@ -79,7 +79,7 @@
         </HBox>
       </VBox>
 
-      <VBox hexpand="1" vexpand="1" min_size="0,110" padding="8" background_color="34,36,44"
+      <VBox hexpand="1" vexpand="1" min_size="0,90" padding="8" background_color="34,36,44"
             border_size="1" border_color="70,75,88">
         <Label text="EVENT LOG" font="Subhead" foreground_color="160,168,180"/>
         <TextBox name="event_log" min_size="0,90" vexpand="1" is_focusable="0"/>

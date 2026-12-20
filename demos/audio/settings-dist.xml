@@ -19,7 +19,8 @@
     <Setting name="FontPaths" type="list"> fonts </Setting>
     <Setting name="FontGlyphs" strip="0" type="str"> abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?-+/():;%&amp;`'*#=[]\"</Setting>
     <Setting name="DefaultFontSize" type="int"> 12 </Setting>
-    <Setting name="LogModules" type="list"> controller ; GUI ; audio </Setting>
+    <Setting name="LogModules" type="list"> controller ; audio </Setting>
+    <Setting name="LogLevelFilter" type="int"> 2 </Setting>
     <Setting name="PychanDebug" type="bool"> False </Setting>
     <Setting name="LogToPrompt" type="bool"> True </Setting>
     <Setting name="LogToFile" type="bool"> False </Setting>
