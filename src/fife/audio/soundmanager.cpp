@@ -77,6 +77,12 @@ namespace FIFE
 
     void SoundManager::init()
     {
+        // Clients (e.g. UH on a settings toggle) call init() repeatedly; keep the
+        // existing device and context instead of leaking them.
+        if (isActive()) {
+            return;
+        }
+
         m_device = alcOpenDevice(nullptr);
 
         if ((m_device == nullptr) || alcGetError(m_device) != ALC_NO_ERROR) {
@@ -88,6 +94,11 @@ namespace FIFE
         m_context = alcCreateContext(m_device, nullptr);
         if ((m_context == nullptr) || alcGetError(m_device) != ALC_NO_ERROR) {
             FL_ERR(_log(), "Couldn't create audio context - deactivating audio module");
+            if (m_context != nullptr) {
+                alcDestroyContext(m_context);
+                m_context = nullptr;
+            }
+            alcCloseDevice(m_device);
             m_device = nullptr;
             return;
         }
@@ -95,6 +106,9 @@ namespace FIFE
         alcMakeContextCurrent(m_context);
         if (alcGetError(m_device) != ALC_NO_ERROR) {
             FL_ERR(_log(), "Couldn't change current audio context - deactivating audio module");
+            alcDestroyContext(m_context);
+            m_context = nullptr;
+            alcCloseDevice(m_device);
             m_device = nullptr;
             return;
         }
@@ -424,6 +438,9 @@ namespace FIFE
 
     SoundEmitter* SoundManager::getEmitter(uint32_t emitterId) const
     {
+        if (emitterId >= m_emitterVec.size()) {
+            return nullptr;
+        }
         return m_emitterVec.at(emitterId).get();
     }
 
