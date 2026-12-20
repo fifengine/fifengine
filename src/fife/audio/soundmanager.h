@@ -415,6 +415,9 @@ namespace FIFE
 
             /** Sets gain for all emitters of the group.
              *
+             * Legacy setter: it overwrites each emitter's base gain and composes
+             * with a bus/duck multiplier. Prefer the AudioBus of the group.
+             *
              * @param group The group name.
              * @param gain The gain value.
              */

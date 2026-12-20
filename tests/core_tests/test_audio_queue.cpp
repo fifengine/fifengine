@@ -2,9 +2,11 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // Standard C++ library includes
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <thread>
 #include <vector>
 
 // 3rd party library includes
@@ -12,6 +14,7 @@
 
 // FIFE includes
 #include "audio/soundclipmanager.h"
+#include "audio/soundemitter.h"
 #include "audio/soundmanager.h"
 #include "fixture.h"
 #include "util/base/exception.h"
@@ -101,4 +104,29 @@ TEST_CASE("A rejected queue request leaves the channel untouched", "[core][audio
 
     REQUIRE_THROWS_AS(soundmanager.queueSound(FIFE::SoundClipPtr(), "speech", 0, true), FIFE::InvalidArgument);
     REQUIRE(soundmanager.getCurrentQueuedSound("speech") == first);
+}
+
+TEST_CASE("An idle queue channel releases its emitter", "[core][audio][queue]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    FIFE::SoundClipManager clips;
+    auto const clip = makeShortClip(clips, "idle-clip");
+
+    _init.tm->update();
+    REQUIRE(soundmanager.queueSound(clip, "speech") != 0U);
+    soundmanager.update();
+    REQUIRE(soundmanager.getEmitter(0) != nullptr);
+    REQUIRE(soundmanager.getEmitter(0)->isActive());
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    _init.tm->update();
+    soundmanager.update();
+
+    CHECK(soundmanager.getCurrentQueuedSound("speech") == 0U);
+    CHECK(soundmanager.getEmitter(0) == nullptr);
 }

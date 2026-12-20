@@ -11,6 +11,9 @@
 #include <string>
 #include <utility>
 
+// FIFE includes
+#include "util/base/exception.h"
+
 namespace FIFE
 {
     AudioBus::AudioBus(std::string name) : m_name(std::move(name))
@@ -24,6 +27,9 @@ namespace FIFE
 
     void AudioBus::setGain(float gain)
     {
+        if (!std::isfinite(gain)) {
+            throw InvalidArgument("AudioBus::setGain: gain must be finite");
+        }
         m_fading = false;
         m_gain   = std::max(0.0F, gain);
     }
@@ -35,6 +41,9 @@ namespace FIFE
 
     void AudioBus::setGainDb(float gainDb)
     {
+        if (!std::isfinite(gainDb)) {
+            throw InvalidArgument("AudioBus::setGainDb: gain in dB must be finite");
+        }
         setGain(std::pow(10.0F, gainDb / 20.0F));
     }
 
@@ -58,6 +67,9 @@ namespace FIFE
 
     void AudioBus::fadeTo(float gain, float seconds)
     {
+        if (!std::isfinite(gain) || !std::isfinite(seconds)) {
+            throw InvalidArgument("AudioBus::fadeTo: gain and seconds must be finite");
+        }
         float const target = std::max(0.0F, gain);
         if (seconds <= 0.0F) {
             setGain(target);
@@ -68,7 +80,10 @@ namespace FIFE
         m_fadeStartGain  = m_gain;
         m_fadeTargetGain = target;
         m_fadeElapsedMs  = 0;
-        m_fadeDurationMs = static_cast<uint64_t>(seconds * 1000.0F);
+        double const millis = static_cast<double>(seconds) * 1000.0;
+        m_fadeDurationMs    = (millis >= static_cast<double>(std::numeric_limits<uint64_t>::max())) ?
+                                  std::numeric_limits<uint64_t>::max() :
+                                  static_cast<uint64_t>(millis);
     }
 
     bool AudioBus::isFading() const
@@ -87,7 +102,9 @@ namespace FIFE
             return;
         }
 
-        m_fadeElapsedMs += deltaMs;
+        m_fadeElapsedMs = (deltaMs > (std::numeric_limits<uint64_t>::max() - m_fadeElapsedMs)) ?
+                              std::numeric_limits<uint64_t>::max() :
+                              m_fadeElapsedMs + deltaMs;
         if (m_fadeElapsedMs >= m_fadeDurationMs) {
             m_gain   = m_fadeTargetGain;
             m_fading = false;

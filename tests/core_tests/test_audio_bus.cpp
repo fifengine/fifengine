@@ -4,6 +4,7 @@
 // Standard C++ library includes
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <thread>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "audio/soundemitter.h"
 #include "audio/soundmanager.h"
 #include "fixture.h"
+#include "util/base/exception.h"
 
 TEST_CASE("AudioBus keeps a name and clamps gain", "[core][audio][bus]")
 {
@@ -83,6 +85,50 @@ TEST_CASE("AudioBus applies a zero-length fade immediately", "[core][audio][bus]
     bus.fadeTo(0.25F, 0.0F);
     REQUIRE(bus.getCurrentGain() == Catch::Approx(0.25F));
     REQUIRE_FALSE(bus.isFading());
+}
+
+TEST_CASE("AudioBus rejects non-finite gains and fade times", "[core][audio][bus]")
+{
+    float const nan = std::numeric_limits<float>::quiet_NaN();
+    float const inf = std::numeric_limits<float>::infinity();
+
+    FIFE::AudioBus bus("music");
+    REQUIRE_THROWS_AS(bus.setGain(nan), FIFE::InvalidArgument);
+    REQUIRE_THROWS_AS(bus.setGain(inf), FIFE::InvalidArgument);
+    REQUIRE_THROWS_AS(bus.setGainDb(nan), FIFE::InvalidArgument);
+    REQUIRE_THROWS_AS(bus.fadeTo(0.5F, nan), FIFE::InvalidArgument);
+    REQUIRE_THROWS_AS(bus.fadeTo(inf, 1.0F), FIFE::InvalidArgument);
+
+    // A huge fade time must not overflow the millisecond counter.
+    bus.setGain(1.0F);
+    bus.fadeTo(0.0F, std::numeric_limits<float>::max());
+    bus.update(std::numeric_limits<uint64_t>::max());
+    REQUIRE(bus.getCurrentGain() == Catch::Approx(0.0F));
+}
+
+TEST_CASE("Legacy group gain composes with the bus gain", "[core][audio][bus]")
+{
+    TestFixture const _init;
+
+    FIFE::SoundManager soundmanager;
+    soundmanager.init();
+    REQUIRE(soundmanager.isActive());
+
+    auto* emitter = soundmanager.createEmitter();
+    emitter->setGroup("music");
+    emitter->setGain(0.5F);
+    soundmanager.createBus("music")->setGain(0.5F);
+    soundmanager.update();
+
+    REQUIRE(emitter->getGain() == Catch::Approx(0.5F));
+    REQUIRE(emitter->getGainMultiplier() == Catch::Approx(0.5F));
+    REQUIRE(emitter->getEffectiveGain() == Catch::Approx(0.25F));
+
+    // The legacy group setter overwrites the base gain, not the bus.
+    soundmanager.setGain("music", 1.0F);
+    soundmanager.update();
+    REQUIRE(emitter->getGain() == Catch::Approx(1.0F));
+    REQUIRE(emitter->getEffectiveGain() == Catch::Approx(0.5F));
 }
 
 TEST_CASE("SoundManager applies a bus gain to its group", "[core][audio][bus]")
