@@ -180,7 +180,7 @@
       "name": "undefined-behavior-sanitizer",
       "hidden": true,
       "cacheVariables": {
-        "SANITIZE_UB": {
+        "SANITIZE_UNDEFINED": {
           "type": "BOOL",
           "value": "ON"
         }

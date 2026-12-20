@@ -157,6 +157,11 @@
       }
     },
     {
+      "name": "clang22-x64-linux-dbg-san",
+      "displayName": "Clang22 Debug (ASan + UBSan)",
+      "inherits": ["clang22-x64-linux-dbg", "address-sanitizer", "undefined-behavior-sanitizer"]
+    },
+    {
       "name": "clang21-x64-linux-dbg",
       "displayName": "Clang21 Debug",
       "inherits": "clang21-x64-linux",
