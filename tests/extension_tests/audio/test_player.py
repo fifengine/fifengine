@@ -63,3 +63,36 @@ def test_play_on_deck_and_stop():
 
     player.stop()
     assert raw.stopped == [0.0]
+
+
+def test_empty_clip_list_does_nothing():
+    raw = FakeCrossfadePlayer()
+    player = CrossfadeAudioPlayer(raw, FakeClipManager())
+
+    player.play([], 1.0)
+    assert raw.prepared == []
+    assert raw.played == []
+
+
+def test_idle_deck_alternates():
+    raw = FakeCrossfadePlayer()
+    player = CrossfadeAudioPlayer(raw, FakeClipManager())
+    assert player.active_deck == -1
+
+    player.play(["a"], 0.0)
+    assert player.active_deck == 0
+
+    player.play(["b"], 0.0)
+    assert player.active_deck == 1
+
+
+def test_is_playing_follows_the_raw_player():
+    raw = FakeCrossfadePlayer()
+    player = CrossfadeAudioPlayer(raw, FakeClipManager())
+    assert not player.is_playing()
+
+    player.play(["a"], 0.0)
+    assert player.is_playing()
+
+    player.stop()
+    assert not player.is_playing()

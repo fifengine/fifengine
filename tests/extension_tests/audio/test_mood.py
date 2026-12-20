@@ -45,3 +45,55 @@ def test_hysteresis_latches_above_and_below():
     mood.set_target(0.61)
     mood.update(1.0)
     assert mood.is_above(0.5)
+
+
+def test_is_below_latches_with_hysteresis():
+    mood = MoodParameter("danger", value=0.5, hysteresis=0.2)
+    assert mood.is_below(0.5)
+
+    mood.set_target(0.55)
+    mood.update(1.0)
+    assert mood.is_below(0.5)  # inside the band, stays latched
+
+    mood.set_target(0.61)
+    mood.update(1.0)
+    assert not mood.is_below(0.5)
+
+    mood.set_target(0.45)
+    mood.update(1.0)
+    assert not mood.is_below(0.5)  # inside the band, stays unlatched
+
+    mood.set_target(0.39)
+    mood.update(1.0)
+    assert mood.is_below(0.5)
+
+
+def test_above_and_below_latches_are_independent():
+    mood = MoodParameter("danger", value=0.5, hysteresis=0.2)
+    assert mood.is_above(0.5)
+
+    mood.set_target(0.45)
+    mood.update(1.0)
+    # Inside the hysteresis band both latches may be active.
+    assert mood.is_above(0.5)
+    assert mood.is_below(0.5)
+
+
+def test_non_positive_delta_does_not_advance():
+    mood = MoodParameter("danger", smoothing_seconds=1.0)
+    mood.set_target(1.0)
+    assert mood.update(0.0) == 0.0
+    assert mood.update(-1.0) == 0.0
+    assert mood.update(0.5) == pytest.approx(0.5)
+
+
+def test_negative_smoothing_and_hysteresis_are_clamped():
+    mood = MoodParameter("danger", smoothing_seconds=-1.0, hysteresis=-1.0)
+    assert mood.hysteresis == 0.0
+    mood.set_target(1.0)
+    assert mood.update(0.1) == pytest.approx(1.0)  # no smoothing -> jump
+
+
+def test_invalid_bounds_raise():
+    with pytest.raises(ValueError):
+        MoodParameter("danger", minimum=1.0, maximum=0.0)

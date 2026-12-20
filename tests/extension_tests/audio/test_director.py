@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+import pytest
 from fife.extensions.audio.director import AudioDirector, MusicState
 from fife.extensions.audio.mood import MoodParameter
 from fife.extensions.audio.playlist import Playlist, Track
@@ -143,3 +144,52 @@ def test_detach_stops_director_activity():
 
     assert len(player.calls) == 1
     assert stingers == []
+
+
+def test_unknown_parameter_raises():
+    director = AudioDirector(FakePlayer(), [], [MoodParameter("danger")])
+    with pytest.raises(KeyError):
+        director.set_parameter("missing", 1.0)
+    with pytest.raises(KeyError):
+        director.get_parameter("missing")
+
+
+def test_priority_ties_keep_the_first_state():
+    player = FakePlayer()
+    director = AudioDirector(
+        player,
+        [
+            _state("first", 5, lambda _: True, "first"),
+            _state("second", 5, lambda _: True, "second"),
+        ],
+    )
+    director.update(0.1)
+    assert director.active_state == "first"
+
+
+def test_no_matching_state_stops_the_player():
+    player = FakePlayer()
+    director = AudioDirector(player, [_state("calm", 0, lambda _: False, "calm")])
+    director.update(0.1)
+    assert director.active_state is None
+    assert player.stop_calls == 1
+
+
+def test_director_without_player_is_inert():
+    director = AudioDirector(None, [_state("calm", 0, lambda _: True, "calm")])
+    director.update(0.1)
+    director.stop()  # must not crash
+
+
+def test_stinger_without_player_is_a_noop():
+    director = AudioDirector(FakePlayer(), [])
+    director.trigger_stinger("victory")  # no injected stinger player, no crash
+
+
+def test_get_parameter_returns_the_smoothed_value():
+    director = AudioDirector(
+        FakePlayer(), [], [MoodParameter("danger", smoothing_seconds=1.0)]
+    )
+    director.set_parameter("danger", 1.0)
+    director.update(0.5)
+    assert director.get_parameter("danger") == pytest.approx(0.5)
