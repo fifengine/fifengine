@@ -15,6 +15,13 @@ You can also run the demos directly by running the `run.py` script in each demo'
 The PyChan demo shows, how to work with the FifeGUI library.
 Start the GUI demo application by running `run.py`.
 
+### Audio
+
+The audio playground demonstrates the FIFE audio layer: two music decks, a
+playlist, equal-power crossfades, mix buses, ducking, effects and a mood
+control. It is located in `<FIFE>/demos/audio` and can be launched with
+`demos/run_demo_audio.sh` or by running `run.py`.
+
 ### Rio De Hola
 
 Rio de hola is a technology demo showing off many of the FIFE features.

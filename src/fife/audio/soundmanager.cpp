@@ -391,19 +391,26 @@ namespace FIFE
         updateQueueChannels();
 
         uint64_t const now = TimeManager::instance()->now64();
-        float deltaSeconds = 0.0F;
+        uint64_t deltaMs   = 0;
         if (m_hasUpdateTimestamp) {
-            deltaSeconds = std::min(1.0F, static_cast<float>(now - m_lastUpdateTimestamp) / 1000.0F);
+            deltaMs = now - m_lastUpdateTimestamp;
         }
-        m_lastUpdateTimestamp = now;
-        m_hasUpdateTimestamp  = true;
+        m_lastUpdateTimestamp    = now;
+        m_hasUpdateTimestamp     = true;
+        float const deltaSeconds = std::min(1.0F, static_cast<float>(deltaMs) / 1000.0F);
+
+        for (auto& bus : m_buses) {
+            bus.second->update(deltaMs);
+        }
 
         m_duckMixer.update(deltaSeconds, [this](std::string const & group) {
             return isGroupPlaying(group);
         });
 
         for (auto const& [group, emitters] : m_groups) {
-            float const multiplier = m_duckMixer.getGainMultiplier(group);
+            auto const busIt       = m_buses.find(group);
+            float const busGain    = (busIt != m_buses.end()) ? busIt->second->getCurrentGain() : 1.0F;
+            float const multiplier = busGain * m_duckMixer.getGainMultiplier(group);
             for (auto* emitter : emitters) {
                 emitter->setGainMultiplier(multiplier);
             }
@@ -464,6 +471,67 @@ namespace FIFE
     void SoundManager::deleteEmitter(SoundEmitter* emitter) // cppcheck-suppress constParameterPointer
     {
         releaseEmitter(emitter->getId());
+    }
+
+    AudioBus* SoundManager::createBus(std::string const & name)
+    {
+        if (name.empty()) {
+            throw InvalidArgument("SoundManager::createBus: bus name is empty");
+        }
+        auto const existing = m_buses.find(name);
+        if (existing != m_buses.end()) {
+            return existing->second.get();
+        }
+        auto bus      = std::make_unique<AudioBus>(name);
+        AudioBus* ptr = bus.get();
+        m_buses.emplace(name, std::move(bus));
+        return ptr;
+    }
+
+    AudioBus* SoundManager::getBus(std::string const & name) const
+    {
+        auto const it = m_buses.find(name);
+        return (it != m_buses.end()) ? it->second.get() : nullptr;
+    }
+
+    void SoundManager::removeBus(std::string const & name)
+    {
+        m_buses.erase(name);
+    }
+
+    void SoundManager::playSynchronized(std::vector<SoundEmitter*> const & emitters)
+    {
+        if ((m_state != SM_STATE_PLAY) || emitters.empty()) {
+            return;
+        }
+
+        ALCcontext* context = alcGetCurrentContext();
+        if (context != nullptr) {
+            alcSuspendContext(context);
+        }
+        for (auto* emitter : emitters) {
+            if (emitter == nullptr) {
+                continue;
+            }
+            // Set the playing state first: setEmitterSource() -> syncData()
+            // attaches the clip and starts the source in the same batch.
+            emitter->play();
+            if (!emitter->isActive() && !m_freeSources.empty()) {
+                setEmitterSource(emitter);
+            }
+        }
+        if (context != nullptr) {
+            alcProcessContext(context);
+        }
+    }
+
+    void SoundManager::playGroupSynchronized(std::string const & group)
+    {
+        auto const groupIt = m_groups.find(group);
+        if (groupIt == m_groups.end()) {
+            return;
+        }
+        playSynchronized(groupIt->second);
     }
 
     void SoundManager::setEmitterSource(SoundEmitter* emitter)

@@ -141,6 +141,7 @@ namespace FIFE {
 	class SoundClip;
 	class SoundEffect;
 	class SoundFilter;
+	class AudioBus;
 
 	class SoundManager {
 	public:
@@ -152,6 +153,11 @@ namespace FIFE {
 		void deleteEmitter(SoundEmitter* emitter);
 		SoundEmitter* getEmitter(uint32_t emitterId);
 		void releaseEmitter(uint32_t emitterId);
+
+		AudioBus* createBus(const std::string& name);
+		AudioBus* getBus(const std::string& name) const;
+		void removeBus(const std::string& name);
+		void playGroupSynchronized(const std::string& group);
 
 		void duck(const std::string& targetGroup, const std::string& sourceGroup,
 		          float amountDb, float attackSeconds = 0.1, float releaseSeconds = 1.0);

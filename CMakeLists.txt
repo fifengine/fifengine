@@ -464,6 +464,8 @@ message(STATUS "----------------------------------------------------------------
 set(
   FIFE_SOURCES
   src/fife/audio/actionaudio.cpp
+  src/fife/audio/audiobus.cpp
+  src/fife/audio/crossfadeplayer.cpp
   src/fife/audio/duckmixer.cpp
   src/fife/audio/memorysounddecoder.cpp
   src/fife/audio/soundclip.cpp
@@ -715,6 +717,8 @@ set(
   src/fife/platform.h
   src/fife/modules.h
   src/fife/audio/actionaudio.h
+  src/fife/audio/audiobus.h
+  src/fife/audio/crossfadeplayer.h
   src/fife/audio/duckmixer.h
   src/fife/audio/fife_openal.h
   src/fife/audio/memorysounddecoder.h
@@ -1012,10 +1016,12 @@ set(
   src/fife/version.i
   src/fife/audio/effects/soundeffect.i
   src/fife/audio/effects/soundfilter.i
+  src/fife/audio/audiobus.i
   src/fife/audio/soundclip.i
   src/fife/audio/soundclipmanager.i
   src/fife/audio/soundemitter.i
   src/fife/audio/soundmanager.i
+  src/fife/audio/crossfadeplayer.i
   src/fife/controller/engine.i
   src/fife/eventchannel/eventchannel.i
   src/fife/gui/guimanager.i

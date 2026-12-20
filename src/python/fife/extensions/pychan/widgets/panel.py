@@ -251,6 +251,6 @@ class Panel(Container):
                 f"Must be one of {sorted(VISIBILITY_STATES)}."
             ) from None
         self._visibility_state = key
-        self.real_widget.setVisibilityState(getattr(fifechan, enum_name)())
+        self.real_widget.setVisibilityState(getattr(fifechan, enum_name))
 
     visibility_state = property(_getVisibilityState, _setVisibilityState)
