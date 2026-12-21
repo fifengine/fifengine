@@ -205,23 +205,13 @@ jobs:
 
       - name: 🔽 1.1 Checkout VCPKG at the manifest baseline
         run: |
-          cd "${{ env.VCPKG_ROOT }}"
-          baseline="$(sed -n 's/.*"builtin-baseline"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p' \
-            "${{ env.SOURCE_DIR }}/vcpkg.json")"
-          if [ -z "$baseline" ]; then
-            echo "::error::vcpkg.json has no builtin-baseline"
-            exit 1
-          fi
-          if ! git cat-file -e "${baseline}^{commit}" 2>/dev/null; then
-            git fetch --no-tags origin "$baseline" \
-              || git fetch origin --tags --force \
-              || git fetch --unshallow origin
-          fi
-          git checkout --force "$baseline"
+          baseline="$(jq -r '."builtin-baseline"' vcpkg.json)"
+          git -C "${{ env.VCPKG_ROOT }}" fetch origin --tags --force
+          git -C "${{ env.VCPKG_ROOT }}" checkout --force "$baseline"
           # -fd, not -fdx: downloads/ and packages/ are gitignored build
-          # outputs that the cache restores and vcpkg reuses.
-          git clean -fd
-          echo "vcpkg checked out at $(git rev-parse HEAD)"
+          # outputs that vcpkg reuses.
+          git -C "${{ env.VCPKG_ROOT }}" clean -fd
+          echo "vcpkg checked out at $(git -C "${{ env.VCPKG_ROOT }}" rev-parse HEAD)"
 
       - name: 🛠️ 1.2 Setup VCPKG
         run: |
@@ -467,7 +457,7 @@ jobs:
           sudo apt-get install -y \
             autoconf autoconf-archive automake libtool \
             build-essential git make \
-            pkg-config ninja-build gnome-desktop-testing libasound2-dev libpulse-dev \
+            pkg-config ninja-build jq gnome-desktop-testing libasound2-dev libpulse-dev \
             libaudio-dev libfribidi-dev libjack-dev libsndio-dev libx11-dev libxext-dev \
             libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
             libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev \
@@ -557,23 +547,13 @@ jobs:
 
       - name: 🔽 1.1 Checkout VCPKG at the manifest baseline
         run: |
-          cd "${{ env.VCPKG_ROOT }}"
-          baseline="$(sed -n 's/.*"builtin-baseline"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p' \
-            "${{ env.SOURCE_DIR }}/vcpkg.json")"
-          if [ -z "$baseline" ]; then
-            echo "::error::vcpkg.json has no builtin-baseline"
-            exit 1
-          fi
-          if ! git cat-file -e "${baseline}^{commit}" 2>/dev/null; then
-            git fetch --no-tags origin "$baseline" \
-              || git fetch origin --tags --force \
-              || git fetch --unshallow origin
-          fi
-          git checkout --force "$baseline"
+          baseline="$(jq -r '."builtin-baseline"' vcpkg.json)"
+          git -C "${{ env.VCPKG_ROOT }}" fetch origin --tags --force
+          git -C "${{ env.VCPKG_ROOT }}" checkout --force "$baseline"
           # -fd, not -fdx: downloads/ and packages/ are gitignored build
-          # outputs that the cache restores and vcpkg reuses.
-          git clean -fd
-          echo "vcpkg checked out at $(git rev-parse HEAD)"
+          # outputs that vcpkg reuses.
+          git -C "${{ env.VCPKG_ROOT }}" clean -fd
+          echo "vcpkg checked out at $(git -C "${{ env.VCPKG_ROOT }}" rev-parse HEAD)"
 
       - name: 🛠️ 1.2 Setup VCPKG
         run: |
