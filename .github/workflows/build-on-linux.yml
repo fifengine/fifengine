@@ -161,18 +161,31 @@ jobs:
           restore-keys: |
             build-${{ matrix.config.preset }}-${{ github.ref }}
 
-      - name: 🎯 Setup VCPKG Cache
+      - name: 🧾 Fingerprint the VCPKG toolchain
+        run: |
+          cxx="${CXX:-c++}"
+          version="$("$cxx" --version | head -n1)"
+          echo "VCPKG_ABI_STAMP=$(printf '%s' "$version" | sed 's/[^A-Za-z0-9._-]/-/g')" >> "$GITHUB_ENV"
+
+      - name: 🎯 Restore VCPKG Cache
         id: cache-vcpkg
-        uses: actions/cache@v6 # https://github.com/actions/cache
+        uses: actions/cache/restore@v6 # https://github.com/actions/cache
         with:
           # https://github.com/microsoft/vcpkg/blob/master/docs/users/binarycaching.md#configuration
+          # Binary archives and downloaded sources only. vcpkg_installed/ and
+          # VCPKG_ROOT/packages are derived outputs: vcpkg re-extracts them
+          # from the archives in milliseconds, and they are only valid for a
+          # matching ABI.
           path: |
-            ${{ env.VCPKG_INSTALLED_DIR }}
-            ${{ env.VCPKG_ROOT }}/packages
-            /home/runner/.cache/vcpkg/archives/
-          key: cache-vcpkg-${{ matrix.config.preset }}-${{ github.ref }}-${{ hashFiles('vcpkg.json') }}
+            ~/.cache/vcpkg/archives
+            ${{ env.VCPKG_ROOT }}/downloads
+          # No github.ref: PRs and branches must be able to restore the entry
+          # saved by the default branch. VCPKG_ABI_STAMP rotates the key when
+          # the runner image changes its compiler, so a stale entry is never
+          # reused forever.
+          key: vcpkg-v1-${{ matrix.config.preset }}-${{ env.VCPKG_ABI_STAMP }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            cache-vcpkg-${{ matrix.config.preset }}-${{ github.ref }}
+            vcpkg-v1-${{ matrix.config.preset }}-${{ env.VCPKG_ABI_STAMP }}-
 
       - name: 🎯 Setup Dependencies Cache
         id: cache-deps
@@ -190,15 +203,25 @@ jobs:
           restore-keys: |
             cache-deps-${{ matrix.config.preset }}-${{ github.ref }}
 
-      - name: 🔽 1.1 Update VCPKG (latest TAG)
+      - name: 🔽 1.1 Checkout VCPKG at the manifest baseline
         run: |
-          cd ${{ env.VCPKG_ROOT }}
-          git fetch origin --tags --force
-          git checkout master
-          git reset --hard origin/master
-          git clean -fdx
-          LATEST_VCPKG_TAG="$(git tag --sort=-v:refname | head -n 1)"
-          git checkout "$LATEST_VCPKG_TAG"
+          cd "${{ env.VCPKG_ROOT }}"
+          baseline="$(sed -n 's/.*"builtin-baseline"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p' \
+            "${{ env.SOURCE_DIR }}/vcpkg.json")"
+          if [ -z "$baseline" ]; then
+            echo "::error::vcpkg.json has no builtin-baseline"
+            exit 1
+          fi
+          if ! git cat-file -e "${baseline}^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$baseline" \
+              || git fetch origin --tags --force \
+              || git fetch --unshallow origin
+          fi
+          git checkout --force "$baseline"
+          # -fd, not -fdx: downloads/ and packages/ are gitignored build
+          # outputs that the cache restores and vcpkg reuses.
+          git clean -fd
+          echo "vcpkg checked out at $(git rev-parse HEAD)"
 
       - name: 🛠️ 1.2 Setup VCPKG
         run: |
@@ -209,6 +232,18 @@ jobs:
         #if: steps.cache-vcpkg.outputs.cache-hit != 'true'
         run: |
           "${{ env.VCPKG_ROOT }}/vcpkg" install --triplet "${{ matrix.config.triplet }}" --x-install-root="${{ env.VCPKG_INSTALLED_DIR }}"
+
+      - name: 💾 Save VCPKG Cache
+        # PR saves are scoped to the PR merge ref and cannot be reused, so only
+        # trusted runs keep the shared cache warm. always() keeps the archives
+        # that were built before a failure (e.g. a flaky download).
+        if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && steps.cache-vcpkg.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ${{ env.VCPKG_ROOT }}/downloads
+          key: vcpkg-v1-${{ matrix.config.preset }}-${{ env.VCPKG_ABI_STAMP }}-${{ hashFiles('vcpkg.json') }}
 
       - name: ❔ CHECK important folders, to see if everything is present (after vcpkg install)
         run: |
