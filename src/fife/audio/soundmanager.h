@@ -93,7 +93,7 @@ namespace FIFE
 
             /** Unmutes to volume before mute() was called.
              */
-            void unmute() const;
+            void unmute();
 
             /** Plays all SoundEmitters.
              */
@@ -415,6 +415,9 @@ namespace FIFE
 
             /** Sets gain for all emitters of the group.
              *
+             * Legacy setter: it overwrites each emitter's base gain and composes
+             * with a bus/duck multiplier. Prefer the AudioBus of the group.
+             *
              * @param group The group name.
              * @param gain The gain value.
              */
@@ -443,14 +446,23 @@ namespace FIFE
              */
             void setEmitterSource(SoundEmitter* emitter);
 
+            /** Gives the emitter a source, stealing one from a lower-priority
+             *  emitter when none is free.
+             *
+             * @return True if the emitter now has a source.
+             */
+            bool acquireSource(SoundEmitter* emitter);
+
             //! emitter-vector, holds all emitters
             std::vector<std::unique_ptr<SoundEmitter>> m_emitterVec;
+            //! ids of emitters waiting for destruction after the current update
+            std::vector<uint32_t> m_pendingReleaseIds;
             //! OpenAL context
             ALCcontext* m_context;
             //! OpenAL device
             ALCdevice* m_device;
-            //! volume before mute() was called
-            float m_muteVol;
+            //! whether the listener is muted
+            bool m_muted;
             //! volume to support setVolume-calls before initialization
             float m_volume;
             //! distance that removes a active Emitter
@@ -487,6 +499,9 @@ namespace FIFE
 
             //! Advances channels whose current sound has finished.
             void updateQueueChannels();
+
+            //! Destroys emitters whose release was requested.
+            void processPendingReleases();
 
             //! Queue channels by group name.
             std::map<std::string, QueueChannel> m_queueChannels;

@@ -47,7 +47,9 @@ class MoodParameter:
         -------
             The updated value.
         """
-        if self._smoothing <= 0.0 or delta_seconds <= 0.0:
+        if delta_seconds <= 0.0:
+            return self._value
+        if self._smoothing <= 0.0:
             self._value = self._target
         else:
             alpha = min(1.0, delta_seconds / self._smoothing)

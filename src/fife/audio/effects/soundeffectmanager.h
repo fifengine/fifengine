@@ -104,12 +104,12 @@ namespace FIFE
             /**
              * Internal function to do the OpenAL calls to activate the SoundEffect for the SoundEmitter.
              */
-            void activateEffect(SoundEffect* effect, SoundEmitter* emitter);
+            void activateEffect(SoundEffect* effect, SoundEmitter* emitter) const;
 
             /**
              * Internal function to do the OpenAL calls to deactivate the SoundEffect for the SoundEmitter.
              */
-            void deactivateEffect(SoundEffect const * effect, SoundEmitter* emitter);
+            void deactivateEffect(SoundEffect const * effect, SoundEmitter* emitter) const;
 
             /**
              * Creates SoundFilter of the specific type.

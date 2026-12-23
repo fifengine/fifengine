@@ -31,14 +31,23 @@ namespace FIFE
 
             std::string const & getName() const;
 
+            /** Sets the base gain. Negative values clamp to 0.
+             * @throws InvalidArgument if gain is not finite.
+             */
             void setGain(float gain);
             float getGain() const;
+            /** Sets the base gain from decibels.
+             * @throws InvalidArgument if gainDb is not finite.
+             */
             void setGainDb(float gainDb);
             float getGainDb() const;
 
             void setMuted(bool muted);
             bool isMuted() const;
 
+            /** Fades to the given gain over the given time.
+             * @throws InvalidArgument if gain or seconds is not finite.
+             */
             void fadeTo(float gain, float seconds);
             bool isFading() const;
 

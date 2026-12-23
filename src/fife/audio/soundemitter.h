@@ -152,6 +152,17 @@ namespace FIFE
              */
             bool isLooping() const;
 
+            /** Sets the voice priority. When all OpenAL sources are in use, an
+             *  emitter may only take the source of a lower-priority emitter.
+             *
+             * @param priority Higher values are more important. Default 0.
+             */
+            void setPriority(int priority);
+
+            /** Returns the voice priority.
+             */
+            int getPriority() const;
+
             /** Plays the associated audio file.
              */
             void play();
@@ -419,6 +430,8 @@ namespace FIFE
             uint32_t m_soundClipId;
             //! The id of the stream
             uint32_t m_streamId;
+            //! True while m_streamId owns streaming buffers
+            bool m_streamStarted;
             //! The emitter-id
             uint32_t m_emitterId;
 
@@ -451,22 +464,38 @@ namespace FIFE
             float m_samplesOffset;
             //! is active
             bool m_active;
-            //! fade in clip
-            bool m_fadeIn;
-            //! fade out clip
-            bool m_fadeOut;
-            //! original gain
-            float m_origGain;
-            //! fade in start time
-            uint64_t m_fadeInStartTimestamp;
-            //! fade in end time
-            uint64_t m_fadeInEndTimestamp;
-            //! fade out start time
-            uint64_t m_fadeOutStartTimestamp;
-            //! fade out end time
-            uint64_t m_fadeOutEndTimestamp;
+
+            //! A linear fade ramp applied on top of the base gain.
+            struct FadeEnvelope
+            {
+                    bool active{false};
+                    //! Stop the emitter when the ramp ends.
+                    bool stopOnEnd{false};
+                    uint64_t startTimestamp{0};
+                    uint64_t endTimestamp{0};
+                    float startGain{1.0F};
+                    float endGain{1.0F};
+            };
+
+            //! Returns the envelope's multiplier at the given timestamp.
+            static float envelopeGain(FadeEnvelope const & envelope, uint64_t timestamp);
+
+            //! Recomputes m_fadeGain from both envelopes and applies it to the source.
+            void updateFadeGain(uint64_t timestamp);
+
+            //! fade-in ramp (silence to base gain)
+            FadeEnvelope m_fadeIn;
+            //! fade-out ramp (current gain to silence, then stop)
+            FadeEnvelope m_fadeOut;
+            //! combined fade multiplier
+            float m_fadeGain;
+            //! time when the emitter was paused, for shifting fade envelopes
+            uint64_t m_pauseTimestamp;
+
             //! time difference between play and first check
             uint64_t m_playCheckDifference;
+            //! voice priority for source stealing
+            int m_priority;
             //! holds pointer to applied SoundEffects
             std::vector<SoundEffect*> m_effects;
             //! listeners for sound related events

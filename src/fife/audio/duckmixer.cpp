@@ -17,7 +17,8 @@ namespace FIFE
 {
     float advanceDuckDb(float currentDb, float targetDb, float deltaSeconds, float attackSeconds, float releaseSeconds)
     {
-        if ((deltaSeconds <= 0.0F) || (currentDb == targetDb)) {
+        if (!std::isfinite(deltaSeconds) || !std::isfinite(currentDb) || !std::isfinite(targetDb) ||
+            (deltaSeconds <= 0.0F) || (currentDb == targetDb)) {
             return currentDb;
         }
         float const tau = (targetDb < currentDb) ? attackSeconds : releaseSeconds;
@@ -39,8 +40,14 @@ namespace FIFE
         if (targetGroup.empty() || sourceGroup.empty()) {
             throw InvalidArgument("DuckMixer::addRule: group name is empty");
         }
+        if (!std::isfinite(amountDb)) {
+            throw InvalidArgument("DuckMixer::addRule: ducking amount must be finite");
+        }
         if (amountDb > 0.0F) {
             throw InvalidArgument("DuckMixer::addRule: ducking amount must not be positive");
+        }
+        if (!std::isfinite(attackSeconds) || !std::isfinite(releaseSeconds)) {
+            throw InvalidArgument("DuckMixer::addRule: attack and release must be finite");
         }
         if ((attackSeconds < 0.0F) || (releaseSeconds < 0.0F)) {
             throw InvalidArgument("DuckMixer::addRule: attack and release must not be negative");

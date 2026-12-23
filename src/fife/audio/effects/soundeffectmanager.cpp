@@ -234,6 +234,9 @@ namespace FIFE
 
     void SoundEffectManager::deleteSoundEffect(SoundEffect* effect)
     {
+        if (effect == nullptr) {
+            return;
+        }
         disableSoundEffect(effect);
 
         if (effect->getFilter() != nullptr) {
@@ -258,6 +261,9 @@ namespace FIFE
 
     void SoundEffectManager::enableSoundEffect(SoundEffect* effect)
     {
+        if ((effect == nullptr) || !isActive()) {
+            return;
+        }
         if (m_freeSlots.empty() || effect->isEnabled()) {
             if (m_freeSlots.empty()) {
                 // FL_WARN(_log(), "No free auxiliary slot available");
@@ -284,7 +290,7 @@ namespace FIFE
 
     void SoundEffectManager::disableSoundEffect(SoundEffect* effect)
     {
-        if (!effect->isEnabled()) {
+        if ((effect == nullptr) || !effect->isEnabled()) {
             return;
         }
         alAuxiliaryEffectSloti(effect->getSlotId(), AL_EFFECTSLOT_EFFECT, AL_EFFECT_NULL);
@@ -303,6 +309,9 @@ namespace FIFE
 
     void SoundEffectManager::addEmitterToSoundEffect(SoundEffect* effect, SoundEmitter* emitter)
     {
+        if ((effect == nullptr) || (emitter == nullptr)) {
+            return;
+        }
         if (std::cmp_equal(emitter->getEffectCount(), m_maxSlots)) {
             // FL_WARN(_log(), "Maximal effect number for SoundEmitter reached");
             return;
@@ -316,6 +325,9 @@ namespace FIFE
 
     void SoundEffectManager::removeEmitterFromSoundEffect(SoundEffect* effect, SoundEmitter* emitter)
     {
+        if ((effect == nullptr) || (emitter == nullptr)) {
+            return;
+        }
         auto effectIt = m_effectEmitters.find(effect);
         if (effectIt == m_effectEmitters.end()) {
             // FL_WARN(_log(), "SoundEmitter can not removed from unknown effect");
@@ -344,6 +356,9 @@ namespace FIFE
 
     void SoundEffectManager::addSoundFilterToSoundEffect(SoundEffect* effect, SoundFilter* filter)
     {
+        if ((effect == nullptr) || (filter == nullptr)) {
+            return;
+        }
         if (effect->getFilter() != nullptr) {
             // FL_WARN(_log(), "SoundEffect already has a filter");
             return;
@@ -358,6 +373,9 @@ namespace FIFE
 
     void SoundEffectManager::removeSoundFilterFromSoundEffect(SoundEffect* effect, SoundFilter* filter)
     {
+        if ((effect == nullptr) || (filter == nullptr)) {
+            return;
+        }
         auto filterIt = m_filterdEffects.find(filter);
         if (filterIt == m_filterdEffects.end()) {
             // FL_WARN(_log(), "SoundEffect can not removed from unknown filter");
@@ -385,9 +403,9 @@ namespace FIFE
         }
     }
 
-    void SoundEffectManager::activateEffect(SoundEffect* effect, SoundEmitter* emitter)
+    void SoundEffectManager::activateEffect(SoundEffect* effect, SoundEmitter* emitter) const
     {
-        if (!effect->isEnabled()) {
+        if ((effect == nullptr) || (emitter == nullptr) || !isActive() || !effect->isEnabled()) {
             return;
         }
         auto number         = static_cast<ALuint>(emitter->getEffectNumber(effect));
@@ -400,9 +418,9 @@ namespace FIFE
             static_cast<ALint>(filter));
     }
 
-    void SoundEffectManager::deactivateEffect(SoundEffect const * effect, SoundEmitter* emitter)
+    void SoundEffectManager::deactivateEffect(SoundEffect const * effect, SoundEmitter* emitter) const
     {
-        if (!effect->isEnabled()) {
+        if ((effect == nullptr) || (emitter == nullptr) || !isActive() || !effect->isEnabled()) {
             return;
         }
         auto number = static_cast<ALuint>(emitter->getEffectNumber(effect));
@@ -423,6 +441,9 @@ namespace FIFE
 
     void SoundEffectManager::deleteSoundFilter(SoundFilter* filter)
     {
+        if (filter == nullptr) {
+            return;
+        }
         disableDirectSoundFilter(filter);
 
         auto it = std::ranges::find_if(m_filters, [filter](auto& ptr) {
@@ -455,7 +476,7 @@ namespace FIFE
 
     void SoundEffectManager::enableDirectSoundFilter(SoundFilter* filter)
     {
-        if (filter->isEnabled()) {
+        if ((filter == nullptr) || !isActive() || filter->isEnabled()) {
             return;
         }
         filter->setEnabled(true);
@@ -472,7 +493,7 @@ namespace FIFE
 
     void SoundEffectManager::disableDirectSoundFilter(SoundFilter* filter)
     {
-        if (!filter->isEnabled()) {
+        if ((filter == nullptr) || !filter->isEnabled()) {
             return;
         }
         auto filterIt = m_filterdEmitters.find(filter);
@@ -489,6 +510,9 @@ namespace FIFE
 
     void SoundEffectManager::addEmitterToDirectSoundFilter(SoundFilter* filter, SoundEmitter* emitter)
     {
+        if ((filter == nullptr) || (emitter == nullptr)) {
+            return;
+        }
         if (emitter->getDirectFilter() != nullptr) {
             // FL_WARN(_log(), "SoundEmitter already has a direct filter");
             return;
@@ -502,6 +526,9 @@ namespace FIFE
 
     void SoundEffectManager::removeEmitterFromDirectSoundFilter(SoundFilter* filter, SoundEmitter* emitter)
     {
+        if ((filter == nullptr) || (emitter == nullptr)) {
+            return;
+        }
         auto filterIt = m_filterdEmitters.find(filter);
         if (filterIt == m_filterdEmitters.end()) {
             // FL_WARN(_log(), "SoundEmitter can not removed from unknown filter");
@@ -530,16 +557,18 @@ namespace FIFE
 
     void SoundEffectManager::activateFilter(SoundFilter const * filter, SoundEmitter const * emitter)
     {
-        if (filter->isEnabled()) {
-            alSourcei(emitter->getSource(), AL_DIRECT_FILTER, static_cast<ALint>(filter->getFilterId()));
+        if ((filter == nullptr) || (emitter == nullptr) || !filter->isEnabled()) {
+            return;
         }
+        alSourcei(emitter->getSource(), AL_DIRECT_FILTER, static_cast<ALint>(filter->getFilterId()));
     }
 
     void SoundEffectManager::deactivateFilter(SoundFilter const * filter, SoundEmitter const * emitter)
     {
-        if (filter->isEnabled()) {
-            alSourcei(emitter->getSource(), AL_DIRECT_FILTER, AL_FILTER_NULL);
+        if ((filter == nullptr) || (emitter == nullptr) || !filter->isEnabled()) {
+            return;
         }
+        alSourcei(emitter->getSource(), AL_DIRECT_FILTER, AL_FILTER_NULL);
     }
 
     void SoundEffectManager::createPresets()

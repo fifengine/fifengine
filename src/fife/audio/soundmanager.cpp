@@ -42,7 +42,7 @@ namespace FIFE
     SoundManager::SoundManager() :
         m_context(nullptr),
         m_device(nullptr),
-        m_muteVol(0),
+        m_muted(false),
         m_volume(1.0),
         m_maxDistance(50.0),
         m_distanceModel(SD_DISTANCE_INVERSE_CLAMPED),
@@ -57,9 +57,12 @@ namespace FIFE
         // Release queued clips while the OpenAL context is still current.
         m_queueChannels.clear();
 
+        // Emitters hold sources and stream buffers; destroy them before the device goes away.
+        m_emitterVec.clear();
+        m_pendingReleaseIds.clear();
+
         // delete all sources
         alDeleteSources(m_createdSources, &m_sources[0]);
-        m_emitterVec.clear();
 
         if (m_device != nullptr) {
             alcDestroyContext(m_context);
@@ -74,6 +77,12 @@ namespace FIFE
 
     void SoundManager::init()
     {
+        // Clients (e.g. UH on a settings toggle) call init() repeatedly; keep the
+        // existing device and context instead of leaking them.
+        if (isActive()) {
+            return;
+        }
+
         m_device = alcOpenDevice(nullptr);
 
         if ((m_device == nullptr) || alcGetError(m_device) != ALC_NO_ERROR) {
@@ -85,6 +94,11 @@ namespace FIFE
         m_context = alcCreateContext(m_device, nullptr);
         if ((m_context == nullptr) || alcGetError(m_device) != ALC_NO_ERROR) {
             FL_ERR(_log(), "Couldn't create audio context - deactivating audio module");
+            if (m_context != nullptr) {
+                alcDestroyContext(m_context);
+                m_context = nullptr;
+            }
+            alcCloseDevice(m_device);
             m_device = nullptr;
             return;
         }
@@ -92,6 +106,9 @@ namespace FIFE
         alcMakeContextCurrent(m_context);
         if (alcGetError(m_device) != ALC_NO_ERROR) {
             FL_ERR(_log(), "Couldn't change current audio context - deactivating audio module");
+            alcDestroyContext(m_context);
+            m_context = nullptr;
+            alcCloseDevice(m_device);
             m_device = nullptr;
             return;
         }
@@ -132,9 +149,8 @@ namespace FIFE
 
     void SoundManager::setVolume(float vol)
     {
-        m_volume  = vol;
-        m_muteVol = vol;
-        if (isActive()) {
+        m_volume = vol;
+        if (isActive() && !m_muted) {
             alListenerf(AL_GAIN, vol);
         }
     }
@@ -146,16 +162,17 @@ namespace FIFE
 
     void SoundManager::mute()
     {
+        m_muted = true;
         if (isActive()) {
-            alGetListenerf(AL_GAIN, &m_muteVol);
             alListenerf(AL_GAIN, 0);
         }
     }
 
-    void SoundManager::unmute() const
+    void SoundManager::unmute()
     {
+        m_muted = false;
         if (isActive()) {
-            alListenerf(AL_GAIN, m_muteVol);
+            alListenerf(AL_GAIN, m_volume);
         }
     }
 
@@ -339,6 +356,9 @@ namespace FIFE
 
     void SoundManager::update()
     {
+        // Releases requested from outside a frame (e.g. Python) are safe to finish now.
+        processPendingReleases();
+
         if (m_state != SM_STATE_PLAY) {
             return;
         }
@@ -379,8 +399,8 @@ namespace FIFE
                 }
                 continue;
             }
-            if (!active && !m_freeSources.empty()) {
-                setEmitterSource(emitter.get());
+            if (!active) {
+                acquireSource(emitter.get());
             }
         }
         // then update active
@@ -415,10 +435,20 @@ namespace FIFE
                 emitter->setGainMultiplier(multiplier);
             }
         }
+
+        // Releases requested during this frame are only destroyed once no
+        // emitter call is on the stack anymore.
+        processPendingReleases();
     }
 
     SoundEmitter* SoundManager::getEmitter(uint32_t emitterId) const
     {
+        if (emitterId >= m_emitterVec.size()) {
+            return nullptr;
+        }
+        if (std::ranges::find(m_pendingReleaseIds, emitterId) != m_pendingReleaseIds.end()) {
+            return nullptr;
+        }
         return m_emitterVec.at(emitterId).get();
     }
 
@@ -453,19 +483,42 @@ namespace FIFE
 
     void SoundManager::releaseEmitter(uint32_t emitterId)
     {
+        if (emitterId >= m_emitterVec.size()) {
+            return;
+        }
         auto& ptr = m_emitterVec.at(emitterId);
-        if (ptr) {
-            for (auto& entry : m_queueChannels) {
-                if (entry.second.emitter == ptr.get()) {
-                    entry.second.emitter   = nullptr;
-                    entry.second.currentId = 0;
-                }
+        if (!ptr || (std::ranges::find(m_pendingReleaseIds, emitterId) != m_pendingReleaseIds.end())) {
+            return;
+        }
+
+        for (auto& entry : m_queueChannels) {
+            if (entry.second.emitter == ptr.get()) {
+                entry.second.emitter   = nullptr;
+                entry.second.currentId = 0;
             }
         }
-        if (ptr && ptr->isActive()) {
-            releaseSource(ptr.get());
+        // Leave the group now so group operations cannot reach a released
+        // emitter while its destruction is still pending.
+        ptr->setGroup("");
+        m_pendingReleaseIds.push_back(emitterId);
+    }
+
+    void SoundManager::processPendingReleases()
+    {
+        // Runs only between emitter calls: destroying here cannot invalidate a
+        // caller's stack frame or an iterator of a running update loop.
+        for (uint32_t const emitterId : m_pendingReleaseIds) {
+            auto& ptr = m_emitterVec.at(emitterId);
+            if (!ptr) {
+                continue;
+            }
+            if (ptr->isActive()) {
+                releaseSource(ptr.get());
+            }
+            ptr->reset();
+            ptr.reset();
         }
-        ptr.reset();
+        m_pendingReleaseIds.clear();
     }
 
     void SoundManager::deleteEmitter(SoundEmitter* emitter) // cppcheck-suppress constParameterPointer
@@ -516,8 +569,8 @@ namespace FIFE
             // Set the playing state first: setEmitterSource() -> syncData()
             // attaches the clip and starts the source in the same batch.
             emitter->play();
-            if (!emitter->isActive() && !m_freeSources.empty()) {
-                setEmitterSource(emitter);
+            if (!emitter->isActive()) {
+                acquireSource(emitter);
             }
         }
         if (context != nullptr) {
@@ -543,6 +596,34 @@ namespace FIFE
         }
         emitter->setSource(m_freeSources.front());
         m_freeSources.pop();
+    }
+
+    bool SoundManager::acquireSource(SoundEmitter* emitter)
+    {
+        if (!m_freeSources.empty()) {
+            setEmitterSource(emitter);
+            return true;
+        }
+        if (emitter->getPriority() <= 0) {
+            return false;
+        }
+
+        // Steal from the lowest-priority active emitter, but never from one
+        // with the same or a higher priority.
+        SoundEmitter* victim = nullptr;
+        for (auto const& [activeEmitter, source] : m_activeEmitters) {
+            static_cast<void>(source);
+            if ((activeEmitter->getPriority() < emitter->getPriority()) &&
+                ((victim == nullptr) || (activeEmitter->getPriority() < victim->getPriority()))) {
+                victim = activeEmitter;
+            }
+        }
+        if (victim == nullptr) {
+            return false;
+        }
+        releaseSource(victim);
+        setEmitterSource(emitter);
+        return true;
     }
 
     void SoundManager::releaseSource(SoundEmitter* emitter)
@@ -814,9 +895,10 @@ namespace FIFE
             // FL_WARN(_log(), "Unknown group can not stopped");
             return;
         }
-        auto emitterIt = groupIt->second.begin();
-        for (; emitterIt != groupIt->second.end(); ++emitterIt) {
-            (*emitterIt)->stop();
+        // Copy: a finish listener may release an emitter and erase it from the group.
+        std::vector<SoundEmitter*> const emitters = groupIt->second;
+        for (auto* emitter : emitters) {
+            emitter->stop();
         }
     }
 
@@ -971,6 +1053,12 @@ namespace FIFE
             if ((channel.currentId != 0) && ((channel.emitter == nullptr) || channel.emitter->isFinished())) {
                 channel.currentId = 0;
                 startNextQueued(channel);
+            }
+            // Idle channel: give the source back instead of keeping one
+            // emitter per channel alive until the manager is destroyed.
+            if ((channel.currentId == 0) && (channel.emitter != nullptr) && channel.queue.empty()) {
+                releaseEmitter(channel.emitter->getId());
+                channel.emitter = nullptr;
             }
         }
     }

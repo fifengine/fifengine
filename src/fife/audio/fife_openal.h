@@ -50,4 +50,11 @@
         throw Exception((msg));        \
     }
 
+//! Returns the pending OpenAL error and clears it. Useful for tests and call
+//! boundaries that want to assert that the previous call was clean.
+inline ALenum takeOpenALError()
+{
+    return alGetError();
+}
+
 #endif // FIFE_FIFE_OPENAL_H

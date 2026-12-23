@@ -46,8 +46,8 @@ namespace FIFE
         public:
             /** Adds or replaces a rule.
              *
-             * @throws InvalidArgument for empty group names, positive amountDb,
-             *         or negative attack/release times.
+             * @throws InvalidArgument for empty group names, non-finite values,
+             *         positive amountDb, or negative attack/release times.
              */
             void addRule(
                 std::string targetGroup,

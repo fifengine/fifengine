@@ -161,18 +161,31 @@ jobs:
           restore-keys: |
             build-${{ matrix.config.preset }}-${{ github.ref }}
 
-      - name: 🎯 Setup VCPKG Cache
+      - name: 🧾 Fingerprint the VCPKG toolchain
+        run: |
+          cxx="${CXX:-c++}"
+          version="$("$cxx" --version | head -n1)"
+          echo "VCPKG_ABI_STAMP=$(printf '%s' "$version" | sed 's/[^A-Za-z0-9._-]/-/g')" >> "$GITHUB_ENV"
+
+      - name: 🎯 Restore VCPKG Cache
         id: cache-vcpkg
-        uses: actions/cache@v6 # https://github.com/actions/cache
+        uses: actions/cache/restore@v6 # https://github.com/actions/cache
         with:
           # https://github.com/microsoft/vcpkg/blob/master/docs/users/binarycaching.md#configuration
+          # Binary archives and downloaded sources only. vcpkg_installed/ and
+          # VCPKG_ROOT/packages are derived outputs: vcpkg re-extracts them
+          # from the archives in milliseconds, and they are only valid for a
+          # matching ABI.
           path: |
-            ${{ env.VCPKG_INSTALLED_DIR }}
-            ${{ env.VCPKG_ROOT }}/packages
-            /home/runner/.cache/vcpkg/archives/
-          key: cache-vcpkg-${{ matrix.config.preset }}-${{ github.ref }}-${{ hashFiles('vcpkg.json') }}
+            ~/.cache/vcpkg/archives
+            ${{ env.VCPKG_ROOT }}/downloads
+          # No github.ref: PRs and branches must be able to restore the entry
+          # saved by the default branch. VCPKG_ABI_STAMP rotates the key when
+          # the runner image changes its compiler, so a stale entry is never
+          # reused forever.
+          key: vcpkg-v1-${{ matrix.config.preset }}-${{ env.VCPKG_ABI_STAMP }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            cache-vcpkg-${{ matrix.config.preset }}-${{ github.ref }}
+            vcpkg-v1-${{ matrix.config.preset }}-${{ env.VCPKG_ABI_STAMP }}-
 
       - name: 🎯 Setup Dependencies Cache
         id: cache-deps
@@ -190,15 +203,15 @@ jobs:
           restore-keys: |
             cache-deps-${{ matrix.config.preset }}-${{ github.ref }}
 
-      - name: 🔽 1.1 Update VCPKG (latest TAG)
+      - name: 🔽 1.1 Checkout VCPKG at the manifest baseline
         run: |
-          cd ${{ env.VCPKG_ROOT }}
-          git fetch origin --tags --force
-          git checkout master
-          git reset --hard origin/master
-          git clean -fdx
-          LATEST_VCPKG_TAG="$(git tag --sort=-v:refname | head -n 1)"
-          git checkout "$LATEST_VCPKG_TAG"
+          baseline="$(jq -r '."builtin-baseline"' vcpkg.json)"
+          git -C "${{ env.VCPKG_ROOT }}" fetch origin --tags --force
+          git -C "${{ env.VCPKG_ROOT }}" checkout --force "$baseline"
+          # -fd, not -fdx: downloads/ and packages/ are gitignored build
+          # outputs that vcpkg reuses.
+          git -C "${{ env.VCPKG_ROOT }}" clean -fd
+          echo "vcpkg checked out at $(git -C "${{ env.VCPKG_ROOT }}" rev-parse HEAD)"
 
       - name: 🛠️ 1.2 Setup VCPKG
         run: |
@@ -209,6 +222,30 @@ jobs:
         #if: steps.cache-vcpkg.outputs.cache-hit != 'true'
         run: |
           "${{ env.VCPKG_ROOT }}/vcpkg" install --triplet "${{ matrix.config.triplet }}" --x-install-root="${{ env.VCPKG_INSTALLED_DIR }}"
+
+      - name: 💾 Save VCPKG Cache
+        # PR saves are scoped to the PR merge ref and cannot be reused, so only
+        # trusted runs keep the shared cache warm.
+        if: ${{ success() && github.event_name != 'pull_request' && steps.cache-vcpkg.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ${{ env.VCPKG_ROOT }}/downloads
+          key: vcpkg-v1-${{ matrix.config.preset }}-${{ env.VCPKG_ABI_STAMP }}-${{ hashFiles('vcpkg.json') }}
+
+      - name: 💾 Save partial VCPKG Cache (failed run)
+        # Entries are immutable: a partial save under the canonical key would be
+        # an exact hit forever and the missing archives would never be written.
+        # A run-unique key stays restorable through the restore-keys prefix and
+        # is superseded by the next successful save.
+        if: ${{ failure() && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ${{ env.VCPKG_ROOT }}/downloads
+          key: vcpkg-v1-${{ matrix.config.preset }}-${{ env.VCPKG_ABI_STAMP }}-${{ hashFiles('vcpkg.json') }}-failed-${{ github.run_id }}
 
       - name: ❔ CHECK important folders, to see if everything is present (after vcpkg install)
         run: |
@@ -420,7 +457,7 @@ jobs:
           sudo apt-get install -y \
             autoconf autoconf-archive automake libtool \
             build-essential git make \
-            pkg-config ninja-build gnome-desktop-testing libasound2-dev libpulse-dev \
+            pkg-config ninja-build jq gnome-desktop-testing libasound2-dev libpulse-dev \
             libaudio-dev libfribidi-dev libjack-dev libsndio-dev libx11-dev libxext-dev \
             libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
             libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev \
@@ -466,18 +503,31 @@ jobs:
             echo "INSTALL_DIR=${{ matrix.config.install-dir || format('out/install/{0}', matrix.config.preset) }}"
           } >> "$GITHUB_ENV"
 
-      - name: 🎯 Setup VCPKG Cache
+      - name: 🧾 Fingerprint the VCPKG toolchain
+        run: |
+          cxx="${CXX:-c++}"
+          version="$("$cxx" --version | head -n1)"
+          echo "VCPKG_ABI_STAMP=$(printf '%s' "$version" | sed 's/[^A-Za-z0-9._-]/-/g')" >> "$GITHUB_ENV"
+
+      - name: 🎯 Restore VCPKG Cache
         id: cache-vcpkg
-        uses: actions/cache@v6 # https://github.com/actions/cache
+        uses: actions/cache/restore@v6 # https://github.com/actions/cache
         with:
           # https://github.com/microsoft/vcpkg/blob/master/docs/users/binarycaching.md#configuration
+          # Binary archives and downloaded sources only. vcpkg_installed/ and
+          # VCPKG_ROOT/packages are derived outputs: vcpkg re-extracts them
+          # from the archives in milliseconds, and they are only valid for a
+          # matching ABI.
           path: |
-            ${{ env.VCPKG_INSTALLED_DIR }}
-            ${{ env.VCPKG_ROOT }}/packages
             ~/.cache/vcpkg/archives
-          key: cache-vcpkg-container-${{ matrix.config.preset }}-${{ matrix.config.cache-suffix || '' }}-${{ github.ref }}-${{ hashFiles('vcpkg.json') }}
+            ${{ env.VCPKG_ROOT }}/downloads
+          # No github.ref: PRs and branches must be able to restore the entry
+          # saved by the default branch. VCPKG_ABI_STAMP rotates the key when
+          # the container image changes its compiler, so a stale entry is never
+          # reused forever.
+          key: vcpkg-container-v1-${{ matrix.config.preset }}-${{ matrix.config.cache-suffix || '' }}-${{ env.VCPKG_ABI_STAMP }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            cache-vcpkg-container-${{ matrix.config.preset }}-${{ matrix.config.cache-suffix || '' }}-${{ github.ref }}
+            vcpkg-container-v1-${{ matrix.config.preset }}-${{ matrix.config.cache-suffix || '' }}-${{ env.VCPKG_ABI_STAMP }}-
 
       - name: 🎯 Setup Dependencies Cache
         id: cache-deps
@@ -495,15 +545,15 @@ jobs:
           restore-keys: |
             cache-deps--container-${{ matrix.config.preset }}-${{ matrix.config.cache-suffix || '' }}-${{ github.ref }}
 
-      - name: 🔽 1.1 Update VCPKG (latest TAG)
+      - name: 🔽 1.1 Checkout VCPKG at the manifest baseline
         run: |
-          cd ${{ env.VCPKG_ROOT }}
-          git fetch origin --tags --force
-          git checkout master
-          git reset --hard origin/master
-          git clean -fdx
-          LATEST_VCPKG_TAG="$(git tag --sort=-v:refname | head -n 1)"
-          git checkout "$LATEST_VCPKG_TAG"
+          baseline="$(jq -r '."builtin-baseline"' vcpkg.json)"
+          git -C "${{ env.VCPKG_ROOT }}" fetch origin --tags --force
+          git -C "${{ env.VCPKG_ROOT }}" checkout --force "$baseline"
+          # -fd, not -fdx: downloads/ and packages/ are gitignored build
+          # outputs that vcpkg reuses.
+          git -C "${{ env.VCPKG_ROOT }}" clean -fd
+          echo "vcpkg checked out at $(git -C "${{ env.VCPKG_ROOT }}" rev-parse HEAD)"
 
       - name: 🛠️ 1.2 Setup VCPKG
         run: |
@@ -523,6 +573,30 @@ jobs:
             --triplet "${{ matrix.config.triplet }}" \
             --x-install-root="${{ env.VCPKG_INSTALLED_DIR }}" \
             "${extra[@]}"
+
+      - name: 💾 Save VCPKG Cache
+        # PR saves are scoped to the PR merge ref and cannot be reused, so only
+        # trusted runs keep the shared cache warm.
+        if: ${{ success() && github.event_name != 'pull_request' && steps.cache-vcpkg.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ${{ env.VCPKG_ROOT }}/downloads
+          key: vcpkg-container-v1-${{ matrix.config.preset }}-${{ matrix.config.cache-suffix || '' }}-${{ env.VCPKG_ABI_STAMP }}-${{ hashFiles('vcpkg.json') }}
+
+      - name: 💾 Save partial VCPKG Cache (failed run)
+        # Entries are immutable: a partial save under the canonical key would be
+        # an exact hit forever and the missing archives would never be written.
+        # A run-unique key stays restorable through the restore-keys prefix and
+        # is superseded by the next successful save.
+        if: ${{ failure() && github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/vcpkg/archives
+            ${{ env.VCPKG_ROOT }}/downloads
+          key: vcpkg-container-v1-${{ matrix.config.preset }}-${{ matrix.config.cache-suffix || '' }}-${{ env.VCPKG_ABI_STAMP }}-${{ hashFiles('vcpkg.json') }}-failed-${{ github.run_id }}
 
       - name: ❔ CHECK important folders, to see if everything is present (after vcpkg install)
         run: |

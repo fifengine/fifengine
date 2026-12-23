@@ -7,6 +7,7 @@
 // Standard C++ library includes
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 // Platform specific includes
 
@@ -81,6 +82,9 @@ namespace FIFE
 
     void SoundFilter::setGain(float gain)
     {
+        if (!std::isfinite(gain)) {
+            throw InvalidArgument("SoundFilter::setGain: gain must be finite");
+        }
         gain   = std::min(gain, 1.0F);
         gain   = std::max(gain, 0.0F);
         m_gain = gain;
@@ -110,6 +114,9 @@ namespace FIFE
 
     void SoundFilter::setGainHf(float gain)
     {
+        if (!std::isfinite(gain)) {
+            throw InvalidArgument("SoundFilter::setGainHf: gain must be finite");
+        }
         gain    = std::min(gain, 1.0F);
         gain    = std::max(gain, 0.0F);
         m_hGain = gain;
@@ -128,6 +135,9 @@ namespace FIFE
 
     void SoundFilter::setGainLf(float gain)
     {
+        if (!std::isfinite(gain)) {
+            throw InvalidArgument("SoundFilter::setGainLf: gain must be finite");
+        }
         gain    = std::min(gain, 1.0F);
         gain    = std::max(gain, 0.0F);
         m_lGain = gain;

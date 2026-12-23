@@ -57,6 +57,7 @@ namespace FIFE
 
             /** Sets filter gain.
              * @param gain The gain as float, range 0.0 - 1.0.
+             * @throws InvalidArgument if gain is not finite.
              */
             void setGain(float gain);
 
@@ -66,6 +67,7 @@ namespace FIFE
 
             /** Sets filter high frequency gain.
              * @param gain The gain as float, range 0.0 - 1.0.
+             * @throws InvalidArgument if gain is not finite.
              */
             void setGainHf(float gain);
 
@@ -75,6 +77,7 @@ namespace FIFE
 
             /** Sets filter low frequency gain.
              * @param gain The gain as float, range 0.0 - 1.0.
+             * @throws InvalidArgument if gain is not finite.
              */
             void setGainLf(float gain);
 
