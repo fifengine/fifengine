@@ -65,20 +65,20 @@ jobs:
             artifact-name: libfife-gcc14-x64-linux
           }
         - {
-            job_name: "Linux | Clang22 | GLCore 4.3",
+            job_name: "Linux | Clang22 | OpenGL 4.3",
             os: ubuntu-26.04,
             preset: clang22-x64-linux-dbg-cov,
             triplet: x64-linux,
-            artifact-name: libfife-clang22-glcore-43,
+            artifact-name: libfife-clang22-opengl-43,
             gl-tests: "true",
             extra-cmake-args: "-DENABLE_OPENGL_CORE=ON -DENABLE_OPENGL_ES2=OFF -DENABLE_OPENGL_43=ON -DENABLE_OPENGL_ES31=OFF"
           }
         - {
-            job_name: "Linux | Clang22 | GLCore ES3.1",
+            job_name: "Linux | Clang22 | OpenGL ES3.1",
             os: ubuntu-26.04,
             preset: clang22-x64-linux-dbg-cov,
             triplet: x64-linux,
-            artifact-name: libfife-clang22-glcore-es31,
+            artifact-name: libfife-clang22-opengl-es31,
             # ES 3.1 context availability varies by runner; context-dependent
             # cases SKIP while dialect/header checks still run.
             extra-cmake-args: "-DENABLE_OPENGL_CORE=OFF -DENABLE_OPENGL_ES2=ON -DENABLE_OPENGL_43=OFF -DENABLE_OPENGL_ES31=ON"
@@ -142,7 +142,7 @@ jobs:
           # cmake 3.31.x, but the vcpkg port scripts need >= 4.3
           # (string(JSON ... STRING_ENCODE), microsoft/vcpkg#53260).
 
-      - name: ✅ Verify CMake version
+      - name: ✅ Verify CMake version (we need v4.3+)
         run: |
           cmake --version
           ver="$(cmake --version | head -1 | sed 's/cmake version //' | cut -d. -f1,2)"
@@ -203,13 +203,13 @@ jobs:
           restore-keys: |
             cache-deps-${{ matrix.config.preset }}-${{ github.ref }}
 
+      # We use -fd here, not -fdx: downloads/ and packages/ are gitignored build
+      # outputs that vcpkg reuses.
       - name: 🔽 1.1 Checkout VCPKG at the manifest baseline
         run: |
           baseline="$(jq -r '."builtin-baseline"' vcpkg.json)"
           git -C "${{ env.VCPKG_ROOT }}" fetch origin --tags --force
           git -C "${{ env.VCPKG_ROOT }}" checkout --force "$baseline"
-          # -fd, not -fdx: downloads/ and packages/ are gitignored build
-          # outputs that vcpkg reuses.
           git -C "${{ env.VCPKG_ROOT }}" clean -fd
           echo "vcpkg checked out at $(git -C "${{ env.VCPKG_ROOT }}" rev-parse HEAD)"
 
