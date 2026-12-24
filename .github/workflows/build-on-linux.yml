@@ -65,20 +65,20 @@ jobs:
             artifact-name: libfife-gcc14-x64-linux
           }
         - {
-            job_name: "Linux | Clang22 | GLCore 4.3",
+            job_name: "Linux | Clang22 | OpenGL 4.3",
             os: ubuntu-26.04,
             preset: clang22-x64-linux-dbg-cov,
             triplet: x64-linux,
-            artifact-name: libfife-clang22-glcore-43,
+            artifact-name: libfife-clang22-opengl-43,
             gl-tests: "true",
             extra-cmake-args: "-DENABLE_OPENGL_CORE=ON -DENABLE_OPENGL_ES2=OFF -DENABLE_OPENGL_43=ON -DENABLE_OPENGL_ES31=OFF"
           }
         - {
-            job_name: "Linux | Clang22 | GLCore ES3.1",
+            job_name: "Linux | Clang22 | OpenGL ES3.1",
             os: ubuntu-26.04,
             preset: clang22-x64-linux-dbg-cov,
             triplet: x64-linux,
-            artifact-name: libfife-clang22-glcore-es31,
+            artifact-name: libfife-clang22-opengl-es31,
             # ES 3.1 context availability varies by runner; context-dependent
             # cases SKIP while dialect/header checks still run.
             extra-cmake-args: "-DENABLE_OPENGL_CORE=OFF -DENABLE_OPENGL_ES2=ON -DENABLE_OPENGL_43=OFF -DENABLE_OPENGL_ES31=ON"
@@ -142,7 +142,7 @@ jobs:
           # cmake 3.31.x, but the vcpkg port scripts need >= 4.3
           # (string(JSON ... STRING_ENCODE), microsoft/vcpkg#53260).
 
-      - name: ✅ Verify CMake version
+      - name: ✅ Verify CMake version (we need v4.3+)
         run: |
           cmake --version
           ver="$(cmake --version | head -1 | sed 's/cmake version //' | cut -d. -f1,2)"
@@ -203,13 +203,13 @@ jobs:
           restore-keys: |
             cache-deps-${{ matrix.config.preset }}-${{ github.ref }}
 
+      # We use -fd here, not -fdx: downloads/ and packages/ are gitignored build
+      # outputs that vcpkg reuses.
       - name: 🔽 1.1 Checkout VCPKG at the manifest baseline
         run: |
           baseline="$(jq -r '."builtin-baseline"' vcpkg.json)"
           git -C "${{ env.VCPKG_ROOT }}" fetch origin --tags --force
           git -C "${{ env.VCPKG_ROOT }}" checkout --force "$baseline"
-          # -fd, not -fdx: downloads/ and packages/ are gitignored build
-          # outputs that vcpkg reuses.
           git -C "${{ env.VCPKG_ROOT }}" clean -fd
           echo "vcpkg checked out at $(git -C "${{ env.VCPKG_ROOT }}" rev-parse HEAD)"
 
@@ -430,13 +430,15 @@ jobs:
       VCPKG_FEATURE_FLAGS: manifests,versions,binarycaching,registries
       # vcpkg is pre-installed at /opt/vcpkg in the devcontainer images.
       VCPKG_ROOT: /opt/vcpkg
-      VCPKG_INSTALLED_DIR: ${{ github.workspace }}/vcpkg_installed
-      # Paths
-      SOURCE_DIR:  ${{ github.workspace }}
-      BUILD_DIR:   ${{ github.workspace }}/build
-      INSTALL_DIR: ${{ github.workspace }}/install
+      # Paths are relative to the workspace inside the container: in container
+      # jobs ${{ github.workspace }} resolves to the host runner path, which
+      # does not exist inside the container's /__w workspace mount.
+      VCPKG_INSTALLED_DIR: vcpkg_installed
+      SOURCE_DIR:  .
+      BUILD_DIR:   build
+      INSTALL_DIR: install
       # Path to non-vcpkg dependencies
-      DEPS_DIR:    ${{ github.workspace }}/out/fife-dependencies
+      DEPS_DIR:    out/fife-dependencies
 
     defaults:
       run:
@@ -571,7 +573,7 @@ jobs:
           fi
           "${VCPKG_ROOT}/vcpkg" install \
             --triplet "${{ matrix.config.triplet }}" \
-            --x-install-root="${{ env.VCPKG_INSTALLED_DIR }}" \
+            --x-install-root="${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}" \
             "${extra[@]}"
 
       - name: 💾 Save VCPKG Cache
@@ -601,26 +603,26 @@ jobs:
       - name: ❔ CHECK important folders, to see if everything is present (after vcpkg install)
         run: |
           ls -lahr "${{ env.VCPKG_ROOT }}" || true
-          ls -lahr "${{ env.VCPKG_INSTALLED_DIR }}/${{ matrix.config.triplet }}/" || true
-          ls -lahr "${{ env.VCPKG_INSTALLED_DIR }}/${{ matrix.config.triplet }}/include" || true
+          ls -lahr "${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}/${{ matrix.config.triplet }}/" || true
+          ls -lahr "${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}/${{ matrix.config.triplet }}/include" || true
 
       - name: 🧩 2.1 Configure non-vcpkg dependencies
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
           cmake \
             -S dependencies \
-            -B ${{ env.DEPS_DIR }}/build \
+            -B "${GITHUB_WORKSPACE}/${DEPS_DIR}/build" \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DFIFE_DEPENDENCIES_ROOT=${{ env.DEPS_DIR }} \
+            -DFIFE_DEPENDENCIES_ROOT="${GITHUB_WORKSPACE}/${DEPS_DIR}" \
             -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake \
             -DVCPKG_TARGET_TRIPLET=${{ matrix.config.triplet }} \
-            -DVCPKG_INSTALLED_DIR=${{ env.VCPKG_INSTALLED_DIR }}
+            -DVCPKG_INSTALLED_DIR="${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}"
 
       - name: 🏗️ 2.2 Build non-vcpkg dependencies
         if: steps.cache-deps.outputs.cache-hit != 'true'
         run: |
-          cmake --build ${{ env.DEPS_DIR }}/build --parallel
+          cmake --build "${GITHUB_WORKSPACE}/${DEPS_DIR}/build" --parallel
 
       - name: 💾 Save Dependencies cache
         if: ${{ always() && !cancelled() && steps.cache-deps.outputs.cache-hit != 'true' }}
@@ -638,7 +640,7 @@ jobs:
 
       - name: 🛠️ 3.1 Configure fifengine
         run: |
-          export PATH="${{ env.DEPS_DIR }}/build-tools/swig/bin:$PATH"
+          export PATH="${GITHUB_WORKSPACE}/${DEPS_DIR}/build-tools/swig/bin:$PATH"
           cmake \
             --preset "${{ matrix.config.preset }}" \
             -B ${{ env.BUILD_DIR }} \
@@ -647,10 +649,10 @@ jobs:
             -DBUILD_PYTHON_BINDINGS=OFF \
             -DBUILD_LIBRARY=ON \
             -DVCPKG_MANIFEST_MODE=OFF \
-            -DCMAKE_PREFIX_PATH="${{ env.DEPS_DIR }}/install;${{ env.VCPKG_INSTALLED_DIR }}/${{ matrix.config.triplet }}" \
+            -DCMAKE_PREFIX_PATH="${GITHUB_WORKSPACE}/${DEPS_DIR}/install;${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}/${{ matrix.config.triplet }}" \
             -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake \
             -DVCPKG_TARGET_TRIPLET=${{ matrix.config.triplet }} \
-            -DVCPKG_INSTALLED_DIR=${{ env.VCPKG_INSTALLED_DIR }} \
+            -DVCPKG_INSTALLED_DIR="${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}" \
             ${{ matrix.config.extra-cmake-args || '' }}
 
       - name: 🙏 3.2 Build fifengine
