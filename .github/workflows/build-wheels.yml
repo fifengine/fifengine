@@ -345,9 +345,12 @@ jobs:
       VCPKG_FORCE_SYSTEM_BINARIES: 1
       VCPKG_FEATURE_FLAGS: manifests,versions,binarycaching,registries
       VCPKG_ROOT: /opt/vcpkg
-      VCPKG_INSTALLED_DIR: ${{ github.workspace }}/vcpkg_installed
-      SOURCE_DIR: ${{ github.workspace }}
-      DEPS_DIR: ${{ github.workspace }}/out/fife-dependencies/${{ matrix.config.triplet }}
+      # Paths are relative to the workspace inside the container: in container
+      # jobs ${{ github.workspace }} resolves to the host runner path, which
+      # does not exist inside the container's /__w workspace mount.
+      VCPKG_INSTALLED_DIR: vcpkg_installed
+      SOURCE_DIR: .
+      DEPS_DIR: out/fife-dependencies/${{ matrix.config.triplet }}
 
     defaults:
       run:
@@ -441,24 +444,24 @@ jobs:
       - name: 📦 1.3 Install VCPKG dependencies
         #if: steps.cache-vcpkg-linux-wheels.outputs.cache-hit != 'true'
         run: |
-          "${VCPKG_ROOT}/vcpkg" install --triplet "${{ matrix.config.triplet }}" --x-install-root="${{ env.VCPKG_INSTALLED_DIR }}"
+          "${VCPKG_ROOT}/vcpkg" install --triplet "${{ matrix.config.triplet }}" --x-install-root="${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}"
 
       - name: 🧩 2.1 Configure non-vcpkg dependencies
         if: steps.cache-deps-linux-wheels.outputs.cache-hit != 'true'
         run: |
           cmake \
             -S dependencies \
-            -B ${{ env.DEPS_DIR }}/build \
+            -B "${GITHUB_WORKSPACE}/${DEPS_DIR}/build" \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake \
             -DVCPKG_TARGET_TRIPLET=${{ matrix.config.triplet }} \
-            -DVCPKG_INSTALLED_DIR=${{ env.VCPKG_INSTALLED_DIR }}
+            -DVCPKG_INSTALLED_DIR="${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}"
 
       - name: 🏗️ 2.2 Build non-vcpkg dependencies
         if: steps.cache-deps-linux-wheels.outputs.cache-hit != 'true'
         run: |
-          cmake --build ${{ env.DEPS_DIR }}/build --parallel
+          cmake --build "${GITHUB_WORKSPACE}/${DEPS_DIR}/build" --parallel
 
       - name: 💾 Save Dependencies cache
         if: ${{ always() && !cancelled() && steps.cache-deps-linux-wheels.outputs.cache-hit != 'true' }}
@@ -490,16 +493,17 @@ jobs:
       - name: 🛠️ 3.2 Build Linux wheel
         env:
           SKBUILD_BUILD_DIR: build/{wheel_tag}
-          CMAKE_ARGS: >
-            -DENABLE_FIFEGUI=ON
-            -DBUILD_PYTHON_BINDINGS=ON
-            -DBUILD_LIBRARY=ON
-            -DVCPKG_MANIFEST_MODE=OFF
-            -DCMAKE_PREFIX_PATH=${{ env.DEPS_DIR }}/install;${{ env.VCPKG_INSTALLED_DIR }}/${{ matrix.config.triplet }}
-            -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake
-            -DVCPKG_TARGET_TRIPLET=${{ matrix.config.triplet }}
-            -DVCPKG_INSTALLED_DIR=${{ env.VCPKG_INSTALLED_DIR }}
         run: |
+          export CMAKE_ARGS=" \
+            -DENABLE_FIFEGUI=ON \
+            -DBUILD_PYTHON_BINDINGS=ON \
+            -DBUILD_LIBRARY=ON \
+            -DVCPKG_MANIFEST_MODE=OFF \
+            -DCMAKE_PREFIX_PATH=${GITHUB_WORKSPACE}/${DEPS_DIR}/install;${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}/${{ matrix.config.triplet }} \
+            -DCMAKE_TOOLCHAIN_FILE=${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake \
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.config.triplet }} \
+            -DVCPKG_INSTALLED_DIR=${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR} \
+          "
           uv build --wheel --out-dir wheelhouse
 
       - name: 🛠️ 3.3 Verify wheels
@@ -514,12 +518,9 @@ jobs:
           uv pip install --python .venv-wheeltest $(ls wheelhouse/*.whl | head -n 1) pytest pytest-timeout
 
       - name: 🚬 Smoke Test (installed wheel)
-        env:
-          LD_LIBRARY_PATH: >
-            ${{ env.DEPS_DIR }}/install/lib:
-            ${{ env.VCPKG_INSTALLED_DIR }}/x64-linux/lib
         run: |
           set -euo pipefail
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/${DEPS_DIR}/install/lib:${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}/x64-linux/lib"
           SITE_PKG=$(.venv-wheeltest/bin/python -c "import site; print(site.getsitepackages()[0])")
           LD_LIBRARY_PATH="$SITE_PKG/fife:$LD_LIBRARY_PATH" \
             .venv-wheeltest/bin/python -c \
@@ -532,9 +533,9 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: 1
           GALLIUM_DRIVER: llvmpipe
           MESA_GL_VERSION_OVERRIDE: 3.3
-          LD_LIBRARY_PATH: ${{ env.DEPS_DIR }}/install/lib:${{ env.VCPKG_INSTALLED_DIR }}/x64-linux/lib
         run: |
           set -euo pipefail
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/${DEPS_DIR}/install/lib:${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}/x64-linux/lib"
           SITE_PKG=$(.venv-wheeltest/bin/python -c "import site; print(site.getsitepackages()[0])")
           LD_LIBRARY_PATH="$SITE_PKG/fife:$LD_LIBRARY_PATH" \
             xvfb-run --auto-servernum \
@@ -549,9 +550,9 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: 1
           GALLIUM_DRIVER: llvmpipe
           MESA_GL_VERSION_OVERRIDE: 3.3
-          LD_LIBRARY_PATH: ${{ env.DEPS_DIR }}/install/lib:${{ env.VCPKG_INSTALLED_DIR }}/x64-linux/lib
         run: |
           set -euo pipefail
+          export LD_LIBRARY_PATH="${GITHUB_WORKSPACE}/${DEPS_DIR}/install/lib:${GITHUB_WORKSPACE}/${VCPKG_INSTALLED_DIR}/x64-linux/lib"
           SITE_PKG=$(.venv-wheeltest/bin/python -c "import site; print(site.getsitepackages()[0])")
           LD_LIBRARY_PATH="$SITE_PKG/fife:$LD_LIBRARY_PATH" \
             xvfb-run --auto-servernum \
