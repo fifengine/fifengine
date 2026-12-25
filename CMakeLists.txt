@@ -1146,7 +1146,18 @@ find_package(PNG REQUIRED)
 find_package(OpenAL CONFIG REQUIRED)
 find_package(tinyxml2 CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
+
 find_package(utf8cpp CONFIG REQUIRED)
+
+# utf8cpp exports only <prefix>/include/utf8cpp (=> <utf8.h>).
+# We use <utf8cpp/utf8.h>, lets expose parent include/ .
+#------------------------------------------------------------------------------
+# Yes, looking at you upstream 💩!
+#------------------------------------------------------------------------------
+find_path(UTF8CPP_INCLUDE_DIR NAMES utf8cpp/utf8.h REQUIRED)
+set_property(TARGET utf8cpp::utf8cpp APPEND PROPERTY
+    INTERFACE_INCLUDE_DIRECTORIES "${UTF8CPP_INCLUDE_DIR}")
+
 if(ENABLE_TRACY)
   find_package(Tracy CONFIG REQUIRED)
   if(NOT TARGET Tracy::TracyClient AND NOT TARGET TracyClient)
@@ -1809,7 +1820,6 @@ if(BUILD_LIBRARY)
       tinyxml2::tinyxml2
       $<$<BOOL:${ENABLE_LOGGING}>:spdlog::spdlog>
       $<$<BOOL:${ENABLE_TRACY}>:${FIFE_TRACY_TARGET}>
-      utf8cpp::utf8cpp
       $<TARGET_NAME_IF_EXISTS:SDL3::SDL3main>
       $<TARGET_NAME_IF_EXISTS:SDL3::SDL3>
       $<IF:$<TARGET_EXISTS:SDL3_image::SDL3_image>,SDL3_image::SDL3_image,SDL3_image::SDL3_image-static>
