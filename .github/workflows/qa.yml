@@ -114,7 +114,7 @@ jobs:
 
       - name: 🔽 Install cppcheck
         run: |
-          uv tool install --from cppcheck==1.5.1 cppcheck
+          uv tool install --from cppcheck==1.5.3 cppcheck
 
       - name: 🛠️ Run cppcheck
         run: |
@@ -127,6 +127,7 @@ jobs:
             --check-level=exhaustive \
             --quiet \
             --inline-suppr \
+            --suppress=*:src/fife/video/glcore/glad/* \
             --error-exitcode=1 \
             src tests/core_tests
         #continue-on-error: true

@@ -17,9 +17,9 @@
 
 // FIFE includes
 #include "rawdatadat1.h"
+#include "vfs/raw/rawdata.h"
 #include "vfs/vfs.h"
 #include "vfs/vfssource.h"
-#include "vfs/raw/rawdata.h"
 
 namespace FIFE
 {
