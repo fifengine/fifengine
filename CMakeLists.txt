@@ -298,7 +298,7 @@ endif()
 #------------------------------------------------------------------------------
 
 # TODO enforced globally. change this to target_compile_options
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
@@ -1683,7 +1683,7 @@ if(BUILD_LIBRARY)
   add_library(fife::fife_lib ALIAS fife_lib)
 
   set_target_properties(fife_lib PROPERTIES
-    CXX_STANDARD              20
+    CXX_STANDARD              23
     CXX_STANDARD_REQUIRED     ON
     POSITION_INDEPENDENT_CODE ON
   )
