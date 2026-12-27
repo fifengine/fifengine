@@ -20,6 +20,7 @@
 
 // FIFE includes
 #include "util/time/timer.h"
+#include "video/image.h"
 
 struct SDL_Surface;
 namespace FIFE

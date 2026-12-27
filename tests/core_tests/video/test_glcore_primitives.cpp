@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 #include <array>
+#include <span>
 
 #include "glcore_test_env.h"
 #include "util/base/exception.h"

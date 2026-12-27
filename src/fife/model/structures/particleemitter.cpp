@@ -10,6 +10,7 @@
 #include <iterator>
 #include <memory>
 #include <numbers>
+#include <span>
 #include <utility>
 
 // FIFE includes
