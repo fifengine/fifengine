@@ -34,7 +34,7 @@ namespace
 
 TEST_CASE("manager takes fixed 1/120 s steps and clamps a frame to 50 ms", "[particle]")
 {
-    TestFixture fixture;
+    TestFixture const fixture;
     FIFE::ParticleManager manager;
     auto* e = manager.createEmitter(fastConfig());
     CHECK(manager.getPeriod() == 0);
@@ -48,7 +48,7 @@ TEST_CASE("manager takes fixed 1/120 s steps and clamps a frame to 50 ms", "[par
 
 TEST_CASE("manager resets its last update time", "[particle]")
 {
-    TestFixture fixture;
+    TestFixture const fixture;
     FIFE::ParticleManager manager;
     auto* e = manager.createEmitter(fastConfig());
     manager.setLastUpdateTime64(0);
@@ -62,7 +62,7 @@ TEST_CASE("manager resets its last update time", "[particle]")
 
 TEST_CASE("emitters can be removed during a tick", "[particle]")
 {
-    TestFixture fixture;
+    TestFixture const fixture;
     FIFE::ParticleManager manager;
     auto cfg     = fastConfig();
     auto* victim = manager.createEmitter(cfg);

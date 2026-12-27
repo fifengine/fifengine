@@ -53,14 +53,14 @@ namespace
 
 TEST_CASE("RendererNode::isDrawnOn - pure-point node with one active layer", "[renderernode]")
 {
-    RendererNodeFixture f;
+    RendererNodeFixture const f;
     RendererNode node(Point(3, 4));
     CHECK(node.isDrawnOn(f.layer1.get()));
 }
 
 TEST_CASE("RendererNode::isDrawnOn - pure-point node with several active layers", "[renderernode]")
 {
-    RendererNodeFixture f;
+    RendererNodeFixture const f;
     RendererNode node(Point(3, 4));
     CHECK(node.isDrawnOn(f.layer1.get()));
     CHECK(node.isDrawnOn(f.layer2.get()));
@@ -69,7 +69,7 @@ TEST_CASE("RendererNode::isDrawnOn - pure-point node with several active layers"
 
 TEST_CASE("RendererNode::isDrawnOn - layer-attached node", "[renderernode]")
 {
-    RendererNodeFixture f;
+    RendererNodeFixture const f;
     RendererNode node(f.layer1.get(), Point(7, 8));
     CHECK(node.isDrawnOn(f.layer1.get()));
     CHECK_FALSE(node.isDrawnOn(f.layer2.get()));
@@ -88,7 +88,7 @@ TEST_CASE("RendererNode::isDrawnOn - instance-attached node", "[renderernode]")
 
 TEST_CASE("RendererNode::isDrawnOn - location-attached node", "[renderernode]")
 {
-    RendererNodeFixture f;
+    RendererNodeFixture const f;
     Location loc(f.layer1.get());
     loc.setExactLayerCoordinates(ExactModelCoordinate(4, 5));
     RendererNode node(loc, Point(1, 2));

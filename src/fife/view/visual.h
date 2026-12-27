@@ -32,8 +32,8 @@ namespace FIFE
             /** Constructors
              */
             OverlayColors() = default;
-            explicit OverlayColors(ImagePtr const & image);
-            explicit OverlayColors(AnimationPtr const & animation);
+            explicit OverlayColors(ImagePtr image);
+            explicit OverlayColors(AnimationPtr animation);
 
             OverlayColors(OverlayColors const & other)            = default;
             OverlayColors& operator=(OverlayColors const & other) = default;

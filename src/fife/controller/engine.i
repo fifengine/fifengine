@@ -4,6 +4,7 @@
 %module fife
 %{
 #include "controller/engine.h"
+#include "gui/guimanager.h"
 #include "debug/diagnosticsmanager.h"
 #include "debug/renderdoc/renderdocdebugger.h"
 #include "debug/tracy/tracyprofiler.h"

@@ -29,10 +29,10 @@ namespace FIFE
         auto const uv = atlasTexCoords(rect, w, h, true);
         region.image  = parent;
         region.rect   = rect;
-        region.u0     = uv[0];
-        region.v0     = uv[1];
-        region.u1     = uv[2];
-        region.v1     = uv[3];
+        region.u0     = uv.at(0);
+        region.v0     = uv.at(1);
+        region.u1     = uv.at(2);
+        region.v1     = uv.at(3);
         return region;
     }
 } // namespace FIFE

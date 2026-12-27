@@ -69,9 +69,9 @@ namespace FIFE
         m_videodriver(
 #ifdef FIFE_OS_LINUX
             "x11"
-#elif defined(FIFE_OS_WINDOWS)
+#elifdef FIFE_OS_WINDOWS
             "opengl"
-#elif defined(FIFE_OS_MACOS)
+#elifdef FIFE_OS_MACOS
             "x11"
 #else
             ""

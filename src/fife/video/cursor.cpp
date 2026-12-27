@@ -6,11 +6,13 @@
 
 // Standard C++ library includes
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <format>
 #include <limits>
 #include <string>
+#include <utility>
 
 // 3rd party library includes
 #include <SDL3/SDL.h>
@@ -48,7 +50,7 @@ namespace FIFE
         // image name. The factor is a resolution multiplier, not an additional
         // scale: the on-screen size is always base_size * scale and the factor
         // only selects a sharper source image.
-        constexpr float kCursorVariantFactors[] = {1.0F, 2.0F, 3.0F};
+        constexpr std::array<float, 3> kCursorVariantFactors{1.0F, 2.0F, 3.0F};
 
         std::string cursorVariantName(std::string const & base, float factor)
         {
@@ -442,14 +444,9 @@ namespace FIFE
 
     void Cursor::updateRenderingMode()
     {
-        bool native = false;
-        if (m_cursor_type == CURSOR_NATIVE) {
-            native = true;
-        } else if (
-            m_native_image_cursor_enabled && !isMultiFrameAnimation() &&
-            (m_cursor_type == CURSOR_IMAGE || m_cursor_type == CURSOR_ANIMATION)) {
-            native = true;
-        }
+        bool const native =
+            m_cursor_type == CURSOR_NATIVE || (m_native_image_cursor_enabled && !isMultiFrameAnimation() &&
+                                               (m_cursor_type == CURSOR_IMAGE || m_cursor_type == CURSOR_ANIMATION));
         m_rendering_mode = native ? CURSOR_BACKEND_NATIVE : CURSOR_BACKEND_SOFTWARE;
     }
 
@@ -503,7 +500,7 @@ namespace FIFE
         ensureLoaded(image);
         uint32_t const width  = image->getWidth();
         uint32_t const height = image->getHeight();
-        if (x < 0 || y < 0 || static_cast<uint32_t>(x) >= width || static_cast<uint32_t>(y) >= height) {
+        if (x < 0 || y < 0 || std::cmp_greater_equal(x, width) || std::cmp_greater_equal(y, height)) {
             throw InvalidArgument(
                 std::format("Cursor hotspot ({}, {}) is outside the {}x{} cursor image", x, y, width, height));
         }
@@ -527,7 +524,7 @@ namespace FIFE
             min_width  = std::min(min_width, frame->getWidth());
             min_height = std::min(min_height, frame->getHeight());
         }
-        if (x < 0 || y < 0 || static_cast<uint32_t>(x) >= min_width || static_cast<uint32_t>(y) >= min_height) {
+        if (x < 0 || y < 0 || std::cmp_greater_equal(x, min_width) || std::cmp_greater_equal(y, min_height)) {
             throw InvalidArgument(
                 std::format(
                     "Cursor hotspot ({}, {}) is outside the smallest animation frame {}x{}",

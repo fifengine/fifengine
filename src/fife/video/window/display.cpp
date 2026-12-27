@@ -3,6 +3,7 @@
 
 #include "video/window/display.h"
 
+#include <span>
 #include <string>
 #include <vector>
 
@@ -17,7 +18,7 @@ namespace FIFE
             SDL_free(displays);
             return 0;
         }
-        SDL_DisplayID const id = displays[index];
+        SDL_DisplayID const id = std::span(displays, static_cast<size_t>(count))[static_cast<size_t>(index)];
         SDL_free(displays);
         return id;
     }
@@ -103,10 +104,12 @@ namespace FIFE
         int count                = 0;
         SDL_DisplayMode** dmList = SDL_GetFullscreenDisplayModes(id, &count);
         if (dmList != nullptr && count > 0) {
+            auto const displayModes = std::span(dmList, static_cast<size_t>(count));
             modes.reserve(static_cast<size_t>(count));
             for (int i = 0; i < count; ++i) {
-                if (dmList[i] != nullptr) {
-                    modes.push_back(*dmList[i]);
+                auto const * mode = displayModes[static_cast<size_t>(i)];
+                if (mode != nullptr) {
+                    modes.push_back(*mode);
                 }
             }
             SDL_free(static_cast<void*>(dmList));

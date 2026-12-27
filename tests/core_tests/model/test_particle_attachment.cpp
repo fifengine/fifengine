@@ -57,7 +57,7 @@ TEST_CASE("deleting the attached instance stops emission and keeps the drawn lay
 {
     FIFE::SquareGrid grid;
     FIFE::Layer layer("pl_layer2", nullptr, &grid);
-    FIFE::Layer other("pl_other", nullptr, &grid);
+    FIFE::Layer const other("pl_other", nullptr, &grid);
     FIFE::Object obj("pl_obj2", "test");
     FIFE::Instance* inst = layer.createInstance(&obj, FIFE::ModelCoordinate(2, 3, 0));
 
@@ -98,6 +98,6 @@ TEST_CASE("emitter exposes atlas sub-images with modulo frame lookup", "[particl
     }
     e.setFrames(frames);
     CHECK(e.getFrameCount() == 2);
-    CHECK(e.getFrame(0).get() == frames[0].get());
-    CHECK(e.getFrame(5).get() == frames[1].get());
+    CHECK(e.getFrame(0).get() == frames.at(0).get());
+    CHECK(e.getFrame(5).get() == frames.at(1).get());
 }

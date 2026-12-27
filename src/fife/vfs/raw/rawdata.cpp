@@ -163,9 +163,9 @@ namespace FIFE
         outbuffer.resize(static_cast<size_t>(size));
 
         // read directly into string: std::string is char-based, readInto consumes raw bytes
-        readInto(
-            reinterpret_cast<uint8_t*>(outbuffer.data()),
-            static_cast<size_t>(size)); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+        auto* const bytes =
+            reinterpret_cast<uint8_t*>(outbuffer.data()); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+        readInto(bytes, static_cast<size_t>(size));
     }
 
     bool RawData::getLine(std::string& buffer)

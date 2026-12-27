@@ -54,16 +54,16 @@ namespace FIFE
 
     bool GLContext::hasInstancing() const
     {
-        if (capabilitiesFor(m_config.profile).instancing) {
-            return true;
-        }
 #if defined(HAVE_OPENGL_ES2) || defined(HAVE_OPENGLES_31)
+        bool instancing = capabilitiesFor(m_config.profile).instancing;
         // ES2 has no core instancing; probe the runtime extension flags.
-        if (m_config.profile == GLProfile::ES2) {
-            return GLAD_GL_ANGLE_instanced_arrays != 0 || GLAD_GL_EXT_instanced_arrays != 0;
+        if (!instancing && m_config.profile == GLProfile::ES2) {
+            instancing = GLAD_GL_ANGLE_instanced_arrays != 0 || GLAD_GL_EXT_instanced_arrays != 0;
         }
+        return instancing;
+#else
+        return capabilitiesFor(m_config.profile).instancing;
 #endif
-        return false;
     }
 
     GLContextConfig makeCore33Config()

@@ -42,7 +42,12 @@ namespace
                 engine.destroy();
             }
 
-            FIFE::Instance* addInstance(std::string const & name)
+            SoundSourceFixture(SoundSourceFixture const &)            = delete;
+            SoundSourceFixture& operator=(SoundSourceFixture const &) = delete;
+            SoundSourceFixture(SoundSourceFixture&&)                  = delete;
+            SoundSourceFixture& operator=(SoundSourceFixture&&)       = delete;
+
+            FIFE::Instance* addInstance(std::string const & name) const
             {
                 auto* object = engine.getModel()->createObject("sound_source_object", "sound_source_namespace");
                 return layer->createInstance(object, FIFE::ExactModelCoordinate(1.0, 2.0, 0.0), name);
@@ -52,7 +57,7 @@ namespace
 
 TEST_CASE("SoundSource forwards ActionAudio to its emitter", "[core][audio][soundsource][dummy]")
 {
-    SoundSourceFixture f;
+    SoundSourceFixture const f;
     FIFE::Instance* instance = f.addInstance("speaker");
     REQUIRE(instance != nullptr);
 

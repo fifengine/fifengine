@@ -103,9 +103,9 @@ TEST_CASE("TrueTypeFontFace from memory")
     file.read(buf.data(), fileSize);
     file.close();
 
+    std::vector<uint8_t> bytes(buf.begin(), buf.end());
     AssetHandle handle{10};
-    TrueTypeFontFace face(
-        handle, static_cast<uint8_t const *>(static_cast<void const *>(buf.data())), buf.size(), 12, "memory");
+    TrueTypeFontFace face(handle, bytes.data(), bytes.size(), 12, "memory");
 
     REQUIRE(face.getAssetHandle().id == 10);
     REQUIRE(face.getFont() != nullptr);

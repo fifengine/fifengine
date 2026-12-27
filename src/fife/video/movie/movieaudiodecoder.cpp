@@ -10,6 +10,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Platform specific includes
@@ -67,8 +68,8 @@ namespace FIFE
             SwrContext* resampler{nullptr};
             AVChannelLayout outLayout{};
             int audioStream{-1};
-            std::vector<uint8_t> buffer;
-            std::vector<uint8_t> out;
+            std::vector<uint8_t> buffer{};
+            std::vector<uint8_t> out{};
             uint64_t totalSamples{0};
             uint64_t drainedSamples{0};
             bool draining{false};
@@ -295,7 +296,7 @@ namespace FIFE
                 // Decode and discard up to the target, keeping any overrun so the
                 // next decode continues from the right place.
                 uint64_t emitted = 0;
-                while (emitted < static_cast<uint64_t>(sampleTarget)) {
+                while (std::cmp_less(emitted, sampleTarget)) {
                     uint64_t const remaining = static_cast<uint64_t>(sampleTarget) - emitted;
                     if (fill(pcmBytesForSamples(remaining)) || buffer.empty()) {
                         break;

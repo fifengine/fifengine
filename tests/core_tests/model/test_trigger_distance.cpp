@@ -26,7 +26,11 @@ namespace
             FIFE::Layer* layer            = nullptr;
             FIFE::TriggerManager* manager = nullptr;
 
-            DistanceFixture()
+            DistanceFixture() : manager(initWorld())
+            {
+            }
+
+            FIFE::TriggerManager* initWorld()
             {
                 engine.getSettings().setRenderBackend("DUMMY_NULL");
                 engine.getSettings().setScreenWidth(640);
@@ -36,7 +40,7 @@ namespace
                 layer = map->createLayer("distance_layer", engine.getModel()->getCellGrid("square"));
                 layer->setWalkable(true);
                 map->initializeCellCaches();
-                manager = map->getTriggerManager();
+                return map->getTriggerManager();
             }
 
             ~DistanceFixture()
@@ -44,7 +48,12 @@ namespace
                 engine.destroy();
             }
 
-            FIFE::Instance* addInstance(std::string const & name, double x)
+            DistanceFixture(DistanceFixture const &)            = delete;
+            DistanceFixture& operator=(DistanceFixture const &) = delete;
+            DistanceFixture(DistanceFixture&&)                  = delete;
+            DistanceFixture& operator=(DistanceFixture&&)       = delete;
+
+            FIFE::Instance* addInstance(std::string const & name, double x) const
             {
                 static int objectCounter = 0;
                 auto* object             = engine.getModel()->createObject(

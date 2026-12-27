@@ -11,7 +11,7 @@
 
 TEST_CASE("GLCore bridge maps backend settings into policy", "[glcore][texture][policy]")
 {
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "bridge");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "bridge");
     backend.init("");
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
     backend.setMipmappingEnabled(true);

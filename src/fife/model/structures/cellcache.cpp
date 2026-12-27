@@ -1009,7 +1009,7 @@ namespace FIFE
                 if (c != nullptr) {
                     uint16_t const dx       = static_cast<uint16_t>(center.x - current.x);
                     uint16_t const dy       = static_cast<uint16_t>(center.y - current.y);
-                    uint32_t const distance = static_cast<uint32_t>(dx) * dx + static_cast<uint32_t>(dy) * dy;
+                    uint32_t const distance = (static_cast<uint32_t>(dx) * dx) + (static_cast<uint32_t>(dy) * dy);
                     if (distance <= radiusp2) {
                         cells.push_back(c);
 

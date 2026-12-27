@@ -105,8 +105,9 @@ namespace FIFE
 
     void ParticleEmitter::setColor(uint8_t const * rgba)
     {
+        auto const color = std::span<uint8_t const, 4U>(rgba, 4U);
         for (size_t i = 0U; i < 4U; ++i) {
-            m_config.endColor[i] = rgba[i];
+            m_config.endColor[i] = color[i];
         }
     }
 
@@ -143,7 +144,7 @@ namespace FIFE
 
         size_t const slot = m_free.back();
         m_free.pop_back();
-        ParticleSnapshot& p = m_particles[slot];
+        ParticleSnapshot& p = m_particles.at(slot);
         p                   = ParticleSnapshot{};
         p.alive             = true;
         p.lifetime          = std::max(0.001F, uniform(m_rng, m_config.lifetimeMin, m_config.lifetimeMax));
@@ -234,7 +235,7 @@ namespace FIFE
 
         float const damping = std::max(0.0F, 1.0F - (m_config.drag * dt));
         for (size_t slot = 0U; slot < m_particles.size(); ++slot) {
-            ParticleSnapshot& p = m_particles[slot];
+            ParticleSnapshot& p = m_particles.at(slot);
             if (!p.alive) {
                 continue;
             }
@@ -385,7 +386,7 @@ namespace FIFE
         m_frames = std::move(frames);
         m_regions.clear();
         m_regions.reserve(m_frames.size());
-        std::transform(m_frames.begin(), m_frames.end(), std::back_inserter(m_regions), [](ImagePtr const & image) {
+        std::ranges::transform(m_frames, std::back_inserter(m_regions), [](ImagePtr const & image) {
             return makeTextureRegion(image);
         });
     }
@@ -402,7 +403,7 @@ namespace FIFE
         if (m_frames.empty()) {
             return empty;
         }
-        return m_frames[static_cast<size_t>(frame) % m_frames.size()];
+        return m_frames.at(static_cast<size_t>(frame) % m_frames.size());
     }
 
     TextureRegion const & ParticleEmitter::getRegion(uint32_t frame) const
@@ -411,6 +412,6 @@ namespace FIFE
         if (m_regions.empty()) {
             return empty;
         }
-        return m_regions[static_cast<size_t>(frame) % m_regions.size()];
+        return m_regions.at(static_cast<size_t>(frame) % m_regions.size());
     }
 } // namespace FIFE

@@ -135,7 +135,7 @@ namespace FIFE
             std::string const & file = i->first;
             if (file.starts_with(path)) {
                 std::string cleanedfile = file.substr(path.size(), file.size()); // strip the pathstr
-                bool const isdir = cleanedfile.find('/') != std::string::npos;   // if we still have a / it's a subdir
+                bool const isdir        = cleanedfile.contains('/');             // if we still have a / it's a subdir
 
                 if (isdir) {
                     cleanedfile.resize(cleanedfile.find('/'));

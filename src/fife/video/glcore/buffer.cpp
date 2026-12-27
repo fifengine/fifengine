@@ -98,7 +98,7 @@ namespace FIFE
         if (particleBatchIbo == 0) {
             glGenBuffers(1, &particleBatchIbo);
             std::vector<uint16_t> indices;
-            indices.reserve(6U * 16383U);
+            indices.reserve(static_cast<std::size_t>(6U) * 16383U);
             for (uint32_t q = 0U; q < 16383U; ++q) {
                 auto const b = static_cast<uint16_t>(q * 4U);
                 indices.push_back(b);

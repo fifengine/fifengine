@@ -495,7 +495,7 @@ namespace
                     FIFE::WindowSettings{
                         .width = 800, .height = 600, .opengl = false, .windowMode = FIFE::WindowMode::Windowed});
 
-                backend = std::make_unique<FIFE::RenderBackendSDL>(SDL_Color{0, 0, 0, 255});
+                backend = std::make_unique<FIFE::RenderBackendSDL>(SDL_Color{.r = 0, .g = 0, .b = 0, .a = 255});
                 backend->init("");
                 backend->setWindowObject(&window);
             }
@@ -575,12 +575,12 @@ namespace
             {
                 events.push_back(
                     RecordedMouseEvent{
-                        evt.getType(),
-                        evt.getButton(),
-                        evt.getX(),
-                        evt.getY(),
-                        evt.getWheelDeltaX(),
-                        evt.getWheelDeltaY()});
+                        .type        = evt.getType(),
+                        .button      = evt.getButton(),
+                        .x           = evt.getX(),
+                        .y           = evt.getY(),
+                        .wheelDeltaX = evt.getWheelDeltaX(),
+                        .wheelDeltaY = evt.getWheelDeltaY()});
             }
     };
 
@@ -645,19 +645,19 @@ namespace
             {
                 events.push_back(
                     RecordedTouchEvent{
-                        evt.getType(),
-                        evt.getTouchId(),
-                        evt.getFingerId(),
-                        evt.getX(),
-                        evt.getY(),
-                        evt.getNormalizedX(),
-                        evt.getNormalizedY(),
-                        evt.getDeltaX(),
-                        evt.getDeltaY(),
-                        evt.getPressure(),
-                        evt.getScale(),
-                        evt.getFingerCount(),
-                        evt.isTrackpad()});
+                        .type        = evt.getType(),
+                        .touchId     = evt.getTouchId(),
+                        .fingerId    = evt.getFingerId(),
+                        .x           = evt.getX(),
+                        .y           = evt.getY(),
+                        .normalizedX = evt.getNormalizedX(),
+                        .normalizedY = evt.getNormalizedY(),
+                        .deltaX      = evt.getDeltaX(),
+                        .deltaY      = evt.getDeltaY(),
+                        .pressure    = evt.getPressure(),
+                        .scale       = evt.getScale(),
+                        .fingerCount = evt.getFingerCount(),
+                        .trackpad    = evt.isTrackpad()});
             }
     };
 
@@ -726,7 +726,7 @@ namespace
 
 TEST_CASE("EventManager synthesizes a real mouse press and release for touch", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingMouseListener listener;
     manager.addMouseListener(&listener);
@@ -753,7 +753,7 @@ TEST_CASE("EventManager synthesizes a real mouse press and release for touch", "
 
 TEST_CASE("EventManager emits point coordinates to SDL/GUI listeners", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingSdlListener listener;
     manager.addSdlEventListener(&listener);
@@ -771,7 +771,7 @@ TEST_CASE("EventManager emits point coordinates to SDL/GUI listeners", "[event][
 
 TEST_CASE("EventManager dispatches raw finger events to touch listeners", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingTouchListener listener;
     manager.addTouchListener(&listener);
@@ -821,7 +821,7 @@ TEST_CASE("EventManager dispatches raw finger events to touch listeners", "[even
 
 TEST_CASE("EventManager dispatches pinch events with accumulated scale", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingTouchListener listener;
     manager.addTouchListener(&listener);
@@ -860,7 +860,7 @@ TEST_CASE("EventManager dispatches pinch events with accumulated scale", "[event
 
 TEST_CASE("Vertical touch pan never produces a horizontal wheel callback", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingMouseListener listener;
     manager.addMouseListener(&listener);
@@ -883,7 +883,7 @@ TEST_CASE("Vertical touch pan never produces a horizontal wheel callback", "[eve
 
 TEST_CASE("Horizontal touch pan maps to the matching wheel direction", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingMouseListener listener;
     manager.addMouseListener(&listener);
@@ -904,7 +904,7 @@ TEST_CASE("Horizontal touch pan maps to the matching wheel direction", "[event][
 
 TEST_CASE("FINGER_CANCELED releases the synthetic pointer without a click", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingMouseListener listener;
     manager.addMouseListener(&listener);
@@ -931,7 +931,7 @@ TEST_CASE("FINGER_CANCELED releases the synthetic pointer without a click", "[ev
 
 TEST_CASE("A second finger finishes an in-progress one-finger drag", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingMouseListener listener;
     manager.addMouseListener(&listener);
@@ -961,7 +961,7 @@ TEST_CASE("A second finger finishes an in-progress one-finger drag", "[event][to
 
 TEST_CASE("Focus loss releases a held touch pointer and resets drag state", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingMouseListener listener;
     manager.addMouseListener(&listener);
@@ -993,7 +993,7 @@ TEST_CASE("Focus loss releases a held touch pointer and resets drag state", "[ev
 
 TEST_CASE("Real mouse wheel uses dominant-axis arbitration and deltas", "[event][mouse][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingMouseListener listener;
     manager.addMouseListener(&listener);
@@ -1029,7 +1029,7 @@ TEST_CASE("Real mouse wheel uses dominant-axis arbitration and deltas", "[event]
 
 TEST_CASE("SDL touch-synthesized mouse events are ignored under policy B", "[event][touch][integration]")
 {
-    TouchInputEnvironment env;
+    TouchInputEnvironment const env;
     FIFE::EventManager manager;
     RecordingMouseListener listener;
     manager.addMouseListener(&listener);

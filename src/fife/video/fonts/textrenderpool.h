@@ -58,7 +58,7 @@ namespace FIFE
 
             /** Add a string image
              */
-            void addRenderedText(IFont const * font, std::string const & text, Image* image);
+            void addRenderedText(IFont const * font, std::string const & text, std::unique_ptr<Image> image);
 
             /** Remove entries not used since a minute
              *  Is a timer callback.

@@ -4,6 +4,7 @@
 #include "glcoreimage.h"
 
 #include <cstring>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -85,7 +86,8 @@ namespace FIFE
         if (m_isShared || m_texture != 0) {
             return;
         }
-        SDL_Surface const * surface = m_surface;
+        SDL_Surface* source         = m_surface;
+        SDL_Surface const * surface = source;
         if (surface == nullptr || surface->pixels == nullptr) {
             return;
         }
@@ -94,7 +96,7 @@ namespace FIFE
         // formats (font text is ARGB8888, outline masks are RGBA8888).
         SDL_Surface* converted = nullptr;
         if (surface->format != SDL_PIXELFORMAT_RGBA32) {
-            converted = SDL_ConvertSurface(const_cast<SDL_Surface*>(surface), SDL_PIXELFORMAT_RGBA32);
+            converted = SDL_ConvertSurface(source, SDL_PIXELFORMAT_RGBA32);
             if (converted != nullptr) {
                 surface = converted;
             }
@@ -109,12 +111,16 @@ namespace FIFE
 
         if (params.dilateAlpha) {
             std::vector<uint8_t> buffer(static_cast<size_t>(width) * static_cast<size_t>(height) * 4U, 0);
-            auto const * source = static_cast<uint8_t const *>(surface->pixels);
-            auto const pitch    = static_cast<size_t>(surface->pitch);
+            auto const * pixels  = static_cast<uint8_t const *>(surface->pixels);
+            auto const pitch     = static_cast<size_t>(surface->pitch);
+            auto bufferSpan      = std::span(buffer);
+            auto const pixelSpan = std::span<uint8_t const>(pixels, static_cast<size_t>(surface->h) * pitch);
             for (uint32_t y = 0; y < height; ++y) {
+                auto const rowOffset = static_cast<size_t>(y) * static_cast<size_t>(width) * 4U;
+                auto const srcOffset = static_cast<size_t>(y) * pitch;
                 std::memcpy(
-                    buffer.data() + (static_cast<size_t>(y) * static_cast<size_t>(width) * 4U),
-                    source + (static_cast<size_t>(y) * pitch),
+                    bufferSpan.subspan(rowOffset).data(),
+                    pixelSpan.subspan(srcOffset).data(),
                     static_cast<size_t>(width) * 4U);
             }
             dilateAlphaEdges(buffer.data(), width, height, width * 4U);
@@ -292,13 +298,14 @@ namespace FIFE
         // destination rect back row by row because of the surface pitch.
         size_t const rowBytes = static_cast<size_t>(width) * 4U;
         std::vector<uint8_t> buffer(static_cast<size_t>(height) * rowBytes, 0);
-        auto const * pixels = static_cast<uint8_t const *>(surface->pixels);
-        auto const pitch    = static_cast<size_t>(surface->pitch);
+        auto const * pixels  = static_cast<uint8_t const *>(surface->pixels);
+        auto const pitch     = static_cast<size_t>(surface->pitch);
+        auto bufferSpan      = std::span(buffer);
+        auto const pixelSpan = std::span<uint8_t const>(pixels, static_cast<size_t>(surface->h) * pitch);
         for (uint32_t y = 0; y < height; ++y) {
-            std::memcpy(
-                buffer.data() + (static_cast<size_t>(y) * rowBytes),
-                pixels + (static_cast<size_t>(yoffset + y) * pitch) + (static_cast<size_t>(xoffset) * 4U),
-                rowBytes);
+            auto const dstOffset = static_cast<size_t>(y) * rowBytes;
+            auto const srcOffset = (static_cast<size_t>(yoffset + y) * pitch) + (static_cast<size_t>(xoffset) * 4U);
+            std::memcpy(bufferSpan.subspan(dstOffset).data(), pixelSpan.subspan(srcOffset).data(), rowBytes);
         }
         // Drain errors left over from earlier calls: the GL error flag is
         // sticky, so a stale error would make the upload look failed.

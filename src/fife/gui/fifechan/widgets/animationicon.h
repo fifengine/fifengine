@@ -44,7 +44,7 @@ namespace fcn
              *
              * @param animation The animation to display.
              */
-            explicit AnimationIcon(FIFE::AnimationPtr const & animation);
+            explicit AnimationIcon(FIFE::AnimationPtr animation);
 
             /**
              * Destructor.

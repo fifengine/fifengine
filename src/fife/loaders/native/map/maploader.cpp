@@ -741,7 +741,10 @@ namespace FIFE
                                 char const * subject  = XML::Attribute(conditionElement, "subject");
                                 char const * instance = XML::Attribute(conditionElement, "instance");
                                 char const * target   = XML::Attribute(conditionElement, "target");
-                                spec.subjectName = subject != nullptr ? subject : (instance != nullptr ? instance : "");
+                                if (subject == nullptr) {
+                                    subject = instance != nullptr ? instance : "";
+                                }
+                                spec.subjectName = subject;
                                 spec.targetName  = target != nullptr ? target : "";
                                 if (XML::Attribute(conditionElement, "radius") != nullptr) {
                                     conditionElement->QueryDoubleAttribute("radius", &spec.radius);
@@ -1211,7 +1214,7 @@ namespace FIFE
             std::set<std::string> const nestedDirectories = m_vfs->listDirectories(importDirectoryString);
             for (iter = nestedDirectories.begin(); iter != nestedDirectories.end(); ++iter) {
                 // do not attempt to load anything from a .svn directory
-                if ((*iter).find(".svn") == std::string::npos) {
+                if (!iter->contains(".svn")) {
                     loadImportDirectory(importDirectoryString + "/" + *iter);
                 }
             }

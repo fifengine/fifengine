@@ -122,8 +122,8 @@ namespace FIFE
             return;
         }
 
-        m_coverage.push_back(CodepointRange{0x0020, 0x007E});
-        m_coverage.push_back(CodepointRange{0x00A0, 0x00FF});
+        m_coverage.push_back(CodepointRange{.first = 0x0020, .last = 0x007E});
+        m_coverage.push_back(CodepointRange{.first = 0x00A0, .last = 0x00FF});
     }
 
 } // namespace FIFE

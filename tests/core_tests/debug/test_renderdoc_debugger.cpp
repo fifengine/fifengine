@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -55,7 +56,7 @@ namespace
         ++g_state.triggerCalls;
     }
 
-    void RENDERDOC_CC fakeStartFrameCapture(RENDERDOC_DevicePointer, RENDERDOC_WindowHandle)
+    void RENDERDOC_CC fakeStartFrameCapture(RENDERDOC_DevicePointer /*device*/, RENDERDOC_WindowHandle /*window*/)
     {
         ++g_state.startCalls;
     }
@@ -66,7 +67,7 @@ namespace
         return static_cast<uint32_t>(g_state.isCapturingResult);
     }
 
-    uint32_t RENDERDOC_CC fakeEndFrameCapture(RENDERDOC_DevicePointer, RENDERDOC_WindowHandle)
+    uint32_t RENDERDOC_CC fakeEndFrameCapture(RENDERDOC_DevicePointer /*device*/, RENDERDOC_WindowHandle /*window*/)
     {
         ++g_state.endCalls;
         return static_cast<uint32_t>(g_state.endResult);
@@ -123,7 +124,7 @@ namespace
     class FakeLoader final : public FIFE::IRenderDocLibraryLoader
     {
         public:
-            enum class Mode
+            enum class Mode : uint8_t
             {
                 Available,
                 NoModule,
@@ -147,15 +148,16 @@ namespace
 
             void* loadResidentModule() override
             {
-                return m_mode == Mode::NoModule ? nullptr : reinterpret_cast<void*>(0x1234);
+                return m_mode == Mode::NoModule ? nullptr : std::bit_cast<void*>(static_cast<uintptr_t>(0x1234));
             }
 
-            void* getSymbol(void*, char const * name) override
+            void* getSymbol(void* /*module*/, char const * name) override
             {
                 if (m_mode == Mode::NoSymbol || std::strcmp(name, "RENDERDOC_GetAPI") != 0) {
                     return nullptr;
                 }
-                return reinterpret_cast<void*>(&getAPI);
+                uintptr_t const apiAddress = std::bit_cast<uintptr_t>(&getAPI);
+                return std::bit_cast<void*>(apiAddress);
             }
 
             static int RENDERDOC_CC getAPI(RENDERDOC_Version version, void** out)
@@ -263,7 +265,7 @@ namespace
 
     GLRecord g_gl;
 
-    void RENDERDOC_CC fakePushDebugGroup(uint32_t source, uint32_t, int32_t, char const * message)
+    void RENDERDOC_CC fakePushDebugGroup(uint32_t source, uint32_t /*type*/, int32_t /*id*/, char const * message)
     {
         ++g_gl.pushCalls;
         g_gl.lastSource  = source;
@@ -275,8 +277,8 @@ namespace
         ++g_gl.popCalls;
     }
 
-    void RENDERDOC_CC
-    fakeDebugMessageInsert(uint32_t source, uint32_t type, uint32_t, uint32_t severity, int32_t, char const * message)
+    void RENDERDOC_CC fakeDebugMessageInsert(
+        uint32_t source, uint32_t type, uint32_t /*id*/, uint32_t severity, int32_t /*length*/, char const * message)
     {
         ++g_gl.insertCalls;
         g_gl.lastSource   = source;
@@ -285,7 +287,7 @@ namespace
         g_gl.lastMessage  = message != nullptr ? message : "";
     }
 
-    void RENDERDOC_CC fakeObjectLabel(uint32_t identifier, uint32_t name, int32_t, char const * label)
+    void RENDERDOC_CC fakeObjectLabel(uint32_t identifier, uint32_t name, int32_t /*length*/, char const * label)
     {
         ++g_gl.labelCalls;
         g_gl.lastIdentifier = identifier;
@@ -296,7 +298,10 @@ namespace
     FIFE::RenderDocGLFunctions fakeGLFunctions()
     {
         return FIFE::RenderDocGLFunctions{
-            &fakePushDebugGroup, &fakePopDebugGroup, &fakeDebugMessageInsert, &fakeObjectLabel};
+            .pushDebugGroup     = &fakePushDebugGroup,
+            .popDebugGroup      = &fakePopDebugGroup,
+            .debugMessageInsert = &fakeDebugMessageInsert,
+            .objectLabel        = &fakeObjectLabel};
     }
 
     std::unique_ptr<FIFE::RenderDocAPI> initializedAPI(FakeLoader& loader)
@@ -583,8 +588,8 @@ TEST_CASE("renderdoc retries an older API version when the newest is rejected", 
     FIFE::RenderDocAPI api(&loader);
     REQUIRE(api.initialize() == FIFE::RenderDocAPI::InitResult::Success);
     REQUIRE(g_state.requestedVersions.size() >= 2);
-    CHECK(g_state.requestedVersions[0] == eRENDERDOC_API_Version_1_7_0);
-    CHECK(g_state.requestedVersions[1] == eRENDERDOC_API_Version_1_6_0);
+    CHECK(g_state.requestedVersions.at(0) == eRENDERDOC_API_Version_1_7_0);
+    CHECK(g_state.requestedVersions.at(1) == eRENDERDOC_API_Version_1_6_0);
     CHECK(api.version().major == 1);
     CHECK(api.version().minor == 6);
 }

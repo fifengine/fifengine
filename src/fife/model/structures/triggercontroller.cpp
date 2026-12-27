@@ -136,7 +136,7 @@ namespace FIFE
         }
         // Subject movement is resolved in one spatial query per subject, after
         // Layer::update() has finished moving instances.
-        if (m_subjectWatches.find(instance) != m_subjectWatches.end()) {
+        if (m_subjectWatches.contains(instance)) {
             m_movedSubjects.insert(instance);
         }
     }
@@ -170,8 +170,8 @@ namespace FIFE
         if (instance == nullptr) {
             return;
         }
-        bool const hadSubject = m_subjectWatches.find(instance) != m_subjectWatches.end();
-        bool const hadTarget  = m_targetWatches.find(instance) != m_targetWatches.end();
+        bool const hadSubject = m_subjectWatches.contains(instance);
+        bool const hadTarget  = m_targetWatches.contains(instance);
         if (!hadSubject && !hadTarget) {
             // Register exactly once per instance, across both roles.
             instance->addChangeListener(this);
@@ -258,8 +258,10 @@ namespace FIFE
             // instance targets. One query discovers all nearby watches.
             Rect const query(lo.x - 1, lo.y - 1, hi.x - lo.x + 3, hi.y - lo.y + 3);
             auto const nearby = layer->getInstancesIn(query);
-            for (Instance* candidate : nearby) {
-                auto const targetIt = m_targetWatches.find(candidate);
+            for (Instance const * candidate : nearby) {
+                auto const targetIt = std::ranges::find_if(m_targetWatches, [candidate](auto const & entry) {
+                    return entry.first == candidate;
+                });
                 if (targetIt == m_targetWatches.end()) {
                     continue;
                 }
@@ -862,7 +864,7 @@ namespace FIFE
                 }
 
                 if (changed) {
-                    Instance* subject = condState.subject;
+                    Instance const * subject = condState.subject;
                     if (subject == nullptr) {
                         return false;
                     }
@@ -877,7 +879,7 @@ namespace FIFE
                     double const dx               = a.x - b.x;
                     double const dy               = a.y - b.y;
                     double const dz               = a.z - b.z;
-                    condState.inside              = (dx * dx + dy * dy + dz * dz) <= (spec.radius * spec.radius);
+                    condState.inside              = ((dx * dx) + (dy * dy) + (dz * dz)) <= (spec.radius * spec.radius);
                     condState.lastSubjectCoords   = a;
                     condState.lastTargetCoords    = b;
                     condState.distanceInitialized = true;
@@ -906,9 +908,9 @@ namespace FIFE
                     return false;
                 }
                 if (spec.timerRepeat && spec.intervalMs > 0) {
-                    do {
+                    while (condState.nextDue <= now) { // skip missed intervals
                         condState.nextDue += spec.intervalMs;
-                    } while (condState.nextDue <= now); // skip missed intervals
+                    }
                 } else {
                     condState.timerConsumed = true;
                 }
@@ -950,8 +952,7 @@ namespace FIFE
 
         TriggerEventRecord const * first = nullptr;
         TriggerConditionType reason      = specs.front().type;
-        for (std::size_t i = 0; i < specs.size(); ++i) {
-            auto const & spec = specs.at(i);
+        for (auto const & spec : specs) {
             if (!isEventCondition(spec.type)) {
                 continue;
             }

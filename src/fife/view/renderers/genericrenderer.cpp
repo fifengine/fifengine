@@ -195,9 +195,8 @@ namespace FIFE
         }
     }
 
-    GenericRendererImageInfo::GenericRendererImageInfo(
-        RendererNode const & anchor, ImagePtr const & image, bool zoomed) :
-        GenericRendererElementInfo(), m_anchor(anchor), m_image(image), m_zoomed(zoomed)
+    GenericRendererImageInfo::GenericRendererImageInfo(RendererNode const & anchor, ImagePtr image, bool zoomed) :
+        GenericRendererElementInfo(), m_anchor(anchor), m_image(std::move(image)), m_zoomed(zoomed)
     {
     }
 
@@ -232,10 +231,10 @@ namespace FIFE
     }
 
     GenericRendererAnimationInfo::GenericRendererAnimationInfo(
-        RendererNode const & anchor, AnimationPtr const & animation, bool zoomed) :
+        RendererNode const & anchor, AnimationPtr animation, bool zoomed) :
         GenericRendererElementInfo(),
         m_anchor(anchor),
-        m_animation(animation),
+        m_animation(std::move(animation)),
         m_start_time(TimeManager::instance()->now64()),
         m_time_scale(1.0),
         m_zoomed(zoomed)
@@ -317,10 +316,10 @@ namespace FIFE
     }
 
     GenericRendererResizeInfo::GenericRendererResizeInfo(
-        RendererNode const & anchor, ImagePtr const & image, int32_t width, int32_t height, bool zoomed) :
+        RendererNode const & anchor, ImagePtr image, int32_t width, int32_t height, bool zoomed) :
         GenericRendererElementInfo(),
         m_anchor(anchor),
-        m_image(image),
+        m_image(std::move(image)),
         m_width(width),
         m_height(height),
         m_zoomed(zoomed)

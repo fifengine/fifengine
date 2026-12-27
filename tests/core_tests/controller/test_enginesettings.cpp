@@ -24,7 +24,7 @@ namespace
         if (SDL_GetNumVideoDrivers() > 0) {
             return SDL_GetVideoDriver(0);
         }
-        return std::string();
+        return {};
     }
 
     bool sdlProvidesDriver(char const * name)
@@ -68,7 +68,7 @@ TEST_CASE("EngineSettings setVideoDriver canonicalizes case-insensitive matches"
     std::string const valid = getFirstAvailableVideoDriver();
     if (!valid.empty()) {
         std::string upper = valid;
-        std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char c) {
+        std::ranges::transform(upper, upper.begin(), [](unsigned char c) {
             return static_cast<char>(std::toupper(c));
         });
         settings.setVideoDriver(upper);

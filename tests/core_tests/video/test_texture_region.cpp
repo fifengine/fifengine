@@ -29,10 +29,10 @@ TEST_CASE("TextureRegion UVs match GLCore sprites", "[particle][atlas]")
 
     auto const expected = FIFE::glcoreAtlasTexCoords(rect, 64, 64, true);
     auto const region   = FIFE::makeTextureRegion(sub);
-    CHECK(region.u0 == expected[0]);
-    CHECK(region.v0 == expected[1]);
-    CHECK(region.u1 == expected[2]);
-    CHECK(region.v1 == expected[3]);
+    CHECK(region.u0 == expected.at(0));
+    CHECK(region.v0 == expected.at(1));
+    CHECK(region.u1 == expected.at(2));
+    CHECK(region.v1 == expected.at(3));
 
     // Pin the half-pixel inset and the parent (not sub-image) divisor with
     // literal values; comparing two atlasTexCoords calls alone cannot catch

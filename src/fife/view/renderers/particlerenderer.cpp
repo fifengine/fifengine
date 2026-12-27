@@ -6,6 +6,7 @@
 
 // Standard C++ library includes
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 
@@ -81,18 +82,18 @@ namespace FIFE
                     if (!region.image) {
                         continue;
                     }
-                    GLCoreImage* const atlas = dynamic_cast<GLCoreImage*>(region.image.get());
+                    GLCoreImage const * const atlas = dynamic_cast<GLCoreImage*>(region.image.get());
                     if (atlas != nullptr && atlas->texture() != 0U) {
                         float const glSize   = std::max(0.0F, particle.size);
                         float const halfSize = glSize / 2.0F;
-                        float const uv[]     = {region.u0, region.v0, region.u1, region.v1};
+                        std::array<float, 4> const uv{region.u0, region.v0, region.u1, region.v1};
                         glbackend->addParticleQuad(
                             atlas->texture(),
                             static_cast<float>(screen.x) - halfSize,
                             static_cast<float>(screen.y) - halfSize,
                             glSize,
-                            uv,
-                            particle.rgba,
+                            uv.data(),
+                            static_cast<uint8_t const *>(particle.rgba),
                             0U);
                         continue;
                     }

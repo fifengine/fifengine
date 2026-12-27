@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <string>
 
 #include "util/base/exception.h"
@@ -19,12 +20,12 @@ TEST_CASE("Built-in programs obey the four-dialect matrix", "[modern-gl][shaders
     CHECK(FIFE::preambleFor(FIFE::ShaderDialect::ESSL_310).starts_with("#version 310 es"));
     CHECK(FIFE::preambleFor(FIFE::ShaderDialect::ESSL_310).find("precision ") != std::string::npos);
 
-    constexpr FIFE::ShaderDialect all[] = {
+    constexpr std::array<FIFE::ShaderDialect, 4> all{
         FIFE::ShaderDialect::GLSL_330,
         FIFE::ShaderDialect::GLSL_430,
         FIFE::ShaderDialect::ESSL_100,
         FIFE::ShaderDialect::ESSL_310};
-    constexpr FIFE::BuiltinProgram old[] = {
+    constexpr std::array<FIFE::BuiltinProgram, 4> old{
         FIFE::BuiltinProgram::Sprite,
         FIFE::BuiltinProgram::Primitive,
         FIFE::BuiltinProgram::Overlay,

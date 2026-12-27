@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <span>
 
 #include "fixture.h"
 #include "video/atlas_tile.h"
@@ -15,21 +16,25 @@ TEST_CASE("Padded atlas tiles extrude edge colours into the gutter", "[atlas][ti
     TestFixture const _init;
     SDL_Surface* source = SDL_CreateSurface(2, 2, SDL_PIXELFORMAT_RGBA32);
     REQUIRE(source != nullptr);
-    auto* src = static_cast<uint32_t*>(source->pixels);
-    src[0]    = 0xFF0000FFU; // red, opaque in RGBA32 byte order
-    src[1]    = 0xFF0000FFU;
-    src[2]    = 0xFF0000FFU;
-    src[3]    = 0xFF0000FFU;
+    auto src = std::span<uint32_t>(
+        static_cast<uint32_t*>(source->pixels), static_cast<size_t>(source->w) * static_cast<size_t>(source->h));
+    src[0] = 0xFF0000FFU; // red, opaque in RGBA32 byte order
+    src[1] = 0xFF0000FFU;
+    src[2] = 0xFF0000FFU;
+    src[3] = 0xFF0000FFU;
 
     SDL_Surface* tile = FIFE::buildPaddedAtlasTile(source, 4);
     REQUIRE(tile != nullptr);
     CHECK(tile->w == 10);
     CHECK(tile->h == 10);
 
-    auto const * px = static_cast<uint32_t const *>(tile->pixels);
-    CHECK(px[0] == src[0]);                       // top-left gutter
-    CHECK(px[4 * tile->pitch / 4 + 4] == src[0]); // content origin
-    CHECK(px[9 * tile->pitch / 4 + 9] == src[0]); // bottom-right gutter
+    auto const px = std::span<uint32_t const>(
+        static_cast<uint32_t const *>(tile->pixels),
+        static_cast<size_t>(tile->pitch / 4) * static_cast<size_t>(tile->h));
+    auto const stride = static_cast<size_t>(tile->pitch / 4);
+    CHECK(px[0] == src[0]);                  // top-left gutter
+    CHECK(px[(4U * stride) + 4U] == src[0]); // content origin
+    CHECK(px[(9U * stride) + 9U] == src[0]); // bottom-right gutter
 
     SDL_DestroySurface(tile);
     SDL_DestroySurface(source);

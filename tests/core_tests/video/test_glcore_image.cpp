@@ -3,6 +3,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
+
 #include "glcore_test_env.h"
 #include "util/base/exception.h"
 // renderbackendgl.h pulls in GLEW, which must be the only GL loader in a
@@ -20,7 +22,8 @@ namespace
     class CountingGLCore : public FIFE::RenderBackendGL
     {
         public:
-            CountingGLCore() : FIFE::RenderBackendGL({0, 0, 0, 255}, glcore_test::testContextConfig(), "COUNTING")
+            CountingGLCore() :
+                FIFE::RenderBackendGL({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "COUNTING")
             {
             }
             int addCalls   = 0;
@@ -43,14 +46,14 @@ namespace
 TEST_CASE("Atlas texel correction matches the legacy half-pixel rule", "[glcore][image]")
 {
     auto corrected = FIFE::glcoreAtlasTexCoords(FIFE::Rect(2, 3, 4, 5), 16, 16, true);
-    CHECK(corrected[0] == Catch::Approx(2.5F / 16));
-    CHECK(corrected[1] == Catch::Approx(3.5F / 16));
-    CHECK(corrected[2] == Catch::Approx(5.5F / 16));
-    CHECK(corrected[3] == Catch::Approx(7.5F / 16));
+    CHECK(corrected.at(0) == Catch::Approx(2.5F / 16));
+    CHECK(corrected.at(1) == Catch::Approx(3.5F / 16));
+    CHECK(corrected.at(2) == Catch::Approx(5.5F / 16));
+    CHECK(corrected.at(3) == Catch::Approx(7.5F / 16));
 
     auto raw = FIFE::glcoreAtlasTexCoords(FIFE::Rect(2, 3, 4, 5), 16, 16, false);
-    CHECK(raw[2] == Catch::Approx(6.0F / 16));
-    CHECK(raw[3] == Catch::Approx(8.0F / 16));
+    CHECK(raw.at(2) == Catch::Approx(6.0F / 16));
+    CHECK(raw.at(3) == Catch::Approx(8.0F / 16));
 }
 
 TEST_CASE("Image::render batches through the GLCore backend", "[glcore][image]")
@@ -70,8 +73,8 @@ TEST_CASE("Image::render batches through the GLCore backend", "[glcore][image]")
         SKIP("OpenGL context not available in this environment");
     }
 
-    unsigned char data[16]{255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
-    FIFE::GLCoreImage image(data, 2, 2);
+    std::array<unsigned char, 16> data{255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+    FIFE::GLCoreImage image(data.data(), 2, 2);
     REQUIRE(image.texture() != 0);
 
     for (int i = 0; i < 5; ++i) {

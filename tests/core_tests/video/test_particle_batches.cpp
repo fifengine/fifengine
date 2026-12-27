@@ -3,10 +3,12 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "glcore_test_env.h"
@@ -59,11 +61,11 @@ namespace
 
                 // Core profiles reject binding an unused texture name, so
                 // create two complete 1x1 textures as batch targets.
-                uint8_t const white[4] = {255, 255, 255, 255};
+                std::array<uint8_t, 4> const white{255, 255, 255, 255};
                 for (uint32_t* texture : {&textureA, &textureB}) {
                     glGenTextures(1, texture);
                     glBindTexture(GL_TEXTURE_2D, *texture);
-                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white.data());
                     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
                     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
                 }
@@ -83,7 +85,7 @@ namespace
     {
         // Intentionally leaked: at process exit other cases may have
         // uncurrented the context, and deleting GL objects then crashes Mesa.
-        static BatchContext* instance = new BatchContext();
+        static BatchContext* instance = std::make_unique<BatchContext>().release();
         return *instance;
     }
 
@@ -154,7 +156,7 @@ TEST_CASE("Two particle batches issue two draw calls", "[modern-gl][particle][op
 TEST_CASE("Particle instance records map four vertices to twelve floats", "[modern-gl][particle][opengl]")
 {
     // Pure CPU mapping: no GL context is needed for this case.
-    float const quad[32] = {
+    std::array<float, 32> const quad{
         // top-left
         10.0F,
         20.0F,
@@ -194,7 +196,7 @@ TEST_CASE("Particle instance records map four vertices to twelve floats", "[mode
     };
 
     std::vector<float> instances;
-    FIFE::glcore_draw::glcoreBuildParticleInstances(quad, 1U, instances);
+    FIFE::glcore_draw::glcoreBuildParticleInstances(quad.data(), 1U, instances);
 
     std::vector<float> const expected{
         10.0F,
@@ -267,13 +269,13 @@ TEST_CASE("Particle batches survive a recreated GL context", "[modern-gl][partic
         recreated.applyAttributes();
         REQUIRE(recreated.create(replacement.getSDLWindow()));
         recreated.makeCurrent(replacement.getSDLWindow());
-        FIFE::ShaderLoader loader(FIFE::GLProfile::Core33);
+        FIFE::ShaderLoader const loader(FIFE::GLProfile::Core33);
 
-        uint32_t texture       = 0;
-        uint8_t const white[4] = {255, 255, 255, 255};
+        uint32_t texture = 0;
+        std::array<uint8_t, 4> const white{255, 255, 255, 255};
         glGenTextures(1, &texture);
         glBindTexture(GL_TEXTURE_2D, texture);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white.data());
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
@@ -306,7 +308,7 @@ TEST_CASE("Particle batches survive a recreated GL context", "[modern-gl][partic
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
         GLint iboBytes = 0;
         glGetBufferParameteriv(GL_ELEMENT_ARRAY_BUFFER, GL_BUFFER_SIZE, &iboBytes);
-        CHECK(iboBytes == static_cast<GLint>(6U * 16383U * sizeof(uint16_t)));
+        CHECK(std::cmp_equal(iboBytes, static_cast<std::size_t>(6U) * 16383U * sizeof(uint16_t)));
     }
 
     // The shared fixture context is still alive; leave it current for others.

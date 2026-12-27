@@ -4,9 +4,11 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <span>
 #include <vector>
 
 #include "glcore_test_env.h"
@@ -26,7 +28,7 @@ TEST_CASE("GLCore copySubimage copies pixels and regenerates once per batch", "[
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "atlas");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "atlas");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -37,42 +39,42 @@ TEST_CASE("GLCore copySubimage copies pixels and regenerates once per batch", "[
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
     backend.setMipmappingEnabled(true);
 
-    FIFE::GLCoreImage page(std::vector<uint8_t>(64 * 64 * 4, 0).data(), 64, 64);
+    FIFE::GLCoreImage page(std::vector<uint8_t>(static_cast<std::size_t>(64) * 64 * 4, 0).data(), 64, 64);
     page.setMipmapLevelCap(std::numeric_limits<uint32_t>::max());
     page.invalidate(); // re-upload with the cap applied
     auto const afterUpload = page.mipmapGenerationCount();
 
-    uint8_t red[2 * 2 * 4];
-    std::fill(std::begin(red), std::end(red), uint8_t{0});
+    std::array<uint8_t, static_cast<std::size_t>(2) * 2 * 4> red{};
+    std::ranges::fill(red, uint8_t{0});
     for (size_t i = 0; i < 4; ++i) {
-        red[i * 4 + 0] = 255;
-        red[i * 4 + 3] = 255;
+        red.at((i * 4) + 0) = 255;
+        red.at((i * 4) + 3) = 255;
     }
 
     // DummyImage's copy constructor would share the raw SDL_Surface and
     // double-free it. Construct a fresh image from the pixel buffer per copy.
-    page.copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red, 2, 2));
-    page.copySubimage(8, 4, std::make_shared<FIFE::DummyImage>(red, 2, 2));
-    page.copySubimage(12, 4, std::make_shared<FIFE::DummyImage>(red, 2, 2));
+    page.copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red.data(), 2, 2));
+    page.copySubimage(8, 4, std::make_shared<FIFE::DummyImage>(red.data(), 2, 2));
+    page.copySubimage(12, 4, std::make_shared<FIFE::DummyImage>(red.data(), 2, 2));
     CHECK(page.mipmapGenerationCount() == afterUpload);
 
     page.forceLoadInternal();
     CHECK(page.mipmapGenerationCount() == afterUpload + 1);
 
-    page.copySubimage(16, 4, std::make_shared<FIFE::DummyImage>(red, 2, 2));
+    page.copySubimage(16, 4, std::make_shared<FIFE::DummyImage>(red.data(), 2, 2));
     CHECK(page.mipmapGenerationCount() == afterUpload + 1);
     page.forceLoadInternal();
     CHECK(page.mipmapGenerationCount() == afterUpload + 2);
 
 #if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
     glBindTexture(GL_TEXTURE_2D, page.texture());
-    std::vector<uint8_t> read(64 * 64 * 4, 0);
+    std::vector<uint8_t> read(static_cast<std::size_t>(64) * 64 * 4, 0);
     glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read.data());
     auto const at = [&](uint32_t x, uint32_t y) {
-        return &read[(y * 64 + x) * 4];
+        return std::span<uint8_t>(read).subspan(((static_cast<std::size_t>(y) * 64) + x) * 4, 4);
     };
-    CHECK(at(4, 4)[0] == 255);
-    CHECK(at(4, 4)[3] == 255);
+    CHECK(at(4, 4).subspan(0, 1).front() == 255);
+    CHECK(at(4, 4).subspan(3, 1).front() == 255);
 #endif
 }
 
@@ -84,7 +86,7 @@ TEST_CASE("GLCore copySubimage does not regenerate when mipmapping is off", "[gl
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "atlas");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "atlas");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -95,10 +97,10 @@ TEST_CASE("GLCore copySubimage does not regenerate when mipmapping is off", "[gl
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
     backend.setMipmappingEnabled(false);
 
-    FIFE::GLCoreImage page(std::vector<uint8_t>(64 * 64 * 4, 0).data(), 64, 64);
+    FIFE::GLCoreImage page(std::vector<uint8_t>(static_cast<std::size_t>(64) * 64 * 4, 0).data(), 64, 64);
     auto const before = page.mipmapGenerationCount();
-    uint8_t red[4]{255, 0, 0, 255};
-    page.copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red, 1, 1));
+    std::array<uint8_t, 4> red{255, 0, 0, 255};
+    page.copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red.data(), 1, 1));
     page.forceLoadInternal();
     CHECK(page.mipmapGenerationCount() == before);
 }
@@ -111,7 +113,7 @@ TEST_CASE("GLCore shared atlas registration keeps regeneration deferred", "[glco
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "atlas");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "atlas");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -122,15 +124,16 @@ TEST_CASE("GLCore shared atlas registration keeps regeneration deferred", "[glco
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
     backend.setMipmappingEnabled(true);
 
-    auto page = std::make_shared<FIFE::GLCoreImage>(std::vector<uint8_t>(64 * 64 * 4, 0).data(), 64, 64);
+    auto page = std::make_shared<FIFE::GLCoreImage>(
+        std::vector<uint8_t>(static_cast<std::size_t>(64) * 64 * 4, 0).data(), 64, 64);
     page->setMipmapLevelCap(2);
     page->invalidate();
     page->setState(FIFE::IResource::RES_LOADED); // ImageManager pages are loaded; avoids load() in useSharedImage()
     auto const afterUpload = page->mipmapGenerationCount();
 
-    uint8_t red[4]{255, 0, 0, 255};
-    page->copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red, 1, 1));
-    page->copySubimage(8, 4, std::make_shared<FIFE::DummyImage>(red, 1, 1));
+    std::array<uint8_t, 4> red{255, 0, 0, 255};
+    page->copySubimage(4, 4, std::make_shared<FIFE::DummyImage>(red.data(), 1, 1));
+    page->copySubimage(8, 4, std::make_shared<FIFE::DummyImage>(red.data(), 1, 1));
 
     FIFE::GLCoreImage glyph; // no loader, no texture
     glyph.useSharedImage(page, FIFE::Rect(4, 4, 1, 1));
@@ -151,7 +154,7 @@ TEST_CASE("GLCore atlas page stores padded tiles with a gutter mip cap", "[glcor
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "atlas");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "atlas");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -162,17 +165,18 @@ TEST_CASE("GLCore atlas page stores padded tiles with a gutter mip cap", "[glcor
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
     backend.setMipmappingEnabled(true);
 
-    FIFE::GLCoreImage page(std::vector<uint8_t>(64 * 64 * 4, 0).data(), 64, 64);
+    FIFE::GLCoreImage page(std::vector<uint8_t>(static_cast<std::size_t>(64) * 64 * 4, 0).data(), 64, 64);
     page.setMipmapLevelCap(2);
     page.invalidate();
 
     SDL_Surface* source = SDL_CreateSurface(2, 2, SDL_PIXELFORMAT_RGBA32);
     REQUIRE(source != nullptr);
-    auto* src = static_cast<uint32_t*>(source->pixels);
-    src[0]    = 0xFF0000FFU;
-    src[1]    = 0xFF0000FFU;
-    src[2]    = 0xFF0000FFU;
-    src[3]    = 0xFF0000FFU;
+    auto src = std::span<uint32_t>(
+        static_cast<uint32_t*>(source->pixels), static_cast<size_t>(source->w) * static_cast<size_t>(source->h));
+    src[0] = 0xFF0000FFU;
+    src[1] = 0xFF0000FFU;
+    src[2] = 0xFF0000FFU;
+    src[3] = 0xFF0000FFU;
 
     SDL_Surface* tile = FIFE::buildPaddedAtlasTile(source, 4);
     SDL_DestroySurface(source);
@@ -184,15 +188,15 @@ TEST_CASE("GLCore atlas page stores padded tiles with a gutter mip cap", "[glcor
 
 #if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
     glBindTexture(GL_TEXTURE_2D, page.texture());
-    std::vector<uint8_t> read(64 * 64 * 4, 0);
+    std::vector<uint8_t> read(static_cast<std::size_t>(64) * 64 * 4, 0);
     glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read.data());
     auto const at = [&](uint32_t x, uint32_t y) {
-        return &read[(y * 64 + x) * 4];
+        return std::span<uint8_t>(read).subspan(((static_cast<std::size_t>(y) * 64) + x) * 4, 4);
     };
-    CHECK(at(4, 4)[0] == 255); // content origin
-    CHECK(at(4, 4)[3] == 255);
-    CHECK(at(0, 0)[0] == 255); // gutter
-    CHECK(at(0, 0)[3] == 255);
-    CHECK(at(63, 63)[3] == 0); // untouched page area
+    CHECK(at(4, 4).subspan(0, 1).front() == 255); // content origin
+    CHECK(at(4, 4).subspan(3, 1).front() == 255);
+    CHECK(at(0, 0).subspan(0, 1).front() == 255); // gutter
+    CHECK(at(0, 0).subspan(3, 1).front() == 255);
+    CHECK(at(63, 63).subspan(3, 1).front() == 0); // untouched page area
 #endif
 }

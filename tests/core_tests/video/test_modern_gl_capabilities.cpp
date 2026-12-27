@@ -44,8 +44,8 @@ TEST_CASE("Core level clamping is a profile capability", "[modern-gl][capabiliti
     CHECK(FIFE::capabilitiesFor(FIFE::GLProfile::ES31).textureMaxLevel);
     CHECK_FALSE(FIFE::capabilitiesFor(FIFE::GLProfile::ES2).textureMaxLevel);
 
-    FIFE::GLContext es2(FIFE::makeES2Config());
+    FIFE::GLContext const es2(FIFE::makeES2Config());
     CHECK_FALSE(es2.hasTextureMaxLevel());
-    FIFE::GLContext core(FIFE::makeCore33Config());
+    FIFE::GLContext const core(FIFE::makeCore33Config());
     CHECK(core.hasTextureMaxLevel());
 }

@@ -121,7 +121,7 @@ namespace FIFE
             throw NotSupported("Could not find a matching display!");
         }
         std::span<SDL_DisplayID> const displaysView(displays, static_cast<size_t>(count));
-        SDL_DisplayID const displayId = displaysView[display];
+        SDL_DisplayID const displayId = displaysView.subspan(static_cast<size_t>(display), 1).front();
         SDL_free(displays);
         return displayId;
     }
@@ -206,7 +206,7 @@ namespace FIFE
         modes.reserve(static_cast<size_t>(modeCount));
         std::span<SDL_DisplayMode*> const sdlModeView(sdlModes, static_cast<size_t>(modeCount));
         for (int i = 0; i < modeCount; ++i) {
-            SDL_DisplayMode const * sdlMode = sdlModeView[static_cast<size_t>(i)];
+            SDL_DisplayMode const * sdlMode = sdlModeView.subspan(static_cast<size_t>(i), 1).front();
             if (sdlMode == nullptr) {
                 continue;
             }

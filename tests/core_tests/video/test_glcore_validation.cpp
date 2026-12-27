@@ -30,7 +30,7 @@ TEST_CASE("Representative primitives are self-consistent on GLCore", "[glcore][v
     } catch (FIFE::SDLException const &) {
         SKIP("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGLCore backend({0, 0, 0, 255});
+    FIFE::RenderBackendGLCore backend({.r = 0, .g = 0, .b = 0, .a = 255});
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -55,7 +55,7 @@ TEST_CASE("Representative primitives are self-consistent on GLCore", "[glcore][v
     auto const first  = draw();
     auto const second = draw();
     CHECK(first == second);
-    CHECK(std::any_of(first.begin(), first.end(), [](unsigned char c) {
+    CHECK(std::ranges::any_of(first, [](unsigned char c) {
         return c != 0;
     }));
 }

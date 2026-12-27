@@ -297,7 +297,7 @@ out vec4 glcore_FragColor;
             ProgramSource const source = sourceFor(static_cast<GLCoreProgram>(i));
             std::string const vs       = std::string(preamble) + source.vs;
             std::string const fs       = std::string(preamble) + source.fs;
-            m_programs[i]              = std::make_unique<GLCoreShader>(profile, vs.c_str(), fs.c_str());
+            m_programs.at(i)           = std::make_unique<GLCoreShader>(profile, vs.c_str(), fs.c_str());
         }
     }
 
@@ -305,7 +305,7 @@ out vec4 glcore_FragColor;
 
     GLCoreShader const & ShaderLoader::get(GLCoreProgram program) const
     {
-        auto const & shader = m_programs[static_cast<size_t>(program)];
+        auto const & shader = m_programs.at(static_cast<size_t>(program));
         if (!shader) {
             throw std::runtime_error("GLCore shader program is null");
         }

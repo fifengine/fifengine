@@ -10,7 +10,7 @@
 
 TEST_CASE("ActionAudio starts with emitter defaults", "[core][audio][actionaudio]")
 {
-    FIFE::ActionAudio audio;
+    FIFE::ActionAudio const audio;
     CHECK(audio.getSoundFileName().empty());
     CHECK(audio.getGroupName().empty());
     CHECK(audio.getGain() == Catch::Approx(1.0F));

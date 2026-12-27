@@ -718,7 +718,7 @@ namespace FIFE
             std::set<std::string> const nestedDirectories = m_vfs->listDirectories(importDirectoryString);
             for (iter = nestedDirectories.begin(); iter != nestedDirectories.end(); ++iter) {
                 // do not attempt to load anything from a .svn directory
-                if ((*iter).find(".svn") == std::string::npos) {
+                if (!iter->contains(".svn")) {
                     loadImportDirectory(importDirectoryString + "/" + *iter);
                 }
             }

@@ -32,7 +32,7 @@ TEST_CASE("GLCore upload applies filtering and mipmapping", "[glcore][texture][u
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -43,7 +43,7 @@ TEST_CASE("GLCore upload applies filtering and mipmapping", "[glcore][texture][u
 
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
     backend.setMipmappingEnabled(true);
-    std::vector<uint8_t> pixels(64 * 64 * 4, 255);
+    std::vector<uint8_t> pixels(static_cast<std::size_t>(64) * 64 * 4, 255);
     FIFE::GLCoreImage image(pixels.data(), 64, 64);
     image.forceLoadInternal();
 
@@ -67,7 +67,7 @@ TEST_CASE("GLCore upload uses nearest mipmap nearest for pixel art", "[glcore][t
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -78,7 +78,7 @@ TEST_CASE("GLCore upload uses nearest mipmap nearest for pixel art", "[glcore][t
 
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_NONE);
     backend.setMipmappingEnabled(true);
-    std::vector<uint8_t> pixels(64 * 64 * 4, 255);
+    std::vector<uint8_t> pixels(static_cast<std::size_t>(64) * 64 * 4, 255);
     FIFE::GLCoreImage image(pixels.data(), 64, 64);
     image.forceLoadInternal();
 
@@ -95,7 +95,7 @@ TEST_CASE("GLCore updateTexture reapplies filtering and regenerates mipmaps", "[
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -106,7 +106,7 @@ TEST_CASE("GLCore updateTexture reapplies filtering and regenerates mipmaps", "[
 
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_NONE);
     backend.setMipmappingEnabled(true);
-    std::vector<uint8_t> pixels(8 * 8 * 4, 255);
+    std::vector<uint8_t> pixels(static_cast<std::size_t>(8) * 8 * 4, 255);
     FIFE::GLCoreImage image(pixels.data(), 8, 8);
     image.forceLoadInternal();
     uint32_t const generations = image.mipmapGenerationCount();
@@ -115,7 +115,7 @@ TEST_CASE("GLCore updateTexture reapplies filtering and regenerates mipmaps", "[
     // Same dimensions keep the texture object, so the policy must be
     // reapplied explicitly and the chain regenerated after the upload.
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
-    std::vector<uint8_t> updated(8 * 8 * 4, 128);
+    std::vector<uint8_t> updated(static_cast<std::size_t>(8) * 8 * 4, 128);
     image.updateTexture(updated.data(), 8, 8);
 
     glBindTexture(GL_TEXTURE_2D, image.texture());
@@ -132,7 +132,7 @@ TEST_CASE("GLCore upload honors an explicit level cap", "[glcore][texture][uploa
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -143,7 +143,7 @@ TEST_CASE("GLCore upload honors an explicit level cap", "[glcore][texture][uploa
 
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
     backend.setMipmappingEnabled(true);
-    std::vector<uint8_t> pixels(64 * 64 * 4, 255);
+    std::vector<uint8_t> pixels(static_cast<std::size_t>(64) * 64 * 4, 255);
     FIFE::GLCoreImage image(pixels.data(), 64, 64);
     image.setMipmapLevelCap(2);
     image.invalidate(); // the constructor already uploaded with the default cap
@@ -166,7 +166,7 @@ TEST_CASE("GLCore dilation is gated by filtering and mipmapping", "[glcore][text
     } catch (FIFE::SDLException const &) {
         glcore_test::skipOrFail("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGL backend({0, 0, 0, 255}, glcore_test::testContextConfig(), "upload");
+    FIFE::RenderBackendGL backend({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "upload");
     backend.init("");
     backend.setWindowObject(&window);
     try {

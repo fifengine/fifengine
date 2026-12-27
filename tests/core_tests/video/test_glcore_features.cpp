@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -21,7 +22,7 @@ TEST_CASE("Tier A state, GUI geometry, scaling, targets and capture are implemen
     } catch (FIFE::SDLException const &) {
         SKIP("OpenGL not available in this environment");
     }
-    FIFE::RenderBackendGLCore backend({0, 0, 0, 255});
+    FIFE::RenderBackendGLCore backend({.r = 0, .g = 0, .b = 0, .a = 255});
     backend.init("");
     backend.setWindowObject(&window);
     try {
@@ -50,9 +51,9 @@ TEST_CASE("Tier A state, GUI geometry, scaling, targets and capture are implemen
 
     // renderGuiGeometry emits indexed GUI triangles.
     std::vector<FIFE::GuiVertex> vertices(3);
-    vertices[0].position = FIFE::DoublePoint(10.0, 10.0);
-    vertices[1].position = FIFE::DoublePoint(40.0, 10.0);
-    vertices[2].position = FIFE::DoublePoint(10.0, 40.0);
+    vertices.at(0).position = FIFE::DoublePoint(10.0, 10.0);
+    vertices.at(1).position = FIFE::DoublePoint(40.0, 10.0);
+    vertices.at(2).position = FIFE::DoublePoint(10.0, 40.0);
     for (auto& v : vertices) {
         v.color.set(255, 0, 0, 255);
     }
@@ -66,7 +67,7 @@ TEST_CASE("Tier A state, GUI geometry, scaling, targets and capture are implemen
     std::vector<unsigned char> frame(static_cast<size_t>(w * h * 4));
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
     for (size_t i = 0; i + 3 < frame.size(); i += 4) {
-        if (frame[i] == 255 && frame[i + 3] == 255) {
+        if (frame.at(i) == 255 && frame.at(i + 3) == 255) {
             redFound = true;
             break;
         }
@@ -74,11 +75,12 @@ TEST_CASE("Tier A state, GUI geometry, scaling, targets and capture are implemen
     CHECK(redFound);
 
     // setScalingMode recomputes the projection.
-    float const * before = backend.debugProjection();
-    float const before0  = before[0];
+    auto const before   = std::span<float const, 16>(backend.debugProjection(), 16);
+    float const before0 = before[0];
     backend.setScalingMode(FIFE::ScalingMode::Integer);
-    CHECK(backend.debugProjection()[0] != 0.0F);
-    CHECK(backend.debugProjection()[0] == before0);
+    auto const after = std::span<float const, 16>(backend.debugProjection(), 16);
+    CHECK(after[0] != 0.0F);
+    CHECK(after[0] == before0);
 
     // captureScreen writes a PNG.
     std::filesystem::path const path = "glcore-capture-test.png";

@@ -5,6 +5,7 @@
 #include "gui_image.h"
 
 // Standard C++ library includes
+#include <utility>
 
 // 3rd party library includes
 
@@ -26,7 +27,7 @@ namespace FIFE
 
     GuiImage::GuiImage() = default;
 
-    GuiImage::GuiImage(ImagePtr const & img) : m_imgPtr(img)
+    GuiImage::GuiImage(ImagePtr img) : m_imgPtr(std::move(img))
     {
     }
 

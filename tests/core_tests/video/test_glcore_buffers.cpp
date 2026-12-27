@@ -3,6 +3,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
+
 #include "glcore_test_env.h"
 #include "util/base/exception.h"
 #include "video/glcore/buffer.h"
@@ -36,15 +38,15 @@ TEST_CASE("Indexed quad renders with the shared index buffer in core profile", "
     }
 
     glViewport(0, 0, 64, 64);
-    FIFE::ShaderLoader loader(FIFE::GLProfile::Core33);
+    FIFE::ShaderLoader const loader(FIFE::GLProfile::Core33);
     FIFE::GLCoreShader const & shader = loader.get(FIFE::GLCoreProgram::Sprite);
     shader.bind();
 
-    float const projection[16] = {
+    std::array<float, 16> const projection{
         1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
-    glUniformMatrix4fv(shader.uniform("uProjection"), 1, GL_FALSE, projection);
-    float const white[4] = {1.0F, 1.0F, 1.0F, 1.0F};
-    glUniform4fv(shader.uniform("uColor"), 1, white);
+    glUniformMatrix4fv(shader.uniform("uProjection"), 1, GL_FALSE, projection.data());
+    std::array<float, 4> const white{1.0F, 1.0F, 1.0F, 1.0F};
+    glUniform4fv(shader.uniform("uColor"), 1, white.data());
     glUniform1f(shader.uniform("uAlphaTest"), 0.0F);
     glUniform1i(shader.uniform("uTexture0"), 0);
 
@@ -52,20 +54,21 @@ TEST_CASE("Indexed quad renders with the shared index buffer in core profile", "
     glGenTextures(1, &texture);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
-    unsigned char const pixels[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    std::array<unsigned char, 16> const pixels{
+        255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
     // x, y, u, v, r, g, b, a
-    float const vertices[] = {-0.5F, -0.5F, 0.0F,  0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.5F, -0.5F, 1.0F,
-                              0.0F,  1.0F,  1.0F,  1.0F, 1.0F, 0.5F, 0.5F, 1.0F, 1.0F, 1.0F,  1.0F,
-                              1.0F,  1.0F,  -0.5F, 0.5F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};
-    FIFE::GLCoreBuffer vbo(FIFE::GLCoreBuffer::Kind::Array, GL_STATIC_DRAW);
-    vbo.upload(vertices, sizeof(vertices));
+    std::array<float, 32> const vertices{-0.5F, -0.5F, 0.0F,  0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.5F, -0.5F, 1.0F,
+                                         0.0F,  1.0F,  1.0F,  1.0F, 1.0F, 0.5F, 0.5F, 1.0F, 1.0F, 1.0F,  1.0F,
+                                         1.0F,  1.0F,  -0.5F, 0.5F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};
+    FIFE::GLCoreBuffer const vbo(FIFE::GLCoreBuffer::Kind::Array, GL_STATIC_DRAW);
+    vbo.upload(vertices.data(), vertices.size() * sizeof(float));
     vbo.bind();
 
-    FIFE::GLCoreVertexArray vao;
+    FIFE::GLCoreVertexArray const vao;
     vao.bindAttribute(0, 2, 8 * sizeof(float), 0);
     vao.bindAttribute(
         static_cast<uint32_t>(glGetAttribLocation(shader.program(), "aTexCoord")),
@@ -87,10 +90,10 @@ TEST_CASE("Indexed quad renders with the shared index buffer in core profile", "
     glClear(GL_COLOR_BUFFER_BIT);
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, nullptr);
 
-    unsigned char centre[4]{};
-    glReadPixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, centre);
-    CHECK(centre[0] == 255);
-    CHECK(centre[3] == 255);
+    std::array<unsigned char, 4> centre{};
+    glReadPixels(32, 32, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, centre.data());
+    CHECK(centre.at(0) == 255);
+    CHECK(centre.at(3) == 255);
 
     glDeleteTextures(1, &texture);
     FIFE::GLCoreVertexArray::unbind();

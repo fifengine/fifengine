@@ -71,7 +71,7 @@ namespace FIFE
         return m_pool.front().image.get();
     }
 
-    void TextRenderPool::addRenderedText(IFont const * font, std::string const & text, Image* image)
+    void TextRenderPool::addRenderedText(IFont const * font, std::string const & text, std::unique_ptr<Image> image)
     {
         // Construct an entry and add it.
         s_pool_entry centry;
@@ -80,7 +80,7 @@ namespace FIFE
         centry.row_spacing   = font->getRowSpacing();
         centry.text          = text;
         centry.color         = font->getColor();
-        centry.image         = std::unique_ptr<Image>(image);
+        centry.image         = std::move(image);
         centry.timestamp     = TimeManager::instance()->now64();
 
         s_pool_key const key = makeKey(font, text);

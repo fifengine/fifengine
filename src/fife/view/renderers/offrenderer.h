@@ -126,7 +126,7 @@ namespace FIFE
     {
         public:
             void render(RenderBackend* renderbackend) override;
-            OffRendererImageInfo(Point const & anchor, ImagePtr const & image);
+            OffRendererImageInfo(Point const & anchor, ImagePtr image);
             ~OffRendererImageInfo() override;
 
         private:
@@ -137,7 +137,7 @@ namespace FIFE
     {
         public:
             void render(RenderBackend* renderbackend) override;
-            OffRendererAnimationInfo(Point const & anchor, AnimationPtr const & animation);
+            OffRendererAnimationInfo(Point const & anchor, AnimationPtr animation);
             ~OffRendererAnimationInfo() override;
 
         private:
@@ -162,7 +162,7 @@ namespace FIFE
     {
         public:
             void render(RenderBackend* renderbackend) override;
-            OffRendererResizeInfo(Point const & anchor, ImagePtr const & image, int32_t width, int32_t height);
+            OffRendererResizeInfo(Point const & anchor, ImagePtr image, int32_t width, int32_t height);
             ~OffRendererResizeInfo() override;
 
         private:

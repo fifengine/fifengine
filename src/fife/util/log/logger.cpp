@@ -160,8 +160,8 @@ namespace FIFE
             std::cout << "Invalid module received in LogManager: " << static_cast<int32_t>(module) << ", aborting\n";
             abort();
         }
-        auto ind       = static_cast<size_t>(module);
-        m_modules[ind] = true;
+        auto ind          = static_cast<size_t>(module);
+        m_modules.at(ind) = true;
         if (moduleInfos.at(ind).parent != LM_CORE) {
             addVisibleModule(moduleInfos.at(ind).parent);
         }
@@ -173,7 +173,7 @@ namespace FIFE
             std::cout << "Invalid module received in LogManager: " << static_cast<int32_t>(module) << ", aborting\n";
             abort();
         }
-        m_modules[static_cast<size_t>(module)] = false;
+        m_modules.at(static_cast<size_t>(module)) = false;
     }
 
     void LogManager::clearVisibleModules()
@@ -211,7 +211,7 @@ namespace FIFE
             return false;
         }
         auto ind = static_cast<size_t>(module);
-        if (!m_modules[ind]) {
+        if (!m_modules.at(ind)) {
             return false;
         }
         if (moduleInfos.at(ind).parent != LM_CORE) {
@@ -241,7 +241,7 @@ namespace FIFE
         if (!isValidModule(module)) {
             return nullptr;
         }
-        return m_loggers[ind];
+        return m_loggers.at(ind);
     }
 #endif
 
@@ -332,7 +332,7 @@ namespace FIFE
                 spdlog::register_logger(module_logger);
             }
 
-            m_loggers[i] = module_logger.get();
+            m_loggers.at(i) = module_logger.get();
         }
     }
 #endif

@@ -134,7 +134,7 @@ namespace FIFE
             }
 
             std::string displayText = *saytext;
-            bool hasLineBreaks      = displayText.find('\n') != std::string::npos;
+            bool hasLineBreaks      = displayText.contains('\n');
             if (style.maxTextWidth > 0) {
                 displayText   = useFont->splitTextToWidth(*saytext, style.maxTextWidth);
                 hasLineBreaks = true;
@@ -401,18 +401,18 @@ namespace FIFE
         }
 
         auto const tail = detail::computeTailVertices(bubbleRect, tip, dir, style.tailSize);
-        if (tail[0] != tail[1] && tail[1] != tail[2]) {
+        if (tail.at(0) != tail.at(1) && tail.at(1) != tail.at(2)) {
             if (fillBody) {
-                rb->fillTriangle(tail[0], tail[1], tail[2], bg.getR(), bg.getG(), bg.getB(), bg.getAlpha());
+                rb->fillTriangle(tail.at(0), tail.at(1), tail.at(2), bg.getR(), bg.getG(), bg.getB(), bg.getAlpha());
                 ++primitives;
             }
 
             if (drawEdge && border.getAlpha() > 0) {
                 // drawTriangle fills on the OpenGL backend and only outlines on
                 // the SDL one, so the edges are stroked individually instead.
-                rb->drawLine(tail[0], tail[1], border.getR(), border.getG(), border.getB(), border.getAlpha());
-                rb->drawLine(tail[1], tail[2], border.getR(), border.getG(), border.getB(), border.getAlpha());
-                rb->drawLine(tail[2], tail[0], border.getR(), border.getG(), border.getB(), border.getAlpha());
+                rb->drawLine(tail.at(0), tail.at(1), border.getR(), border.getG(), border.getB(), border.getAlpha());
+                rb->drawLine(tail.at(1), tail.at(2), border.getR(), border.getG(), border.getB(), border.getAlpha());
+                rb->drawLine(tail.at(2), tail.at(0), border.getR(), border.getG(), border.getB(), border.getAlpha());
                 primitives += 3;
             }
         }

@@ -263,7 +263,7 @@ namespace FIFE
                 Map* map,
                 Instance* actor,
                 Instance* source,
-                TriggerActivation const & activation,
+                TriggerActivation activation,
                 std::uint64_t executionTime);
             ~TriggerEvent() = default;
 

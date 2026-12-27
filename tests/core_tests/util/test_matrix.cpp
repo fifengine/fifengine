@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
 // Standard C++ library includes
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -21,17 +22,17 @@ namespace
     }
 
     // Independent reference oracle for the adjugate and the determinant of a
-    // 4x4 matrix stored column-major (element [r][c] is m[4 * c + r], see
+    // 4x4 matrix stored column-major (element [r][c] is arr[4 * c + r], see
     // Matrix::operator[]).
-    double refElem(double const * m, int32_t r, int32_t c)
+    double refElem(std::array<double, 16> const & arr, int32_t r, int32_t c)
     {
-        return m[4 * c + r];
+        return arr.at((4U * static_cast<std::size_t>(c)) + static_cast<std::size_t>(r));
     }
 
     // Determinant of the 3x3 submatrix with row `cr` and column `cc` deleted.
-    double refMinor(double const * m, int32_t cr, int32_t cc)
+    double refMinor(std::array<double, 16> const & arr, int32_t cr, int32_t cc)
     {
-        double sub[3][3];
+        std::array<std::array<double, 3>, 3> sub{};
         int32_t si = 0;
         for (int32_t r = 0; r < 4; ++r) {
             if (r == cr) {
@@ -42,43 +43,43 @@ namespace
                 if (c == cc) {
                     continue;
                 }
-                sub[si][sj++] = refElem(m, r, c);
+                sub.at(static_cast<std::size_t>(si)).at(static_cast<std::size_t>(sj++)) = refElem(arr, r, c);
             }
             ++si;
         }
-        return sub[0][0] * (sub[1][1] * sub[2][2] - sub[1][2] * sub[2][1]) -
-               sub[0][1] * (sub[1][0] * sub[2][2] - sub[1][2] * sub[2][0]) +
-               sub[0][2] * (sub[1][0] * sub[2][1] - sub[1][1] * sub[2][0]);
+        return (sub.at(0).at(0) * ((sub.at(1).at(1) * sub.at(2).at(2)) - (sub.at(1).at(2) * sub.at(2).at(1)))) -
+               (sub.at(0).at(1) * ((sub.at(1).at(0) * sub.at(2).at(2)) - (sub.at(1).at(2) * sub.at(2).at(0)))) +
+               (sub.at(0).at(2) * ((sub.at(1).at(0) * sub.at(2).at(1)) - (sub.at(1).at(1) * sub.at(2).at(0))));
     }
 
-    double refDet(double const * m)
+    double refDet(std::array<double, 16> const & arr)
     {
         double det = 0;
         for (int32_t c = 0; c < 4; ++c) {
             double const sgn = ((0 + c) % 2 == 0) ? 1.0 : -1.0;
-            det += sgn * refElem(m, 0, c) * refMinor(m, 0, c);
+            det += sgn * refElem(arr, 0, c) * refMinor(arr, 0, c);
         }
         return det;
     }
 
     // Reference adjugate: adj[r][c] = C[c][r] = (-1)^(c+r) * minor(c, r),
     // stored column-major at index 4 * c + r.
-    void refAdj(double const * m, double* adjM)
+    void refAdj(std::array<double, 16> const & arr, std::array<double, 16>& adjM)
     {
         for (int32_t r = 0; r < 4; ++r) {
             for (int32_t c = 0; c < 4; ++c) {
                 double const sgn = ((c + r) % 2 == 0) ? 1.0 : -1.0;
-                adjM[4 * c + r]  = sgn * refMinor(m, c, r);
+                adjM.at((4U * static_cast<std::size_t>(c)) + static_cast<std::size_t>(r)) = sgn * refMinor(arr, c, r);
             }
         }
     }
 
     template <typename T>
-    void checkStorage(FIFE::Matrix<T> const & m, double const * expected)
+    void checkStorage(FIFE::Matrix<T> const & m, std::array<double, 16> const & expected)
     {
         for (int32_t i = 0; i < 16; ++i) {
             INFO("index " << i);
-            CHECK(near(static_cast<double>(m[i]), expected[i]));
+            CHECK(near(static_cast<double>(m[i]), expected.at(static_cast<std::size_t>(i))));
         }
     }
 
@@ -87,18 +88,18 @@ namespace
     // det(M) * I hold. (Matrix::mult4by4 computes this = old_this * mat.)
     void checkAdjugateProperties(FIFE::Matrix<double> const & m)
     {
-        double storage[16];
+        std::array<double, 16> storage{};
         for (int32_t i = 0; i < 16; ++i) {
-            storage[i] = m[i];
+            storage.at(static_cast<std::size_t>(i)) = m[i];
         }
-        double ref[16];
+        std::array<double, 16> ref{};
         refAdj(storage, ref);
         double const det = refDet(storage);
 
         FIFE::Matrix<double> const adj = m.adjoint();
         for (int32_t i = 0; i < 16; ++i) {
             INFO("adj index " << i);
-            CHECK(near(adj[i], ref[i]));
+            CHECK(near(adj[i], ref.at(static_cast<std::size_t>(i))));
         }
 
         FIFE::Matrix<double> prod = adj;
@@ -109,8 +110,8 @@ namespace
             for (int32_t c = 0; c < 4; ++c) {
                 double const expect = (r == c) ? det : 0.0;
                 INFO("prod [" << r << "][" << c << "]");
-                CHECK(near(prod[4 * c + r], expect));
-                CHECK(near(prod2[4 * c + r], expect));
+                CHECK(near(prod[(4 * c) + r], expect));
+                CHECK(near(prod2[(4 * c) + r], expect));
             }
         }
     }
@@ -125,7 +126,7 @@ namespace
             for (int32_t c = 0; c < 4; ++c) {
                 double const expect = (r == c) ? 1.0 : 0.0;
                 INFO("prod [" << r << "][" << c << "]");
-                CHECK(near(prod[4 * c + r], expect));
+                CHECK(near(prod[(4 * c) + r], expect));
             }
         }
     }
@@ -135,15 +136,15 @@ namespace
     bool randomMatrix(uint64_t& seed, FIFE::Matrix<double>& m, double& det)
     {
         for (int32_t attempt = 0; attempt < 64; ++attempt) {
-            double storage[16];
-            for (int32_t i = 0; i < 16; ++i) {
-                seed       = seed * 6364136223846793005ULL + 1442695040888963407ULL;
-                storage[i] = ((static_cast<double>((seed >> 33) & 0xFFFF) / 65535.0) - 0.5) * 16.0;
+            std::array<double, 16> storage{};
+            for (double& value : storage) {
+                seed  = (seed * 6364136223846793005ULL) + 1442695040888963407ULL;
+                value = ((static_cast<double>((seed >> 33) & 0xFFFF) / 65535.0) - 0.5) * 16.0;
             }
             det = refDet(storage);
             if (std::fabs(det) > 0.5) {
                 for (int32_t i = 0; i < 16; ++i) {
-                    m[i] = storage[i];
+                    m[i] = storage.at(static_cast<std::size_t>(i));
                 }
                 return true;
             }
@@ -158,7 +159,7 @@ TEST_CASE("Matrix::adjoint matches the reference adjugate on structured matrices
     {
         FIFE::Matrix<double> m;
         m.loadScale(1, 1, 1); // identity: diag(1, 1, 1, 1)
-        double const expected[] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        std::array<double, 16> const expected{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         checkStorage(m.adjoint(), expected);
         checkAdjugateProperties(m);
     }
@@ -189,14 +190,14 @@ TEST_CASE("Matrix::adjoint known values", "[core][matrix]")
     {
         FIFE::Matrix<double> m;
         m.loadTranslate(3, 2, -1);
-        double const expected[] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -3, -2, 1, 1};
+        std::array<double, 16> const expected{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -3, -2, 1, 1};
         checkStorage(m.adjoint(), expected);
     }
     SECTION("diagonal scale")
     {
         FIFE::Matrix<double> m;
         m.loadScale(2, -3, 0.5); // diag(2, -3, 0.5, 1)
-        double const expected[] = {-1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, -6, 0, 0, 0, 0, -3};
+        std::array<double, 16> const expected{-1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, -6, 0, 0, 0, 0, -3};
         checkStorage(m.adjoint(), expected);
     }
 }
@@ -207,21 +208,21 @@ TEST_CASE("Matrix::inverse known values", "[core][matrix]")
     {
         FIFE::Matrix<double> m;
         m.loadTranslate(3, 2, -1);
-        double const expected[] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -3, -2, 1, 1};
+        std::array<double, 16> const expected{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -3, -2, 1, 1};
         checkStorage(m.inverse(), expected);
     }
     SECTION("inverse of diagonal scale")
     {
         FIFE::Matrix<double> m;
         m.loadScale(2, -3, 0.5); // diag(2, -3, 0.5, 1)
-        double const expected[] = {0.5, 0, 0, 0, 0, -1.0 / 3.0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1};
+        std::array<double, 16> const expected{0.5, 0, 0, 0, 0, -1.0 / 3.0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1};
         checkStorage(m.inverse(), expected);
     }
     SECTION("inverse of near-singular diagonal")
     {
         FIFE::Matrix<double> m;
         m.loadScale(0.001, 1, 1); // diag(0.001, 1, 1, 1)
-        double const expected[] = {1000, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        std::array<double, 16> const expected{1000, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         checkStorage(m.inverse(), expected);
     }
 }
@@ -247,8 +248,8 @@ TEST_CASE("Matrix adjoint/inverse edge cases", "[core][matrix]")
 {
     SECTION("zero matrix has zero adjoint")
     {
-        FIFE::Matrix<double> m; // default construction: all members zero
-        double const expected[16] = {};
+        FIFE::Matrix<double> const m; // default construction: all members zero
+        std::array<double, 16> const expected{};
         checkStorage(m.adjoint(), expected);
         checkAdjugateProperties(m);
     }
@@ -256,7 +257,7 @@ TEST_CASE("Matrix adjoint/inverse edge cases", "[core][matrix]")
     {
         FIFE::Matrix<double> m;
         m.loadScale(2, 0, 3); // diag(2, 0, 3, 1)
-        double const expected[] = {0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        std::array<double, 16> const expected{0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
         checkStorage(m.adjoint(), expected);
         checkAdjugateProperties(m);
     }
@@ -264,7 +265,7 @@ TEST_CASE("Matrix adjoint/inverse edge cases", "[core][matrix]")
     {
         FIFE::Matrix<int32_t> m;
         m.loadScale(1, 1, 1); // identity: diag(1, 1, 1, 1)
-        double const expected[] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        std::array<double, 16> const expected{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         checkStorage(m.adjoint(), expected);
     }
 }

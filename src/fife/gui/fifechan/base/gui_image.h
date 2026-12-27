@@ -24,7 +24,7 @@ namespace FIFE
     {
         public:
             GuiImage();
-            explicit GuiImage(ImagePtr const & img);
+            explicit GuiImage(ImagePtr img);
             ~GuiImage();
 
             GuiImage(GuiImage const &)            = delete;
