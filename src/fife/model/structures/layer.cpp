@@ -118,10 +118,9 @@ namespace FIFE
         }
         m_instanceTree->addInstance(raw);
 
-        auto i = m_changeListeners.begin();
-        while (i != m_changeListeners.end()) {
-            (*i)->onInstanceCreate(this, raw);
-            ++i;
+        auto const listeners = m_changeListeners;
+        for (auto* listener : listeners) {
+            listener->onInstanceCreate(this, raw);
         }
         m_instances.push_back(instance.release());
         m_changed = true;
@@ -144,10 +143,9 @@ namespace FIFE
             setInstanceActivityStatus(instance, instance->isActive());
         }
 
-        auto i = m_changeListeners.begin();
-        while (i != m_changeListeners.end()) {
-            (*i)->onInstanceCreate(this, instance);
-            ++i;
+        auto const listeners = m_changeListeners;
+        for (auto* listener : listeners) {
+            listener->onInstanceCreate(this, instance);
         }
         m_instances.push_back(instance);
         m_changed = true;
@@ -164,18 +162,16 @@ namespace FIFE
             if (instance->update() != ICHANGE_NO_CHANGES) {
                 std::vector<Instance*> updateInstances;
                 updateInstances.push_back(instance);
-                auto i = m_changeListeners.begin();
-                while (i != m_changeListeners.end()) {
-                    (*i)->onLayerChanged(this, updateInstances);
-                    ++i;
+                auto const listeners = m_changeListeners;
+                for (auto* listener : listeners) {
+                    listener->onLayerChanged(this, updateInstances);
                 }
             }
         }
 
-        auto i = m_changeListeners.begin();
-        while (i != m_changeListeners.end()) {
-            (*i)->onInstanceDelete(this, instance);
-            ++i;
+        auto const listeners = m_changeListeners;
+        for (auto* listener : listeners) {
+            listener->onInstanceDelete(this, instance);
         }
         setInstanceActivityStatus(instance, false);
         auto it = m_instances.begin();
@@ -199,18 +195,16 @@ namespace FIFE
             if (instance->update() != ICHANGE_NO_CHANGES) {
                 std::vector<Instance*> updateInstances;
                 updateInstances.push_back(instance);
-                auto i = m_changeListeners.begin();
-                while (i != m_changeListeners.end()) {
-                    (*i)->onLayerChanged(this, updateInstances);
-                    ++i;
+                auto const listeners = m_changeListeners;
+                for (auto* listener : listeners) {
+                    listener->onLayerChanged(this, updateInstances);
                 }
             }
         }
 
-        auto i = m_changeListeners.begin();
-        while (i != m_changeListeners.end()) {
-            (*i)->onInstanceDelete(this, instance);
-            ++i;
+        auto const listeners = m_changeListeners;
+        for (auto* listener : listeners) {
+            listener->onInstanceDelete(this, instance);
         }
         setInstanceActivityStatus(instance, false);
         auto it = m_instances.begin();
@@ -641,10 +635,9 @@ namespace FIFE
             }
         }
         if (!m_changedInstances.empty()) {
-            auto i = m_changeListeners.begin();
-            while (i != m_changeListeners.end()) {
-                (*i)->onLayerChanged(this, m_changedInstances);
-                ++i;
+            auto const listeners = m_changeListeners;
+            for (auto* listener : listeners) {
+                listener->onLayerChanged(this, m_changedInstances);
             }
             // std::cout << "Layer named " << Id() << " changed = 1\n";
         }

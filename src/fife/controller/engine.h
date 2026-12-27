@@ -334,6 +334,17 @@ namespace FIFE
              */
             void removeChangeListener(IEngineChangeListener const * listener);
 
+            /** Removes all registered change listeners.
+             *
+             * This only clears the engine's listener inventory; it does not
+             * delete the listeners. Python-owned directors remain owned by
+             * Python.
+             */
+            void removeAllChangeListeners();
+
+            /** Returns the registered change listeners. */
+            std::vector<IEngineChangeListener*> const & getChangeListeners() const;
+
         private:
 #ifdef HAVE_MOVIE
             void renderMovie();
@@ -372,6 +383,7 @@ namespace FIFE
             bool m_lastF11State             = false;
             bool m_lastCtrlVState           = false;
             bool m_lastRenderDocHotkeyState = false;
+            bool m_pumping                  = false;
 
             EngineSettings m_settings;
             std::unique_ptr<FontManager> m_fontManager;

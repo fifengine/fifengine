@@ -181,6 +181,17 @@ class ScrollArea(Widget):
 
     content = property(_getContent, _setContent)
 
+    def _destroy_children(self):
+        """Return direct child widgets to destroy."""
+        if self._content is None:
+            return []
+        return [self._content]
+
+    def destroy(self, recursive=True):
+        """Destroy scrollarea and detach/clear wrapped content reference."""
+        super().destroy(recursive=recursive)
+        self._content = None
+
     def deepApply(self, visitorFunc, leaves_first=True, shown_only=False):
         """Apply `visitorFunc` to this ScrollArea and optionally its content.
 

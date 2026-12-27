@@ -8,12 +8,14 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <list>
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 // 3rd party library includes
 
@@ -81,36 +83,60 @@ namespace FIFE
             void addCommandListener(ICommandListener* listener) override;
             void addCommandListenerFront(ICommandListener* listener) override;
             void removeCommandListener(ICommandListener* listener) override;
+            std::size_t getCommandListenerCount() const;
+            std::vector<ICommandListener*> getCommandListeners() const;
+            void removeAllCommandListeners();
 
             void dispatchCommand(Command& command) override;
 
             void addKeyListener(IKeyListener* listener) override;
             void addKeyListenerFront(IKeyListener* listener) override;
             void removeKeyListener(IKeyListener* listener) override;
+            std::size_t getKeyListenerCount() const;
+            std::vector<IKeyListener*> getKeyListeners() const;
+            void removeAllKeyListeners();
 
             void addTextListener(ITextListener* listener) override;
             void addTextListenerFront(ITextListener* listener) override;
             void removeTextListener(ITextListener* listener) override;
+            std::size_t getTextListenerCount() const;
+            std::vector<ITextListener*> getTextListeners() const;
+            void removeAllTextListeners();
 
             void addMouseListener(IMouseListener* listener) override;
             void addMouseListenerFront(IMouseListener* listener) override;
             void removeMouseListener(IMouseListener* listener) override;
+            std::size_t getMouseListenerCount() const;
+            std::vector<IMouseListener*> getMouseListeners() const;
+            void removeAllMouseListeners();
 
             void addTouchListener(ITouchListener* listener) override;
             void addTouchListenerFront(ITouchListener* listener) override;
             void removeTouchListener(ITouchListener* listener) override;
+            std::size_t getTouchListenerCount() const;
+            std::vector<ITouchListener*> getTouchListeners() const;
+            void removeAllTouchListeners();
 
             void addSdlEventListener(ISdlEventListener* listener) override;
             void addSdlEventListenerFront(ISdlEventListener* listener) override;
             void removeSdlEventListener(ISdlEventListener* listener) override;
+            std::size_t getSdlEventListenerCount() const;
+            std::vector<ISdlEventListener*> getSdlEventListeners() const;
+            void removeAllSdlEventListeners();
 
             void addDropListener(IDropListener* listener) override;
             void addDropListenerFront(IDropListener* listener) override;
             void removeDropListener(IDropListener* listener) override;
+            std::size_t getDropListenerCount() const;
+            std::vector<IDropListener*> getDropListeners() const;
+            void removeAllDropListeners();
 
             void addJoystickListener(IJoystickListener* listener);
             void addJoystickListenerFront(IJoystickListener* listener);
             void removeJoystickListener(IJoystickListener* listener);
+            std::size_t getJoystickListenerCount() const;
+            std::vector<IJoystickListener*> getJoystickListeners() const;
+            void removeAllJoystickListeners();
 
             EventSourceType getEventSourceType() override;
 
@@ -129,6 +155,12 @@ namespace FIFE
             static void applyInputHints();
 
             void setKeyFilter(IKeyFilter* keyFilter);
+
+            /** Gets the current key filter.
+             *
+             * @return Current key filter, or nullptr when none is installed.
+             */
+            IKeyFilter* getKeyFilter() const;
 
             /** Sets mouse sensitivity
              * The sensitivity is limited to the range -0.99 - 10.0.

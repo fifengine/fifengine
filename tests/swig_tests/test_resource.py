@@ -22,3 +22,8 @@ def test_image_img_mgr_fail(engine):
     img_mgr = engine.getImageManager()
     with pytest.raises(fife.NotFound):
         img_mgr.load("does_not_exist.png")
+
+
+def test_font_cache_invalidation_bindings_exposed():
+    assert hasattr(fife.FontManager, "clearInstanceCache")
+    assert hasattr(fife.FifechanManager, "invalidateFonts")

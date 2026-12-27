@@ -65,3 +65,61 @@ class TestPychanInit:
         from fife.extensions.pychan import Tab
 
         assert Tab is not None
+
+    def test_init_is_idempotent_reuses_manager(self, monkeypatch):
+        from fife.extensions import pychan
+        from fife.extensions.pychan import internal
+        from fife.extensions.pychan import compat
+
+        created = []
+
+        class FakeManager:
+            manager = None
+
+            def __init__(self, hook, debug=False, compat_layout=False):
+                self.hook = hook
+                self.debug = debug
+                self.compat_layout = compat_layout
+                self.styles = {}
+                created.append(self)
+                FakeManager.manager = self
+
+        monkeypatch.setattr(internal, "Manager", FakeManager)
+        monkeypatch.setattr(compat, "_munge_engine_hook", lambda engine: engine)
+        monkeypatch.setattr(pychan, "manager", None)
+
+        m1 = pychan.init(object(), debug=False, compat_layout=False)
+        m2 = pychan.init(object(), debug=True, compat_layout=True)
+
+        assert m1 is m2
+        assert len(created) == 1
+        assert pychan.manager is m1
+        assert m1.debug is True
+        assert m1.compat_layout is True
+
+    def test_reload_style_and_styles_remap_stale_class_key(self, monkeypatch):
+        from fife.extensions import pychan
+        from fife.extensions.pychan import widgets as widgets_mod
+
+        class FakeManager:
+            def __init__(self):
+                self.styles = {}
+
+            def addStyle(self, name, style):
+                self.styles[name] = style
+
+        fake = FakeManager()
+        monkeypatch.setattr(pychan, "manager", fake)
+
+        OldLabel = type("Label", (), {})
+        NewLabel = type("Label", (), {})
+
+        old_widgets_label = widgets_mod.WIDGETS["Label"]
+        monkeypatch.setitem(widgets_mod.WIDGETS, "Label", NewLabel)
+        try:
+            fake.styles["default"] = {OldLabel: {"font": "x"}}
+            pychan.reload_styles()
+            assert NewLabel in fake.styles["default"]
+            assert OldLabel not in fake.styles["default"]
+        finally:
+            widgets_mod.WIDGETS["Label"] = old_widgets_label

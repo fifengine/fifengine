@@ -34,7 +34,7 @@ class ApplicationListener(fife.IKeyListener, fife.ICommandListener, fife.Console
 
     """
 
-    def __init__(self, application, testmanager):
+    def __init__(self, application, testmanager, dev_console=False):
         """
         Initializes all listeners and registers itself with the eventmanager.
         """
@@ -44,6 +44,15 @@ class ApplicationListener(fife.IKeyListener, fife.ICommandListener, fife.Console
         self._eventmanager = self._engine.getEventManager()
 
         self._testmanager = testmanager
+        self._dev_console = dev_console
+        self._console_scripting = None
+        if self._dev_console:
+            from fife.extensions.hotreload.scripthost import ScriptHost
+            from .console_scripting import ConsoleScripting
+
+            self._console_scripting = ConsoleScripting(
+                ScriptHost(), self._build_console_namespace
+            )
 
         fife.IKeyListener.__init__(self)
         self._eventmanager.addKeyListener(self)
@@ -100,7 +109,46 @@ class ApplicationListener(fife.IKeyListener, fife.ICommandListener, fife.Console
             self.quit = True
             command.consume()
 
+    def _build_console_namespace(self):
+        """Return refreshed curated bindings for console scripting."""
+        app = self._application
+        running_test = self._testmanager.runningtest
+        settings = getattr(app, "settings", None)
+        if settings is None:
+            settings = getattr(app, "_settings", None)
+        ns = {
+            "engine": self._engine,
+            "app": app,
+            "testmanager": self._testmanager,
+            "settings": settings,
+            "fife": fife,
+            "pychan": pychan,
+            "running_test": running_test,
+        }
+        if running_test is not None:
+            for name in ("map", "_map"):
+                value = getattr(running_test, name, None)
+                if value is not None:
+                    ns["map"] = value
+                    break
+            for name in ("camera", "_camera"):
+                value = getattr(running_test, name, None)
+                if value is not None:
+                    ns["camera"] = value
+                    break
+            for name in ("layer", "_layer"):
+                value = getattr(running_test, name, None)
+                if value is not None:
+                    ns["layer"] = value
+                    break
+        return ns
+
     def onConsoleCommand(self, command):
+        if self._console_scripting is not None:
+            result = self._console_scripting.handle(command)
+            if result.handled:
+                return result.text
+
         result = "==OK=="
 
         args = command.split(" ")
@@ -208,9 +256,14 @@ class FifeTestApplication(PychanApplicationBase):
     Implements ApplicationBase._pump().
     """
 
-    def __init__(self, TDS):
+    def __init__(self, TDS, run_test=None, max_frames=0, dev_console=False):
         super().__init__(TDS)
         self._settings = TDS
+        self._run_test = run_test
+        self._max_frames = max_frames
+        self._pump_count = 0
+        self._auto_started = False
+        self._dev_console = dev_console
 
         # initialize TestManager and load all test plugins
         self._testmanager = test.TestManager(self.engine, self, self._settings)
@@ -225,7 +278,7 @@ class FifeTestApplication(PychanApplicationBase):
         ApplicationListener
             The created application listener instance.
         """
-        self._listener = ApplicationListener(self, self._testmanager)
+        self._listener = ApplicationListener(self, self._testmanager, self._dev_console)
         return self._listener
 
     def requestQuit(self):
@@ -240,11 +293,33 @@ class FifeTestApplication(PychanApplicationBase):
         self.engine.getEventManager().dispatchCommand(cmd)
 
     def _pump(self):
+        self._pump_count += 1
+
+        if not self._auto_started and self._run_test:
+            self._auto_started = True
+            for candidate in self.testmanager.tests:
+                if candidate.getName().lower() == self._run_test.lower():
+                    self.testmanager.runTest(candidate)
+                    break
+            else:
+                print("Requested test not found:", self._run_test)
+                self.requestQuit()
+
         if self._listener.quit:
             self.quit()
-        else:
-            if self.testmanager.runningtest:
-                self.testmanager.runningtest.pump()
+            return
+
+        if self.testmanager.runningtest:
+            self.testmanager.runningtest.pump()
+
+        if self._max_frames > 0 and self._pump_count >= self._max_frames:
+            # Give the running test a chance to report before exit.
+            if self.testmanager.runningtest and hasattr(self.testmanager.runningtest, "finalize"):
+                try:
+                    self.testmanager.runningtest.finalize()
+                except Exception as err:
+                    print("Test finalize error:", err)
+            self.requestQuit()
 
     def _getLogManager(self):
         return self._log

@@ -12,6 +12,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 // 3rd party library includes
 
@@ -129,6 +130,29 @@ namespace FIFE
                 }
             }
         }
+
+        template <typename T>
+        std::size_t getListenerCount(std::deque<T> const & vec)
+        {
+            return vec.size();
+        }
+
+        template <typename T>
+        std::vector<T> getListeners(std::deque<T> const & vec)
+        {
+            return std::vector<T>(vec.begin(), vec.end());
+        }
+
+        template <typename T>
+        void removeAllListeners(std::deque<T>& vec)
+        {
+            for (auto& listener : vec) {
+                if (listener != nullptr) {
+                    listener->setActive(false);
+                }
+            }
+            vec.clear();
+        }
     } // namespace
 
     void EventManager::addCommandListener(ICommandListener* listener)
@@ -146,6 +170,21 @@ namespace FIFE
         removeListener<ICommandListener*>(m_commandListeners, listener);
     }
 
+    std::size_t EventManager::getCommandListenerCount() const
+    {
+        return getListenerCount(m_commandListeners);
+    }
+
+    std::vector<ICommandListener*> EventManager::getCommandListeners() const
+    {
+        return getListeners(m_commandListeners);
+    }
+
+    void EventManager::removeAllCommandListeners()
+    {
+        removeAllListeners(m_commandListeners);
+    }
+
     void EventManager::addKeyListener(IKeyListener* listener)
     {
         addListener<IKeyListener*>(m_keyListeners, listener);
@@ -159,6 +198,21 @@ namespace FIFE
     void EventManager::removeKeyListener(IKeyListener* listener)
     {
         removeListener<IKeyListener*>(m_keyListeners, listener);
+    }
+
+    std::size_t EventManager::getKeyListenerCount() const
+    {
+        return getListenerCount(m_keyListeners);
+    }
+
+    std::vector<IKeyListener*> EventManager::getKeyListeners() const
+    {
+        return getListeners(m_keyListeners);
+    }
+
+    void EventManager::removeAllKeyListeners()
+    {
+        removeAllListeners(m_keyListeners);
     }
 
     void EventManager::addTextListener(ITextListener* listener)
@@ -176,6 +230,21 @@ namespace FIFE
         removeListener<ITextListener*>(m_textListeners, listener);
     }
 
+    std::size_t EventManager::getTextListenerCount() const
+    {
+        return getListenerCount(m_textListeners);
+    }
+
+    std::vector<ITextListener*> EventManager::getTextListeners() const
+    {
+        return getListeners(m_textListeners);
+    }
+
+    void EventManager::removeAllTextListeners()
+    {
+        removeAllListeners(m_textListeners);
+    }
+
     void EventManager::addMouseListener(IMouseListener* listener)
     {
         addListener<IMouseListener*>(m_mouseListeners, listener);
@@ -189,6 +258,21 @@ namespace FIFE
     void EventManager::removeMouseListener(IMouseListener* listener)
     {
         removeListener<IMouseListener*>(m_mouseListeners, listener);
+    }
+
+    std::size_t EventManager::getMouseListenerCount() const
+    {
+        return getListenerCount(m_mouseListeners);
+    }
+
+    std::vector<IMouseListener*> EventManager::getMouseListeners() const
+    {
+        return getListeners(m_mouseListeners);
+    }
+
+    void EventManager::removeAllMouseListeners()
+    {
+        removeAllListeners(m_mouseListeners);
     }
 
     void EventManager::addTouchListener(ITouchListener* listener)
@@ -206,6 +290,21 @@ namespace FIFE
         removeListener<ITouchListener*>(m_touchListeners, listener);
     }
 
+    std::size_t EventManager::getTouchListenerCount() const
+    {
+        return getListenerCount(m_touchListeners);
+    }
+
+    std::vector<ITouchListener*> EventManager::getTouchListeners() const
+    {
+        return getListeners(m_touchListeners);
+    }
+
+    void EventManager::removeAllTouchListeners()
+    {
+        removeAllListeners(m_touchListeners);
+    }
+
     void EventManager::addSdlEventListener(ISdlEventListener* listener)
     {
         addListener<ISdlEventListener*>(m_sdleventListeners, listener);
@@ -221,6 +320,21 @@ namespace FIFE
         removeListener<ISdlEventListener*>(m_sdleventListeners, listener);
     }
 
+    std::size_t EventManager::getSdlEventListenerCount() const
+    {
+        return getListenerCount(m_sdleventListeners);
+    }
+
+    std::vector<ISdlEventListener*> EventManager::getSdlEventListeners() const
+    {
+        return getListeners(m_sdleventListeners);
+    }
+
+    void EventManager::removeAllSdlEventListeners()
+    {
+        removeAllListeners(m_sdleventListeners);
+    }
+
     void EventManager::addDropListener(IDropListener* listener)
     {
         addListener<IDropListener*>(m_dropListeners, listener);
@@ -234,6 +348,21 @@ namespace FIFE
     void EventManager::removeDropListener(IDropListener* listener)
     {
         removeListener<IDropListener*>(m_dropListeners, listener);
+    }
+
+    std::size_t EventManager::getDropListenerCount() const
+    {
+        return getListenerCount(m_dropListeners);
+    }
+
+    std::vector<IDropListener*> EventManager::getDropListeners() const
+    {
+        return getListeners(m_dropListeners);
+    }
+
+    void EventManager::removeAllDropListeners()
+    {
+        removeAllListeners(m_dropListeners);
     }
 
     void EventManager::addJoystickListener(IJoystickListener* listener)
@@ -254,6 +383,29 @@ namespace FIFE
     {
         if (m_joystickManager != nullptr) {
             m_joystickManager->removeJoystickListener(listener);
+        }
+    }
+
+    std::size_t EventManager::getJoystickListenerCount() const
+    {
+        if (m_joystickManager == nullptr) {
+            return 0;
+        }
+        return m_joystickManager->getJoystickListenerCount();
+    }
+
+    std::vector<IJoystickListener*> EventManager::getJoystickListeners() const
+    {
+        if (m_joystickManager == nullptr) {
+            return {};
+        }
+        return m_joystickManager->getJoystickListeners();
+    }
+
+    void EventManager::removeAllJoystickListeners()
+    {
+        if (m_joystickManager != nullptr) {
+            m_joystickManager->removeAllJoystickListeners();
         }
     }
 
@@ -1235,6 +1387,11 @@ namespace FIFE
     void EventManager::setKeyFilter(IKeyFilter* keyFilter)
     {
         m_keyfilter = keyFilter;
+    }
+
+    IKeyFilter* EventManager::getKeyFilter() const
+    {
+        return m_keyfilter;
     }
 
     void EventManager::setMouseSensitivity(float sensitivity)

@@ -394,6 +394,15 @@ class Setting:
         """Initialize the serializer."""
         self._serializer.load(os.path.join(self._appdata, self._settings_file))
 
+    def reload(self):
+        """Re-read settings from disk and clear cached completion flags."""
+        self._settingsFromFile = {}
+        self._readSettingsCompleted = {}
+        self.initSerializer()
+        self._allModules = self._serializer.getModuleNameList()
+        for module in self._allModules:
+            self._readSettingsCompleted[module] = False
+
     def _initDefaultSettingEntries(self):
         """Initialize default setting entries.
 
@@ -576,7 +585,8 @@ class Setting:
                                     "Invalid Screen Resolution value. We expect two integer separated by x"
                                 )
 
-                    elif len(self._validSetting[module][name]) == 0:
+                    elif (not isinstance(self._validSetting[module][name], (list, tuple))
+                          or len(self._validSetting[module][name]) == 0):
                         self._settingsFromFile[module][name] = e_value
 
                     elif name == "LogModules":

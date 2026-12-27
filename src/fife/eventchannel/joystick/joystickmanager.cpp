@@ -227,6 +227,26 @@ namespace FIFE
         }
     }
 
+    std::size_t JoystickManager::getJoystickListenerCount() const
+    {
+        return m_joystickListeners.size();
+    }
+
+    std::vector<IJoystickListener*> JoystickManager::getJoystickListeners() const
+    {
+        return {m_joystickListeners.begin(), m_joystickListeners.end()};
+    }
+
+    void JoystickManager::removeAllJoystickListeners()
+    {
+        for (auto* listener : m_joystickListeners) {
+            if (listener != nullptr) {
+                listener->setActive(false);
+            }
+        }
+        m_joystickListeners.clear();
+    }
+
     void JoystickManager::processJoystickEvent(SDL_Event event)
     {
         bool dispatch = true;

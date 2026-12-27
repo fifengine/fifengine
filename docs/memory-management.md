@@ -84,7 +84,7 @@ Every C++ object reachable from Python has exactly one ownership class:
 | `Map::createLayer(...)`, `Model::createMap(...)`, `Model::createCellGrid(...)`, `Layer::createCellCache()` | **engine-owned**; non-owning proxy |
 | `Map::createLayer` grid (`CellGrid*`) | `Layer::setCellGrid`... `CellGrid` engine-owned / adopted; `Model::adoptCellGrid(unique_ptr)` |
 | `Layer::addChangeListener/removeChangeListener`, `Map`, `Model` listeners | **non-owning**; `__disown__` directors |
-| `Model::adoptPather(unique_ptr<IPather>)` / SWIG `adoptPatherOwned` + `%pythoncode Model_adoptPather` (`pather.thisown=False`) | **adopts** `IPather*`; `m_pathers` `unique_ptr`; `%ignore` raw `Model::adoptPather` |
+| `Model::adoptPather(unique_ptr<IPather>)` / SWIG `adoptPatherOwned` + `%pythoncode Model_adoptPather` (explicit disown/ownership transfer) | **adopts** `IPather*`; `m_pathers` `unique_ptr`; `%ignore` raw `Model::adoptPather` |
 | `Model::adoptCellGrid(unique_ptr<CellGrid>)` | **adopts**; `m_adoptedGrids`; `%ignore` raw |
 | `Model(RenderBackend*, vector<unique_ptr<RendererBase>>)` (`%extend`) | **adopts** renderers |
 | `Map::addInstanceForTransfer` / `removeInstanceForTransfer` | internal cross-layer transfer; non-owning; `Map::update` `removeInstance`+`addInstance` |

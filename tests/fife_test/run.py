@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+import argparse
 import os
 import sys
 
@@ -25,7 +26,21 @@ TDS = Setting(app_name="fife_test", settings_file="./settings.xml")
 
 
 def main():
-    app = FifeTestApplication(TDS)
+    parser = argparse.ArgumentParser(add_help=True)
+    parser.add_argument("--run-test", default=None,
+                        help="Run named test automatically on startup.")
+    parser.add_argument("--max-frames", type=int, default=0,
+                        help="Auto-quit after N pumped frames (0 = disabled).")
+    parser.add_argument("--dev-console", action="store_true", default=False,
+                        help="Enable in-game Python scripting console commands (py/pye/reloadmod).")
+    args, _unknown = parser.parse_known_args()
+
+    app = FifeTestApplication(
+        TDS,
+        run_test=args.run_test,
+        max_frames=args.max_frames,
+        dev_console=args.dev_console,
+    )
     app.run()
 
 

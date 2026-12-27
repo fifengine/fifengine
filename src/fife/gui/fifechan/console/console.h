@@ -116,6 +116,12 @@ namespace FIFE
              */
             void removeConsoleExecuter();
 
+            /** Gets the current console executer.
+             *
+             * @return The executer, or nullptr when none is attached.
+             */
+            ConsoleExecuter* getConsoleExecuter() const;
+
             /** Layouts the console to match e.g. font changes
              */
             void reLayout();

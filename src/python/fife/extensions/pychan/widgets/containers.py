@@ -347,6 +347,10 @@ class Container(Widget):
             h = max(widget.height, h)
         return h
 
+    def _destroy_children(self):
+        """Return direct child widgets to destroy."""
+        return list(self.children)
+
     def deepApply(self, visitorFunc, leaves_first=True, shown_only=False):
         """Apply `visitorFunc` to this container and its children.
 

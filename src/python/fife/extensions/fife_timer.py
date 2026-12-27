@@ -7,18 +7,18 @@ Provide convenient timers.
 Usage::
   import fife.extensions.fife_timer
 
-  fife_timer.init( my_fife_engine.getTimeManager() )
+  fife_timer.init(my_fife_engine.getTimeManager())
 
   def spam():
-     print "SPAM SPAM ",
+      print("SPAM SPAM ",)
 
-  repeater = fife_timer.repeatCall(500,spam)
+  repeater = fife_timer.repeatCall(500, spam)
 
   def stop_spam():
-     repeater.stop()
-     print "BACON EGGS AND SPAM"
+      repeater.stop()
+      print("BACON EGGS AND SPAM")
 
-  delayed = fife_timer.delayCall(50000,stop_spam)
+  delayed = fife_timer.delayCall(50000, stop_spam)
 
 """
 
@@ -36,9 +36,35 @@ def init(timemanager):
     ----------
     timemanager : fife.TimeManager
         A fife.TimeManager as returned by ``fife.Engine.getTimeManager``.
+        Can be called again to rebind to a different manager.
     """
     global _manager
     _manager = timemanager
+
+
+def reset(manager=None):
+    """
+    Reset or rebind the global timer manager.
+
+    Parameters
+    ----------
+    manager : fife.TimeManager, optional
+        New manager to bind, or ``None`` to clear the global manager.
+    """
+    global _manager
+    _manager = manager
+
+
+def get_manager():
+    """
+    Return the current global timer manager.
+
+    Returns
+    -------
+    fife.TimeManager | None
+        The currently bound manager, or ``None``.
+    """
+    return _manager
 
 
 class Timer(fife.TimeEvent):
@@ -68,38 +94,50 @@ class Timer(fife.TimeEvent):
         super().__init__(delay)
         self._active = False
         self._callback = callback
-        self._manager = _manager
+        self._active_manager = None
         self.setPeriod(delay)
         self._repeat = repeat
         self._executed = 0
+
+    @property
+    def _manager(self):
+        """Return active or current global manager (backward-compat attribute)."""
+        return self._active_manager if self._active_manager is not None else get_manager()
 
     def start(self):
         """
         Call this to start the timer.
 
-        This registers the timer with the time manager.  The time manger then
-        calls the timers updateEvent() function when the delay time has passed.
+        This registers the timer with the current global time manager.  The
+        time manger then calls the timers updateEvent() function when the delay
+        time has passed.
         """
         if self._active:
             return
+        manager = _manager
+        if manager is None:
+            raise RuntimeError(
+                "fife_timer manager is not initialized; call init() or reset(manager) first"
+            )
         self._active = True
-
         self._executed = 0
-
-        self.setLastUpdateTime64(self._manager.now64())
-        self._manager.registerEvent(self)
+        self._active_manager = manager
+        self.setLastUpdateTime64(manager.now64())
+        manager.registerEvent(self)
 
     def stop(self):
         """
         Stop the timer.
 
-        Unregister the timer from the time manager.
+        Unregister the timer from the time manager it was registered with.
         """
         if not self._active:
             return
-
         self._active = False
-        self._manager.unregisterEvent(self)
+        manager = self._active_manager if self._active_manager is not None else _manager
+        self._active_manager = None
+        if manager is not None:
+            manager.unregisterEvent(self)
 
     def updateEvent(self, delta):
         """
@@ -248,4 +286,4 @@ def repeatCall(period, callback):
     return timer
 
 
-__all__ = ["init", "Timer", "delayCall", "repeatCall"]
+__all__ = ["init", "reset", "get_manager", "Timer", "delayCall", "repeatCall"]

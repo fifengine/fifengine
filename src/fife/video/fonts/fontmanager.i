@@ -35,6 +35,7 @@ namespace FIFE {
 		~FontManager();
 
 		bool hasFamily(const std::string& id) const;
+		void clearInstanceCache();
 	};
 
 	%extend FontManager {

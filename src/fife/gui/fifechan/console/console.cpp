@@ -241,10 +241,18 @@ namespace FIFE
             } else {
                 // FL_WARN(_log(), std::format("ConsoleExecuter not bind, but command received: {}", cmd));
             }
-        } catch (FIFE::Exception const & e) {
-            // FL_WARN(_log(), std::format("Console caught exception: {}", e.what()));
-            println(e.what());
+        } catch (std::exception const & e) {
+            FL_WARN(_log(), std::format("Console command raised exception: {}", e.what()));
+            println(std::string("Error: ") + e.what());
+        } catch (...) {
+            FL_WARN(_log(), "Console command raised unknown exception");
+            println("Error: unknown exception");
         }
+    }
+
+    ConsoleExecuter* Console::getConsoleExecuter() const
+    {
+        return m_consoleexec;
     }
 
     void Console::println(std::string const & s)

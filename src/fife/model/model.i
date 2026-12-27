@@ -85,10 +85,33 @@ namespace FIFE {
 def Model_adoptPather(self, pather):
     """Transfer ownership of a pather to this model.
 
-    Set ``pather.thisown = False`` before calling this to avoid a second
-    deletion by the Python proxy.
+    This performs the ownership transfer explicitly. If the Python proxy still
+    owns the pather (``thisown`` is True), ownership is released to C++ before
+    adoption so there is no silent double-delete path. Callers may also disown
+    manually before calling; that remains accepted.
     """
-    return self.adoptPatherOwned(pather)
+    if pather is None:
+        raise ValueError("adoptPather() requires a non-None pather")
+    disowned = False
+    if getattr(pather, "thisown", False):
+        disowned = True
+        if hasattr(pather, "__disown__"):
+            pather.__disown__()
+        else:
+            pather.thisown = False
+    try:
+        return self.adoptPatherOwned(pather)
+    except BaseException:
+        if disowned and not getattr(pather, "thisown", False):
+            this = getattr(pather, "this", None)
+            if this is not None and hasattr(this, "acquire"):
+                try:
+                    this.acquire()
+                except Exception:
+                    pather.thisown = True
+            else:
+                pather.thisown = True
+        raise
 Model.adoptPather = Model_adoptPather
 %}
 // Invalidate the Python proxy of a destroyed Map.

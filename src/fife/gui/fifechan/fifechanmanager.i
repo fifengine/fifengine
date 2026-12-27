@@ -45,6 +45,7 @@ namespace FIFE {
 		
 		fcn::Font* createFont(const std::string& path, uint32_t size);
 		void releaseFont(fcn::Font* font);
+		void invalidateFonts();
 		fcn::Font* setDefaultFont(const std::string& path, uint32_t size);
 		fcn::Font* getDefaultFont();
 		

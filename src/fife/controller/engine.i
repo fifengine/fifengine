@@ -259,10 +259,14 @@ namespace FIFE {
 		
 		void addChangeListener(IEngineChangeListener* listener);
 		void removeChangeListener(IEngineChangeListener* listener);
+		void removeAllChangeListeners();
+		const std::vector<IEngineChangeListener*>& getChangeListeners() const;
 
 		void loadFontManifestFromString(const std::string& xml);
 	};
 }
+
+%template(EngineChangeListenerVector) std::vector<FIFE::IEngineChangeListener*>;
 
 %extend FIFE::Engine {
   void setGuiManager(FIFE::IGUIManager* guimanager) {
