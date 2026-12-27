@@ -72,6 +72,7 @@ class TestFifeTimerReload:
         class FakeTimer:
             def __init__(self, delay=10):
                 self.delay = delay
+
             def isRegistered(self):
                 return False
 

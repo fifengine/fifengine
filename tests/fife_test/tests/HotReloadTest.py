@@ -86,9 +86,9 @@ class HotReloadTest(test.Test):
     def _assert_console_scripting_wired(self):
         listener = getattr(self._application, "_listener", None)
         assert listener is not None, "application listener missing"
-        assert getattr(listener, "_console_scripting", None) is not None, (
-            "console scripting not wired; run with --dev-console"
-        )
+        assert (
+            getattr(listener, "_console_scripting", None) is not None
+        ), "console scripting not wired; run with --dev-console"
 
     def pump(self):
         if not self._running or self._done:
@@ -137,9 +137,7 @@ class HotReloadTest(test.Test):
             assert self._module_name in str(out), out
             assert self._module.VALUE == 333333
             # Console can observe reloaded module value.
-            out2 = self._console(
-                "pye __import__('%s').VALUE" % (self._module_name,)
-            )
+            out2 = self._console("pye __import__('%s').VALUE" % (self._module_name,))
             assert str(out2).strip() == "333333", out2
 
         # Frame 5: bad command is contained; next command succeeds.

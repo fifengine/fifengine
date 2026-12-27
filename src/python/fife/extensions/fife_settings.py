@@ -585,8 +585,10 @@ class Setting:
                                     "Invalid Screen Resolution value. We expect two integer separated by x"
                                 )
 
-                    elif (not isinstance(self._validSetting[module][name], (list, tuple))
-                          or len(self._validSetting[module][name]) == 0):
+                    elif (
+                        not isinstance(self._validSetting[module][name], (list, tuple))
+                        or len(self._validSetting[module][name]) == 0
+                    ):
                         self._settingsFromFile[module][name] = e_value
 
                     elif name == "LogModules":

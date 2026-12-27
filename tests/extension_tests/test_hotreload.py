@@ -34,7 +34,9 @@ class TestScriptHostOwnership:
         events = []
 
         obj = object()
-        got = host.own(obj, key="listener", release=lambda o: events.append(("release", o)))
+        got = host.own(
+            obj, key="listener", release=lambda o: events.append(("release", o))
+        )
         assert got is obj
 
         released = host.release("listener")
@@ -185,7 +187,9 @@ class TestScriptHostExecuteReload:
         assert mod_name in result["reloaded"]
         assert sys.modules[mod_name].VALUE == 2
 
-    def test_reload_modules_returns_structured_error_on_bad_module(self, tmp_path, monkeypatch):
+    def test_reload_modules_returns_structured_error_on_bad_module(
+        self, tmp_path, monkeypatch
+    ):
         host = ScriptHost()
         mod_dir = tmp_path / "hotreload_badmod"
         mod_dir.mkdir()
@@ -214,7 +218,10 @@ class TestScriptHostExecuteReload:
         host = ScriptHost()
         result = host.reload_modules("fife.fife")
         assert result["ok"] is False
-        assert "fife.fife" in result.get("failed", []) or "refused" in result.get("error", "").lower()
+        assert (
+            "fife.fife" in result.get("failed", [])
+            or "refused" in result.get("error", "").lower()
+        )
 
         result2 = host.reload_modules("fife.fifechan")
         assert result2["ok"] is False
@@ -246,7 +253,9 @@ class TestConsoleCommandRegistry:
     def test_register_and_dispatch_command(self):
         reg = ConsoleCommandRegistry()
         calls = []
-        reg.register_console_command("reload", lambda arg: calls.append(arg) or "reloaded:" + arg)
+        reg.register_console_command(
+            "reload", lambda arg: calls.append(arg) or "reloaded:" + arg
+        )
 
         result = reg.dispatch("reload ui")
         assert result == "reloaded:ui"
@@ -316,9 +325,11 @@ class TestScriptHostReentrancy:
         if isinstance(inner["result"], list):
             assert len(inner["result"]) >= 1
             assert inner["result"][0]["ok"] is False
-            assert "reent" in str(inner["result"][0].get("error", "")).lower() or \
-                   "nested" in str(inner["result"][0].get("error", "")).lower() or \
-                   "process" in str(inner["result"][0].get("error", "")).lower()
+            assert (
+                "reent" in str(inner["result"][0].get("error", "")).lower()
+                or "nested" in str(inner["result"][0].get("error", "")).lower()
+                or "process" in str(inner["result"][0].get("error", "")).lower()
+            )
         else:
             # should not happen, but fail clearly
             raise AssertionError("nested process() should return structured result")
@@ -344,7 +355,10 @@ class TestScriptHostReentrancy:
 class TestKeyFilterHelper:
     def test_bind_key_filter_keeps_ref_and_clears(self):
         try:
-            from fife.extensions.hotreload.console import bind_key_filter, clear_key_filter
+            from fife.extensions.hotreload.console import (
+                bind_key_filter,
+                clear_key_filter,
+            )
         except Exception:
             root = Path(__file__).resolve().parents[2]
             module_path = root / "src/python/fife/extensions/hotreload/console.py"
@@ -382,7 +396,10 @@ class TestKeyFilterHelper:
 
     def test_clear_key_filter_without_host(self):
         try:
-            from fife.extensions.hotreload.console import bind_key_filter, clear_key_filter
+            from fife.extensions.hotreload.console import (
+                bind_key_filter,
+                clear_key_filter,
+            )
         except Exception:
             root = Path(__file__).resolve().parents[2]
             module_path = root / "src/python/fife/extensions/hotreload/console.py"

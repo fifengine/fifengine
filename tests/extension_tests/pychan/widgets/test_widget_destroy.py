@@ -26,10 +26,14 @@ def fake_manager():
     manager.compat_layout = False
     manager.allWidgets = set()
     manager.allTopHierachyWidgets = weakref.WeakKeyDictionary()
-    manager.hook = type("Hook", (), {
-        "add_widget": lambda self, w: None,
-        "remove_widget": lambda self, w: None,
-    })()
+    manager.hook = type(
+        "Hook",
+        (),
+        {
+            "add_widget": lambda self, w: None,
+            "remove_widget": lambda self, w: None,
+        },
+    )()
     manager.can_execute = False
     manager.placeWidget = lambda widget, technique: None
     manager.styles = {"default": {}}

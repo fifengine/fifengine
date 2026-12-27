@@ -219,8 +219,13 @@ from traceback import print_exc
 from xml.sax import handler
 
 __all__ = [
-    "loadXML", "init", "manager", "loadFonts",
-    "reload_style", "reload_styles", "reload_widget_classes",
+    "loadXML",
+    "init",
+    "manager",
+    "loadFonts",
+    "reload_style",
+    "reload_styles",
+    "reload_widget_classes",
 ]
 
 # This *import should really be removed!

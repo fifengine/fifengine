@@ -32,7 +32,10 @@ def _load_scripthost():
 
 def _load_console_scripting():
     try:
-        from tests.fife_test.scripts.console_scripting import ConsoleScripting, ScriptingResult
+        from tests.fife_test.scripts.console_scripting import (
+            ConsoleScripting,
+            ScriptingResult,
+        )
 
         return ConsoleScripting, ScriptingResult
     except Exception:
@@ -267,7 +270,9 @@ def test_reloadmod_success_reports_module(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(tmp_path))
     mod_name = "console_scripting_tmpmod.mod"
     for name in list(sys.modules):
-        if name == "console_scripting_tmpmod" or name.startswith("console_scripting_tmpmod."):
+        if name == "console_scripting_tmpmod" or name.startswith(
+            "console_scripting_tmpmod."
+        ):
             del sys.modules[name]
 
     mod = importlib.import_module(mod_name)

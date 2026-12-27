@@ -27,12 +27,21 @@ TDS = Setting(app_name="fife_test", settings_file="./settings.xml")
 
 def main():
     parser = argparse.ArgumentParser(add_help=True)
-    parser.add_argument("--run-test", default=None,
-                        help="Run named test automatically on startup.")
-    parser.add_argument("--max-frames", type=int, default=0,
-                        help="Auto-quit after N pumped frames (0 = disabled).")
-    parser.add_argument("--dev-console", action="store_true", default=False,
-                        help="Enable in-game Python scripting console commands (py/pye/reloadmod).")
+    parser.add_argument(
+        "--run-test", default=None, help="Run named test automatically on startup."
+    )
+    parser.add_argument(
+        "--max-frames",
+        type=int,
+        default=0,
+        help="Auto-quit after N pumped frames (0 = disabled).",
+    )
+    parser.add_argument(
+        "--dev-console",
+        action="store_true",
+        default=False,
+        help="Enable in-game Python scripting console commands (py/pye/reloadmod).",
+    )
     args, _unknown = parser.parse_known_args()
 
     app = FifeTestApplication(

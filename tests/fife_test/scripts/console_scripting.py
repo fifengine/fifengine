@@ -21,7 +21,6 @@ import traceback
 from contextlib import redirect_stderr, redirect_stdout
 from typing import Callable, NamedTuple
 
-
 ScriptingResult = NamedTuple(
     "ScriptingResult",
     [("handled", bool), ("ok", bool), ("text", str)],
@@ -57,7 +56,9 @@ class ConsoleScripting:
     commands while curated bindings (engine/test state) stay fresh.
     """
 
-    def __init__(self, host, namespace_provider: Callable[[], dict], *, main_thread_ident=None):
+    def __init__(
+        self, host, namespace_provider: Callable[[], dict], *, main_thread_ident=None
+    ):
         self._host = host
         self._namespace_provider = namespace_provider
         self._main_thread_ident = (
@@ -122,8 +123,7 @@ class ConsoleScripting:
         # Persist non-curated keys/updated values; curated keys refresh next call.
         # Exclude __builtins__ which exec/eval may inject into the namespace.
         self._user_ns = {
-            k: v for k, v in ns.items()
-            if k not in curated and k != "__builtins__"
+            k: v for k, v in ns.items() if k not in curated and k != "__builtins__"
         }
 
     def _capture_exec(self, source: str, ns: dict):
@@ -252,7 +252,9 @@ class ConsoleScripting:
             return ScriptingResult(True, False, _truncate(_format_exception(err)))
 
         if not isinstance(result, dict):
-            return ScriptingResult(True, False, f"reloadmod: unexpected result: {result!r}")
+            return ScriptingResult(
+                True, False, f"reloadmod: unexpected result: {result!r}"
+            )
 
         if result.get("ok"):
             module_file = None

@@ -116,6 +116,7 @@ class Manager:
 
         Used by :meth:`Widget.destroy`.
         """
+
         def _remove(node):
             self.removeWidget(node)
             if node._top_added:

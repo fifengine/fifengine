@@ -314,7 +314,9 @@ class FifeTestApplication(PychanApplicationBase):
 
         if self._max_frames > 0 and self._pump_count >= self._max_frames:
             # Give the running test a chance to report before exit.
-            if self.testmanager.runningtest and hasattr(self.testmanager.runningtest, "finalize"):
+            if self.testmanager.runningtest and hasattr(
+                self.testmanager.runningtest, "finalize"
+            ):
                 try:
                     self.testmanager.runningtest.finalize()
                 except Exception as err:

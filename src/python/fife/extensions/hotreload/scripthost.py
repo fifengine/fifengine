@@ -17,17 +17,18 @@ import sys
 import traceback
 from collections import deque
 
-
-_SWIG_BINDING_MODULES = frozenset({
-    "fife.fife",
-    "fife.fifechan",
-    "fife._fife",
-    "fife._fifechan",
-    "_fife",
-    "_fifechan",
-    "_fife_swig",
-    "_fifechan_swig",
-})
+_SWIG_BINDING_MODULES = frozenset(
+    {
+        "fife.fife",
+        "fife.fifechan",
+        "fife._fife",
+        "fife._fifechan",
+        "_fife",
+        "_fifechan",
+        "_fife_swig",
+        "_fifechan_swig",
+    }
+)
 
 
 class ScriptHost:
@@ -148,11 +149,13 @@ class ScriptHost:
         Nested process() calls are rejected to prevent re-entrant reload/pump work.
         """
         if self._processing:
-            return [{
-                "ok": False,
-                "error": "nested ScriptHost.process() is not allowed",
-                "exception_type": "RuntimeError",
-            }]
+            return [
+                {
+                    "ok": False,
+                    "error": "nested ScriptHost.process() is not allowed",
+                    "exception_type": "RuntimeError",
+                }
+            ]
         self._processing = True
         results = []
         try:
@@ -162,11 +165,13 @@ class ScriptHost:
                     value = fn(*args, **kwargs)
                     results.append({"ok": True, "value": value})
                 except BaseException as err:
-                    results.append({
-                        "ok": False,
-                        "error": "".join(traceback.format_exception(err)).rstrip(),
-                        "exception_type": type(err).__name__,
-                    })
+                    results.append(
+                        {
+                            "ok": False,
+                            "error": "".join(traceback.format_exception(err)).rstrip(),
+                            "exception_type": type(err).__name__,
+                        }
+                    )
         finally:
             self._processing = False
         return results
