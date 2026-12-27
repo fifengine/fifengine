@@ -248,14 +248,14 @@ class TestFifeSettingsEntry:
 class TestFifeSettingsReload:
     def _write_settings(self, path, full_screen, resolution="1024x768"):
         path.write_text(
-            """<?xml version='1.0' encoding='UTF-8'?>
+            f"""<?xml version='1.0' encoding='UTF-8'?>
 <Settings>
   <Module name="FIFE">
-    <Setting name="FullScreen" type="bool">{}</Setting>
-    <Setting name="ScreenResolution" type="str">{}</Setting>
+    <Setting name="FullScreen" type="bool">{str(full_screen)}</Setting>
+    <Setting name="ScreenResolution" type="str">{resolution}</Setting>
   </Module>
 </Settings>
-""".format(str(full_screen), resolution),
+""",
             encoding="utf-8",
         )
 

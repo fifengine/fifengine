@@ -182,7 +182,13 @@ class ScrollArea(Widget):
     content = property(_getContent, _setContent)
 
     def _destroy_children(self):
-        """Return direct child widgets to destroy."""
+        """Return direct child widgets to destroy.
+
+        Returns
+        -------
+        list
+            The wrapped content widget, if any.
+        """
         if self._content is None:
             return []
         return [self._content]

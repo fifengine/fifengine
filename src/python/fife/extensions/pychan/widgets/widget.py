@@ -582,7 +582,13 @@ class Widget:
         self.afterHide()
 
     def _destroy_children(self):
-        """Return direct child widgets to destroy."""
+        """Return direct child widgets to destroy.
+
+        Returns
+        -------
+        list
+            Direct child widgets.
+        """
         return self.findChildren(parent=self)
 
     def destroy(self, recursive=True):

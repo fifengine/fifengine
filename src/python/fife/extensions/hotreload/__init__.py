@@ -7,16 +7,16 @@ This package provides mechanism only (no file watching, no module policy).
 ScriptHost and deferred reload scheduling are built on top of these helpers.
 """
 
+from .console import ConsoleCommandRegistry as ConsoleCommandRegistry
+from .console import bind_key_filter as bind_key_filter
+from .console import clear_console_commands as clear_console_commands
+from .console import clear_key_filter as clear_key_filter
 from .console import (
-    ConsoleCommandRegistry,
-    bind_key_filter,
-    clear_console_commands,
-    clear_key_filter,
-    get_default_console_command_registry,
-    register_console_command,
-    unregister_console_command,
+    get_default_console_command_registry as get_default_console_command_registry,
 )
-from .scripthost import ScriptHost
+from .console import register_console_command as register_console_command
+from .console import unregister_console_command as unregister_console_command
+from .scripthost import ScriptHost as ScriptHost
 
 
 def detach_director(obj):
@@ -38,7 +38,10 @@ def detach_director(obj):
     - If the proxy is disowned (``thisown`` is False), ownership is restored to
       Python.  **This is safe only when C++ no longer holds a reference.**
 
-    Returns the same object for convenient call-site use.
+    Returns
+    -------
+    object or None
+        The same object for convenient call-site use.
     """
     if obj is None:
         return None

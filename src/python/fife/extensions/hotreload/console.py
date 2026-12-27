@@ -10,6 +10,7 @@ object on every reload and keeps command registration policy in Python.
 
 from __future__ import annotations
 
+import contextlib
 import traceback
 
 
@@ -31,14 +32,31 @@ class ConsoleCommandRegistry:
         return self._executer
 
     def register_console_command(self, name, fn):
-        """Register *fn* as handler for *name*. Replaces existing handler."""
+        """Register *fn* as handler for *name*. Replaces existing handler.
+
+        Returns
+        -------
+        callable
+            The registered handler.
+
+        Raises
+        ------
+        ValueError
+            If *name* is not a non-empty string.
+        """
         if not isinstance(name, str) or not name:
             raise ValueError("command name must be a non-empty string")
         self._commands[name] = fn
         return fn
 
     def unregister_console_command(self, name):
-        """Remove handler for *name*. Returns True if it existed."""
+        """Remove handler for *name*.
+
+        Returns
+        -------
+        bool
+            True if a handler existed and was removed.
+        """
         return self._commands.pop(name, None) is not None
 
     def clear_console_commands(self):
@@ -46,7 +64,13 @@ class ConsoleCommandRegistry:
         self._commands.clear()
 
     def dispatch(self, command_line):
-        """Dispatch a raw console command line and return a string response."""
+        """Dispatch a raw console command line.
+
+        Returns
+        -------
+        str
+            The command response string.
+        """
         if command_line is None:
             command_line = ""
         if not isinstance(command_line, str):
@@ -76,6 +100,11 @@ class ConsoleCommandRegistry:
         The executer delegates onConsoleCommand() to ``dispatch()``. It is kept
         on the registry so callers can retain a single stable object across
         reloads.
+
+        Returns
+        -------
+        fife.ConsoleExecuter
+            The stable executer instance.
         """
         if self._executer is not None:
             return self._executer
@@ -109,7 +138,10 @@ class ConsoleCommandRegistry:
     def attach(self, console, on_tools_click=None):
         """Install this registry's stable executer on *console*.
 
-        Returns the stable executer.
+        Returns
+        -------
+        fife.ConsoleExecuter
+            The stable executer instance.
         """
         executer = self.create_executer(on_tools_click=on_tools_click)
         console.setConsoleExecuter(executer)
@@ -120,12 +152,24 @@ _default_registry = ConsoleCommandRegistry()
 
 
 def register_console_command(name, fn):
-    """Register command on the default console command registry."""
+    """Register command on the default console command registry.
+
+    Returns
+    -------
+    callable
+        The registered handler.
+    """
     return _default_registry.register_console_command(name, fn)
 
 
 def unregister_console_command(name):
-    """Unregister command from the default console command registry."""
+    """Unregister command from the default console command registry.
+
+    Returns
+    -------
+    bool
+        True if a handler existed and was removed.
+    """
     return _default_registry.unregister_console_command(name)
 
 
@@ -135,7 +179,13 @@ def clear_console_commands():
 
 
 def get_default_console_command_registry():
-    """Return the module-default ConsoleCommandRegistry."""
+    """Return the module-default ConsoleCommandRegistry.
+
+    Returns
+    -------
+    ConsoleCommandRegistry
+        The shared default registry.
+    """
     return _default_registry
 
 
@@ -145,14 +195,17 @@ def bind_key_filter(event_manager, key_filter, host=None, key="__key_filter__"):
     When *host* is provided, the filter is owned under *key* and its release
     callback clears the event manager's key filter. This prevents Python from
     garbage-collecting a disowned director filter while C++ still uses it.
+
+    Returns
+    -------
+    object
+        The key filter that was installed.
     """
     if host is not None:
         # release callback clears the installed filter
         def _release(_obj):
-            try:
+            with contextlib.suppress(Exception):
                 event_manager.setKeyFilter(None)
-            except Exception:
-                pass
 
         host.own(key_filter, key=key, release=_release)
     event_manager.setKeyFilter(key_filter)
@@ -161,9 +214,7 @@ def bind_key_filter(event_manager, key_filter, host=None, key="__key_filter__"):
 
 def clear_key_filter(event_manager, host=None, key="__key_filter__"):
     """Clear key filter and release host-owned reference if present."""
-    try:
+    with contextlib.suppress(Exception):
         event_manager.setKeyFilter(None)
-    except Exception:
-        pass
     if host is not None:
         host.release(key)

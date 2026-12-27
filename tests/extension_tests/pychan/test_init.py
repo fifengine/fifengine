@@ -68,8 +68,7 @@ class TestPychanInit:
 
     def test_init_is_idempotent_reuses_manager(self, monkeypatch):
         from fife.extensions import pychan
-        from fife.extensions.pychan import internal
-        from fife.extensions.pychan import compat
+        from fife.extensions.pychan import compat, internal
 
         created = []
 

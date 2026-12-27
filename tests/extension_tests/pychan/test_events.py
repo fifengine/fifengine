@@ -4,11 +4,11 @@
 import weakref
 
 import pytest
-
-from fife import fifechan
 from fife.extensions.pychan import events
 from fife.extensions.pychan.events import EventListenerBase, EventMapper
 from fife.extensions.pychan.internal import Manager
+
+from fife import fifechan
 
 
 class DummyWidget:

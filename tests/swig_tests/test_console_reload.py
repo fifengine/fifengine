@@ -37,7 +37,13 @@ class _RaisingExec(fife.ConsoleExecuter):
 
 @pytest.fixture(scope="module")
 def console_env():
-    """A module-scoped engine with a FifechanManager/Console."""
+    """A module-scoped engine with a FifechanManager/Console.
+
+    Yields
+    ------
+    tuple
+        ``(engine, gui_manager, console)`` for console reload tests.
+    """
     engine = fife.Engine()
     settings = engine.getSettings()
     if hasattr(settings, "setRenderBackend"):

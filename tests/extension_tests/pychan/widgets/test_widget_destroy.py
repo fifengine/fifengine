@@ -4,11 +4,10 @@
 import weakref
 
 import pytest
-
 from fife.extensions import pychan
+from fife.extensions.pychan import events
 from fife.extensions.pychan.internal import Manager
 from fife.extensions.pychan.widgets import Button, Container, ScrollArea
-from fife.extensions.pychan import events
 
 
 class _Hook:

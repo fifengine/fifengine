@@ -7,7 +7,13 @@ from pathlib import Path
 
 
 def _load_scripthost():
-    """Load ScriptHost without importing the fife SWIG package."""
+    """Load ScriptHost without importing the fife SWIG package.
+
+    Returns
+    -------
+    type
+        The ScriptHost class.
+    """
     try:
         from fife.extensions.hotreload.scripthost import ScriptHost
 
@@ -228,7 +234,13 @@ class TestScriptHostExecuteReload:
 
 
 def _load_console_registry():
-    """Load ConsoleCommandRegistry without importing the fife SWIG package."""
+    """Load ConsoleCommandRegistry without importing the fife SWIG package.
+
+    Returns
+    -------
+    type
+        The ConsoleCommandRegistry class.
+    """
     try:
         from fife.extensions.hotreload.console import ConsoleCommandRegistry
 
@@ -355,10 +367,7 @@ class TestScriptHostReentrancy:
 class TestKeyFilterHelper:
     def test_bind_key_filter_keeps_ref_and_clears(self):
         try:
-            from fife.extensions.hotreload.console import (
-                bind_key_filter,
-                clear_key_filter,
-            )
+            from fife.extensions.hotreload.console import bind_key_filter
         except Exception:
             root = Path(__file__).resolve().parents[2]
             module_path = root / "src/python/fife/extensions/hotreload/console.py"
@@ -370,7 +379,6 @@ class TestKeyFilterHelper:
             sys.modules[spec.name] = module
             spec.loader.exec_module(module)
             bind_key_filter = module.bind_key_filter
-            clear_key_filter = module.clear_key_filter
 
         class FakeEventManager:
             def __init__(self):

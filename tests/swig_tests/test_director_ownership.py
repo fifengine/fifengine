@@ -15,9 +15,9 @@ import gc
 import os
 
 import pytest
+from fife.extensions.hotreload import detach_director
 
 from fife import fife
-from fife.extensions.hotreload import detach_director
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")

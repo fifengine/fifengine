@@ -11,6 +11,7 @@ pump boundary, execute source safely, and reload pure-Python modules.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import os
 import sys
@@ -67,10 +68,8 @@ class ScriptHost:
                 self._owners_by_id.pop(id(old["obj"]), None)
                 callback = old.get("release")
                 if callback is not None:
-                    try:
+                    with contextlib.suppress(Exception):
                         callback(old["obj"])
-                    except Exception:
-                        pass
             elif old is not None:
                 # Same object, same key: drop stale id mapping before replacing.
                 self._owners_by_id.pop(id(old["obj"]), None)
@@ -105,12 +104,10 @@ class ScriptHost:
 
         callback = entry.get("release")
         if callback is not None:
-            try:
+            # Cleanup should continue; caller can use release_all/process for
+            # structured reporting when needed.
+            with contextlib.suppress(Exception):
                 callback(entry["obj"])
-            except Exception:
-                # Cleanup should continue; caller can use release_all/process for
-                # structured reporting when needed.
-                pass
         return True
 
     def release_all(self):
@@ -147,6 +144,11 @@ class ScriptHost:
 
         Never raises; each item produces a structured result dict.
         Nested process() calls are rejected to prevent re-entrant reload/pump work.
+
+        Returns
+        -------
+        list[dict]
+            One result dict per processed callable (or one error dict when nested).
         """
         if self._processing:
             return [
@@ -177,7 +179,13 @@ class ScriptHost:
         return results
 
     def execute(self, source, namespace=None):
-        """Execute Python source in *namespace* and capture errors."""
+        """Execute Python source in *namespace* and capture errors.
+
+        Returns
+        -------
+        dict
+            Result dict with ``ok`` and either ``namespace`` or error details.
+        """
         ns = {} if namespace is None else namespace
         try:
             exec(source, ns, ns)
@@ -194,6 +202,11 @@ class ScriptHost:
 
         SWIG binding modules are refused. Errors are captured and returned as
         structured data; this method does not raise for reload failures.
+
+        Returns
+        -------
+        dict
+            Result dict with ``ok``, ``reloaded``, and ``failed`` information.
         """
         names = []
         for module in modules:
@@ -231,10 +244,8 @@ class ScriptHost:
                 cached = getattr(module_obj, "__cached__", None)
                 source = getattr(module_obj, "__file__", None)
                 if cached and source and source.endswith(".py"):
-                    try:
+                    with contextlib.suppress(OSError):
                         os.remove(cached)
-                    except OSError:
-                        pass
                 importlib.invalidate_caches()
                 module_obj = importlib.reload(module_obj)
                 reloaded.append(name)

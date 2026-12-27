@@ -288,10 +288,16 @@ class TabbedArea(Container):
         return tabbedareaClone
 
     def _destroy_children(self):
-        """Return direct child widgets and tabs to destroy."""
+        """Return direct child widgets and tabs to destroy.
+
+        Returns
+        -------
+        list
+            Child widgets and associated tab widgets.
+        """
         children = list(self.children)
         seen = set()
-        for child in children:
+        for child in list(children):
             tab = getattr(child, "tab", None)
             if tab is not None and id(tab) not in seen:
                 seen.add(id(tab))

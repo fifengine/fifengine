@@ -101,7 +101,7 @@ class Timer(fife.TimeEvent):
 
     @property
     def _manager(self):
-        """Return active or current global manager (backward-compat attribute)."""
+        """Active or current global manager (backward-compat attribute)."""
         return self._active_manager if self._active_manager is not None else get_manager()
 
     def start(self):
@@ -111,6 +111,11 @@ class Timer(fife.TimeEvent):
         This registers the timer with the current global time manager.  The
         time manger then calls the timers updateEvent() function when the delay
         time has passed.
+
+        Raises
+        ------
+        RuntimeError
+            If the global timer manager is not initialized.
         """
         if self._active:
             return

@@ -40,6 +40,7 @@ Available Events
 
 """
 
+import contextlib
 import traceback
 import weakref
 
@@ -156,11 +157,9 @@ class EventListenerBase:
         widget = self.widget_ref() if hasattr(self, "widget_ref") else None
         real_widget = getattr(widget, "real_widget", None)
         if real_widget is not None:
-            try:
+            # Real widget may already be gone during teardown.
+            with contextlib.suppress(Exception):
                 self.doDetach(real_widget)
-            except Exception:
-                # Real widget may already be gone during teardown.
-                pass
         self.is_attached = False
         self.widget_ref = None
         self.events = {}
