@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_CONTROLLER_ENGINE_I
+#define SWIG_FIFE_CONTROLLER_ENGINE_I
 %module fife
 %{
 #include "controller/engine.h"
@@ -273,3 +275,4 @@ namespace FIFE {
     $self->setGuiManager(std::unique_ptr<FIFE::IGUIManager>(guimanager));
   }
 }
+#endif /* SWIG_FIFE_CONTROLLER_ENGINE_I */

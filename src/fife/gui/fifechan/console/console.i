@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_GUI_FIFECHAN_CONSOLE_CONSOLE_I
+#define SWIG_FIFE_GUI_FIFECHAN_CONSOLE_CONSOLE_I
 %{
 #include "gui/fifechan/console/console.h"
 %}
@@ -50,3 +52,4 @@ namespace FIFE {
 		ConsoleExecuter* getConsoleExecuter() const;
 	};
 }
+#endif /* SWIG_FIFE_GUI_FIFECHAN_CONSOLE_CONSOLE_I */

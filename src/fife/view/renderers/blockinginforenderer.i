@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIEW_RENDERERS_BLOCKINGINFORENDERER_I
+#define SWIG_FIFE_VIEW_RENDERERS_BLOCKINGINFORENDERER_I
 %module fife
 %{
 #include "view/renderers/blockinginforenderer.h"
@@ -21,3 +23,4 @@ namespace FIFE {
 		BlockingInfoRenderer(RenderBackend* renderbackend, int32_t position);
 	};
 }
+#endif /* SWIG_FIFE_VIEW_RENDERERS_BLOCKINGINFORENDERER_I */

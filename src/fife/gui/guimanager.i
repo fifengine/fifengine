@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_GUI_GUIMANAGER_I
+#define SWIG_FIFE_GUI_GUIMANAGER_I
 %module fife
 %{
 #include "gui/guimanager.h"
@@ -17,3 +19,4 @@ namespace FIFE {
 		virtual float getDPIScale() const;
 	};
 }
+#endif /* SWIG_FIFE_GUI_GUIMANAGER_I */

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_UTIL_TIME_TIMEMANAGER_I
+#define SWIG_FIFE_UTIL_TIME_TIMEMANAGER_I
 %module fife
 %{
 #include "util/time/timemanager.h"
@@ -23,3 +25,4 @@ namespace FIFE {
 		void unregisterEvent(TimeEvent* event);
         };
 }
+#endif /* SWIG_FIFE_UTIL_TIME_TIMEMANAGER_I */

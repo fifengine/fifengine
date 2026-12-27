@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_GUI_FIFECHAN_BASE_GUI_IMAGE_I
+#define SWIG_FIFE_GUI_FIFECHAN_BASE_GUI_IMAGE_I
 %{
 #include <fifechan/image.hpp>
 #include "gui/fifechan/base/gui_image.h"
@@ -29,3 +31,4 @@ namespace FIFE {
 		int32_t getHeight() const;
 	};
 }
+#endif /* SWIG_FIFE_GUI_FIFECHAN_BASE_GUI_IMAGE_I */

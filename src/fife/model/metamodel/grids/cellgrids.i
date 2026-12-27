@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_MODEL_METAMODEL_GRIDS_CELLGRIDS_I
+#define SWIG_FIFE_MODEL_METAMODEL_GRIDS_CELLGRIDS_I
 %module fife
 %{
 #include "model/metamodel/grids/cellgrid.h"
@@ -87,3 +89,4 @@ namespace FIFE {
 		std::vector<ModelCoordinate> getCoordinatesInLine(const ModelCoordinate& start, const ModelCoordinate& end);
 	};
 }
+#endif /* SWIG_FIFE_MODEL_METAMODEL_GRIDS_CELLGRIDS_I */

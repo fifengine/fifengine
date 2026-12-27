@@ -1478,7 +1478,7 @@ endif()
 #   - https://cmake.org/cmake/help/latest/module/UseSWIG.html
 #
 # Relevant Swig docs:
-#   - https://www.swig.org/Doc4.4/Python.html
+#   - https://www.swig.org/Doc4.5/Python.html
 #
 #------------------------------------------------------------------------------
 
@@ -1500,20 +1500,23 @@ if(BUILD_PYTHON_BINDINGS)
   # -dirvtable               # Pseudo virtual table for director dispatch
   # -fastproxy               # Direct C API calls instead of Python proxy wrappers
   # -keyword                 # Enable keyword arguments
-  # -w511 -w473 -w404 -w314  # Warning suppression flags
   set(
     CMAKE_SWIG_FLAGS
     -fastdispatch
     -dirvtable
     -fastproxy
     -keyword
-    # Enable all SWIG warnings (ownership contract); specific known
-    # noise is suppressed with -wNNN below. Lint ownership separately.
+    # Enable all SWIG warnings (ownership contract). Lint ownership separately.
+    # NOTE: -Wall means "remove all warning suppression" in SWIG (and implies
+    # -Wextra), which also disables -wNNN and %warnfilter/#pragma nowarn.
+    # Keep -Wall accepted; do not add global -w suppressions here (they would be
+    # dead under -Wall). Handle remaining noise by fixing causes or, if ever
+    # needed, by revisiting the -Wall policy with approval.
     -Wall
-    -w511
-    -w473
-    -w404
-    -w314
+    # -w511  # dead under -Wall (SWIGWARN_LANG_OVERLOAD_KEYWORD)
+    # -w473  # dead under -Wall (SWIGWARN_TYPEMAP_DIRECTOROUT_PTR)
+    # -w404  # dead under -Wall (SWIGWARN_TYPE_REDEFINED / duplicate template instantiation)
+    # -w314  # dead under -Wall (SWIGWARN_PARSE_KEYWORD)
   )
 
   if(ENABLE_MOVIE)

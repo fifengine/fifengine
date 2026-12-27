@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VFS_VFS_I
+#define SWIG_FIFE_VFS_VFS_I
 %module fife
 %{
 #include "util/base/exception.h"
@@ -32,3 +34,4 @@ namespace FIFE {
 		std::set<std::string> listDirectories(const std::string& path) const;
 	};
 }
+#endif /* SWIG_FIFE_VFS_VFS_I */

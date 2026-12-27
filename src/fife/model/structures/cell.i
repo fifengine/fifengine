@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_MODEL_STRUCTURES_CELL_I
+#define SWIG_FIFE_MODEL_STRUCTURES_CELL_I
 %module fife
 %{
 #include "model/structures/cell.h"
@@ -78,3 +80,4 @@ namespace FIFE {
 %template(InstanceSet) std::set<FIFE::Instance*>;
 %template(CellSet) std::set<FIFE::Cell*>;
 %template(CellVector) std::vector<FIFE::Cell*>;
+#endif /* SWIG_FIFE_MODEL_STRUCTURES_CELL_I */

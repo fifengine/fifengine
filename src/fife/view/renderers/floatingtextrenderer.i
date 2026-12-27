@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIEW_RENDERERS_FLOATINGTEXTRENDERER_I
+#define SWIG_FIFE_VIEW_RENDERERS_FLOATINGTEXTRENDERER_I
 %module fife
 %{
 #include "view/renderers/floatingtextrenderer.h"
@@ -32,3 +34,4 @@ namespace FIFE {
 	};
 
 }
+#endif /* SWIG_FIFE_VIEW_RENDERERS_FLOATINGTEXTRENDERER_I */

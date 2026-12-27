@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_MODEL_STRUCTURES_CELLCACHE_I
+#define SWIG_FIFE_MODEL_STRUCTURES_CELLCACHE_I
 %module fife
 %{
 #include "model/structures/cellcache.h"
@@ -72,3 +74,4 @@ namespace FIFE {
 			bool isStaticSize();
 	};
 }
+#endif /* SWIG_FIFE_MODEL_STRUCTURES_CELLCACHE_I */

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIDEO_WINDOW_DISPLAY_I
+#define SWIG_FIFE_VIDEO_WINDOW_DISPLAY_I
 %module fife
 %{
 #include "video/window/display.h"
@@ -67,3 +69,4 @@ Display.getDesktopMode = staticmethod(DisplayHelper_getDesktopMode)
 Display.getSupportedModes = staticmethod(DisplayHelper_getSupportedModes)
 Display.getClosestMode = staticmethod(DisplayHelper_getClosestMode)
 %}
+#endif /* SWIG_FIFE_VIDEO_WINDOW_DISPLAY_I */

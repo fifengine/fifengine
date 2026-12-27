@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIDEO_WINDOW_WINDOWSETTINGS_I
+#define SWIG_FIFE_VIDEO_WINDOW_WINDOWSETTINGS_I
 %module fife
 %{
 #include "video/window/windowsettings.h"
@@ -42,3 +44,4 @@ struct WindowSettings {
 };
 
 }
+#endif /* SWIG_FIFE_VIDEO_WINDOW_WINDOWSETTINGS_I */

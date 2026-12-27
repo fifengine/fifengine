@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_EVENTCHANNEL_EVENTCHANNEL_I
+#define SWIG_FIFE_EVENTCHANNEL_EVENTCHANNEL_I
 %module fife
 %{
 #include "eventchannel/base/event.h"
@@ -493,3 +495,4 @@ for _name in dir(_mod):
         continue
     setattr(Key, _name, _val)
 %}
+#endif /* SWIG_FIFE_EVENTCHANNEL_EVENTCHANNEL_I */

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_GUI_FIFECHAN_FIFECHANMANAGER_I
+#define SWIG_FIFE_GUI_FIFECHAN_FIFECHANMANAGER_I
 %{
 #include <fifechan.hpp>
 #include "gui/fifechan/fifechanmanager.h"
@@ -60,3 +62,4 @@ namespace FIFE {
 		virtual bool onSdlEvent(SDL_Event& evt);
 	};
 }
+#endif /* SWIG_FIFE_GUI_FIFECHAN_FIFECHANMANAGER_I */

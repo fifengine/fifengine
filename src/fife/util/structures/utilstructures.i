@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_UTIL_STRUCTURES_UTILSTRUCTURES_I
+#define SWIG_FIFE_UTIL_STRUCTURES_UTILSTRUCTURES_I
 %{
 #include "util/structures/point.h"
 #include "util/structures/rect.h"
@@ -99,3 +101,4 @@ namespace FIFE {
 }
 
 %template(FifePointVector) std::vector<FIFE::Point>;
+#endif /* SWIG_FIFE_UTIL_STRUCTURES_UTILSTRUCTURES_I */

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIEW_RENDERERS_LIGHTRENDERER_I
+#define SWIG_FIFE_VIEW_RENDERERS_LIGHTRENDERER_I
 %module fife
 %{
 #include "view/renderers/lightrenderer.h"
@@ -95,3 +97,4 @@ namespace FIFE {
 }
 
 %template(LightRendererElementInfoVector) std::vector<FIFE::LightRendererElementInfo*>;
+#endif /* SWIG_FIFE_VIEW_RENDERERS_LIGHTRENDERER_I */

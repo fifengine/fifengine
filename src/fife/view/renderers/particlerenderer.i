@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIEW_RENDERERS_PARTICLERENDERER_I
+#define SWIG_FIFE_VIEW_RENDERERS_PARTICLERENDERER_I
 %module fife
 %{
 #include "model/structures/particleemitter.h"
@@ -99,3 +101,4 @@ namespace FIFE {
 		ParticleRenderer(RenderBackend* renderbackend, int32_t position);
 	};
 }
+#endif /* SWIG_FIFE_VIEW_RENDERERS_PARTICLERENDERER_I */

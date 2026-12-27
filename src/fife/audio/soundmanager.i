@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_AUDIO_SOUNDMANAGER_I
+#define SWIG_FIFE_AUDIO_SOUNDMANAGER_I
 %module soundmanager
 %{
 #include "audio/soundmanager.h"
@@ -225,3 +227,4 @@ namespace FIFE {
 		void setMinGain(const std::string& group, float gain);
 	};
 }
+#endif /* SWIG_FIFE_AUDIO_SOUNDMANAGER_I */

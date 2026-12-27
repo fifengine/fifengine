@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_UTIL_RESOURCE_RESOURCE_I
+#define SWIG_FIFE_UTIL_RESOURCE_RESOURCE_I
 %module fife
 
 %{
@@ -63,3 +65,4 @@ namespace FIFE {
 		virtual size_t getTotalResources() const = 0;
 	};
 }
+#endif /* SWIG_FIFE_UTIL_RESOURCE_RESOURCE_I */
