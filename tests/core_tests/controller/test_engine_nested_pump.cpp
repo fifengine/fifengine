@@ -4,8 +4,7 @@
 #include "controller/engine.h"
 #include "util/time/timeevent.h"
 #include "util/time/timemanager.h"
-#include <catch2/catch_test_macros.hpp>
-
+#include <catch2/catch_test_macros.hpp> // NOLINT(build/include_alpha)
 namespace
 {
     class ProbeEvent : public FIFE::TimeEvent
@@ -26,7 +25,8 @@ namespace
     class NestedPumpEvent : public FIFE::TimeEvent
     {
         public:
-            NestedPumpEvent(FIFE::Engine& engine, int32_t period = 0) : FIFE::TimeEvent(period), m_engine(engine)
+            explicit NestedPumpEvent(FIFE::Engine& engine, int32_t period = 0)
+                : FIFE::TimeEvent(period), m_engine(engine)
             {
             }
 
