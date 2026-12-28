@@ -53,7 +53,7 @@ class TestEventMapperAttachDetach:
             return original(w)
 
         mapper.listener[events.ACTION_EVENT].attach = spy
-        mapper.capture("action", lambda: None)
+        mapper.capture("action", lambda: None, "default")
         assert calls == [widget]
 
     def test_mapper_attach_attaches_with_widget_ref(self, fake_manager):
@@ -78,7 +78,7 @@ class TestEventMapperAttachDetach:
     def test_reattach_is_idempotent(self, fake_manager):
         widget = DummyWidget()
         mapper = EventMapper(widget)
-        mapper.capture("action", lambda: None)
+        mapper.capture("action", lambda: None, "default")
         listener = mapper.listener[events.ACTION_EVENT]
         assert listener.is_attached is True
         # second attach should not raise and should stay attached
@@ -90,7 +90,7 @@ class TestEventMapperAttachDetach:
         widget = DummyWidget()
         mapper = EventMapper(widget)
         calls = []
-        mapper.capture("action", lambda: None)
+        mapper.capture("action", lambda: None, "default")
         listener = mapper.listener[events.ACTION_EVENT]
 
         original = listener.doDetach
@@ -108,7 +108,7 @@ class TestEventMapperAttachDetach:
         widget = DummyWidget()
         mapper = EventMapper(widget)
         calls = []
-        mapper.capture("action", lambda: None)
+        mapper.capture("action", lambda: None, "default")
         listener = mapper.listener[events.ACTION_EVENT]
         original = listener.doDetach
 
@@ -124,7 +124,7 @@ class TestEventMapperAttachDetach:
     def test_detach_clears_callbacks(self, fake_manager):
         widget = DummyWidget()
         mapper = EventMapper(widget)
-        mapper.capture("action", lambda: None)
+        mapper.capture("action", lambda: None, "default")
         mapper.detach()
         assert mapper.getCapturedEvents() == []
         # listeners should have no registered event callbacks
