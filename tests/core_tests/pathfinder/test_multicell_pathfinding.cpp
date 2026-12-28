@@ -97,7 +97,7 @@ namespace
                 (void)m2;
             }
 
-            bool isBlocked(CellTypeInfo t) const
+            static bool isBlocked(CellTypeInfo t)
             {
                 return t == CTYPE_STATIC_BLOCKER || t == CTYPE_DYNAMIC_BLOCKER || t == CTYPE_CELL_BLOCKER;
             }

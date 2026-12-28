@@ -503,9 +503,9 @@ namespace FIFE::glcore_draw
 
             struct InstanceAttribute
             {
-                    uint32_t index;
-                    GLint size;
-                    size_t offsetFloats;
+                    uint32_t index{0};
+                    GLint size{0};
+                    size_t offsetFloats{0};
             };
             std::array<InstanceAttribute, 4> const attributes{{
                 {.index = 1U, .size = 2, .offsetFloats = 0U}, // aInstancePos

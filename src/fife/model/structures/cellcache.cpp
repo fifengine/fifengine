@@ -1675,14 +1675,14 @@ namespace FIFE
         return m_staticSize;
     }
 
-    void CellCache::setBlockingUpdate(bool update)
+    void CellCache::setBlockingUpdate(bool shouldUpdate)
     {
-        m_blockingUpdate = update;
+        m_blockingUpdate = shouldUpdate;
     }
 
-    void CellCache::setSizeUpdate(bool update)
+    void CellCache::setSizeUpdate(bool shouldUpdate)
     {
-        m_sizeUpdate = update;
+        m_sizeUpdate = shouldUpdate;
     }
 
     void CellCache::update()

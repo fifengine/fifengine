@@ -766,7 +766,7 @@ namespace FIFE
     }
 
     void Trigger::addDistanceToPointCondition(
-        Instance* subject, Layer* layer, ExactModelCoordinate const & point, double radius)
+        Instance* subject, Layer const * layer, ExactModelCoordinate const & point, double radius)
     {
         if (subject == nullptr) {
             throw NotSet("Distance trigger conditions require a subject instance");

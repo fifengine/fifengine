@@ -499,7 +499,7 @@ namespace FIFE
         doc.SaveFile(filename.c_str());
     }
 
-    void MapSaver::writeLayerLights(
+    /* static */ void MapSaver::writeLayerLights(
         Map const & map, Layer const & layer, XML::Document& doc, XML::Element* layerElement)
     {
         auto const & cameras = map.getCameras();

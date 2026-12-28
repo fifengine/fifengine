@@ -279,8 +279,8 @@ namespace FIFE
         struct Corner
         {
                 Point center;
-                int32_t start;
-                int32_t end;
+                int32_t start{0};
+                int32_t end{0};
         };
         std::array<Corner, 4> const corners = {
             Corner{.center = Point(x + cr, y + cr), .start = 180, .end = 270},

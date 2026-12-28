@@ -32,10 +32,10 @@ namespace FIFE
             struct FIFE_API s_info
             {
                     std::string name;
-                    uint32_t packedLength;
-                    uint32_t unpackedLength;
-                    uint32_t offset;
-                    uint32_t type;
+                    uint32_t packedLength{0};
+                    uint32_t unpackedLength{0};
+                    uint32_t offset{0};
+                    uint32_t type{0};
             };
 
             /** Constructor

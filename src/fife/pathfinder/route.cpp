@@ -36,12 +36,13 @@ namespace FIFE
         m_status(ROUTE_CREATED),
         m_startNode(start),
         m_endNode(end),
+        m_path(),
+        m_current(),
         m_walked(0),
         m_sessionId(-1),
         m_rotation(0),
         m_replanned(false),
         m_ignoresBlocker(false),
-
         m_object(nullptr)
     {
     }
@@ -457,13 +458,13 @@ namespace FIFE
             return false;
         }
         // Walk the path iterator to the new current position
-        m_path    = newPath;
-        m_current = m_path.begin();
-        m_walked  = 1;
+        auto const bestOffset = std::distance(newPath.begin(), bestIt);
+        m_path                = newPath;
+        m_current             = m_path.begin();
+        m_walked              = 1;
         // Advance to the best position
-        for (auto it = m_path.begin(); it != bestIt; ++it, ++m_walked) {
-            ++m_current;
-        }
+        std::advance(m_current, bestOffset);
+        m_walked += static_cast<uint32_t>(bestOffset);
         m_startNode = m_path.front();
         m_endNode   = m_path.back();
         m_status    = ROUTE_SOLVED;

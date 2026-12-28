@@ -25,7 +25,7 @@ namespace FIFE
 
             /** Saves mapping to file.
              */
-            void save(std::string const & data, std::string const & filename);
+            static void save(std::string const & data, std::string const & filename);
     };
 } // namespace FIFE
 #endif

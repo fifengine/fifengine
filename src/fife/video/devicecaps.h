@@ -141,27 +141,27 @@ namespace FIFE
 
             /** Returns the number of displays.
              */
-            uint8_t getDisplayCount() const;
+            static uint8_t getDisplayCount();
 
             /** Returns the display name for the given display index.
              */
-            std::string getDisplayName(uint8_t display = 0) const;
+            static std::string getDisplayName(uint8_t display = 0);
 
             /** Returns the SDL_PixelFormatEnum of the desktop for the given display index.
              */
-            uint32_t getDesktopFormat(uint8_t display = 0) const;
+            static uint32_t getDesktopFormat(uint8_t display = 0);
 
             /** Returns the refresh rate in Hz of the desktop for the given display index.
              */
-            int32_t getDesktopRefreshRate(uint8_t display = 0) const;
+            static int32_t getDesktopRefreshRate(uint8_t display = 0);
 
             /** Returns the width of the desktop resolution for the given display index.
              */
-            int32_t getDesktopWidth(uint8_t display = 0) const;
+            static int32_t getDesktopWidth(uint8_t display = 0);
 
             /** Returns the height of the desktop resolution for the given display index.
              */
-            int32_t getDesktopHeight(uint8_t display = 0) const;
+            static int32_t getDesktopHeight(uint8_t display = 0);
 
             /** Returns the bounding points for the given display index.
              *
@@ -170,13 +170,13 @@ namespace FIFE
              *  positions. Use Display::getUsableBounds() when positioning a
              *  windowed window so it does not overlap a taskbar or dock.
              */
-            Rect getDisplayBounds(uint8_t display = 0) const;
+            static Rect getDisplayBounds(uint8_t display = 0);
 
             /** Returns the video modes the given display supports.
              * Requires that SDL video was initialized, otherwise the
              * result is empty.
              */
-            std::vector<ScreenMode> getSupportedScreenModes(uint8_t display = 0) const;
+            static std::vector<ScreenMode> getSupportedScreenModes(uint8_t display = 0);
 
         private:
             std::string m_videoDriverName;
@@ -186,8 +186,8 @@ namespace FIFE
             int8_t m_renderDriverIndex;
             std::vector<std::string> m_availableRenderDrivers;
 
-            SDL_DisplayID getDisplayId(uint8_t display) const;
-            SDL_DisplayMode const * getDesktopMode(uint8_t display) const;
+            static SDL_DisplayID getDisplayId(uint8_t display);
+            static SDL_DisplayMode const * getDesktopMode(uint8_t display);
 
             /** Called in the constructor.  No need for anyone to call this
              */

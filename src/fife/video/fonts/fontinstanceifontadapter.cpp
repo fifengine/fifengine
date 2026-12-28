@@ -535,8 +535,8 @@ namespace FIFE
 
         struct BreakPosition
         {
-                std::size_t lineLength;
-                std::string::const_iterator pos;
+                std::size_t lineLength{0};
+                std::string::const_iterator pos{};
         };
         std::list<BreakPosition> break_pos;
         bool firstLine = true;

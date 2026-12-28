@@ -142,7 +142,7 @@ namespace FIFE
         return result;
     }
 
-    std::vector<FontDefinition> FontDefinitionLoader::loadFromFile(std::string const & path)
+    /* static */ std::vector<FontDefinition> FontDefinitionLoader::loadFromFile(std::string const & path)
     {
         if (path.empty()) {
             throw InvalidFormat("Path must not be empty");
@@ -156,7 +156,7 @@ namespace FIFE
         return loadFromXml(buffer.str());
     }
 
-    std::vector<FontDefinition> FontDefinitionLoader::loadFromString(std::string const & xml)
+    /* static */ std::vector<FontDefinition> FontDefinitionLoader::loadFromString(std::string const & xml)
     {
         return loadFromXml(xml);
     }

@@ -258,9 +258,8 @@ namespace FIFE
             return;
         }
 
-        CellGrid const * cell_grid = nullptr;
         if (location.getLayer() != nullptr) {
-            cell_grid = location.getLayer()->getCellGrid();
+            CellGrid const * cell_grid = location.getLayer()->getCellGrid();
             if (cell_grid == nullptr) {
                 throw Exception("Location layer without cellgrid given to Camera::setLocation");
             }
@@ -1010,7 +1009,7 @@ found_non_transparent_pixel:;
         return Rect(0, static_cast<int32_t>(m_renderbackend->getHeight()) - m_viewport.h, m_viewport.w, m_viewport.h);
     }
 
-    void Camera::renderStaticLayer(Layer* layer, bool update)
+    void Camera::renderStaticLayer(Layer* layer, bool shouldUpdate)
     {
         // ToDo: Remove this function from the camera class to something like engine pre-render.
         // ToDo: Check if partial rendering of only updated RenderItems to existing FBO is possible/faster in our case.
@@ -1024,9 +1023,9 @@ found_non_transparent_pixel:;
                 static_cast<uint32_t>(m_viewport.w),
                 static_cast<uint32_t>(m_viewport.h));
             cache->setCacheImage(cacheImage);
-            update = true;
+            shouldUpdate = true;
         }
-        if (update) {
+        if (shouldUpdate) {
             // for the case that the viewport size is not the same as the screen size,
             // we have to change the values for OpenGL backend
             Rect const rec = computeRenderTargetRect();

@@ -157,7 +157,7 @@ namespace FIFE
             double getLayerDistanceTo(Location const & location) const;
 
         private:
-            bool isValid(Layer const * layer) const;
+            static bool isValid(Layer const * layer);
 
             Layer* m_layer;
             ExactModelCoordinate m_exact_layer_coords;

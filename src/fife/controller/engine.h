@@ -142,7 +142,7 @@ namespace FIFE
              * Call this only once in your program, after you have called
              * initializePumping + (pump() * N times)
              */
-            void finalizePumping();
+            static void finalizePumping();
 
             /** Runs one cycle for the engine
              */
@@ -383,7 +383,6 @@ namespace FIFE
             bool m_lastF11State             = false;
             bool m_lastCtrlVState           = false;
             bool m_lastRenderDocHotkeyState = false;
-            bool m_pumping                  = false;
 
             EngineSettings m_settings;
             std::unique_ptr<FontManager> m_fontManager;

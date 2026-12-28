@@ -492,7 +492,7 @@ namespace FIFE
         return true;
     }
 
-    void Cursor::validateHotspot(ImagePtr const & image, int32_t x, int32_t y) const
+    /* static */ void Cursor::validateHotspot(ImagePtr const & image, int32_t x, int32_t y)
     {
         if (!image) {
             throw InvalidArgument("Cursor image is null");
@@ -506,7 +506,7 @@ namespace FIFE
         }
     }
 
-    void Cursor::validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y) const
+    /* static */ void Cursor::validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y)
     {
         if (!animation) {
             throw InvalidArgument("Cursor animation is null");
@@ -696,7 +696,7 @@ namespace FIFE
         }
     }
 
-    uint32_t Cursor::getNativeId(uint32_t cursor_id)
+    /* static */ uint32_t Cursor::getNativeId(uint32_t cursor_id)
     {
         switch (cursor_id) {
         case NC_ARROW:

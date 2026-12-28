@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -130,9 +131,10 @@ namespace FIFE
         // subject, which is the case the spatial discovery optimizes.
         auto const targetIt = m_targetWatches.find(instance);
         if (targetIt != m_targetWatches.end()) {
-            for (auto const & key : targetIt->second) {
-                m_dirtyDistances.insert(key);
-            }
+            std::copy(
+                targetIt->second.begin(),
+                targetIt->second.end(),
+                std::inserter(m_dirtyDistances, m_dirtyDistances.end()));
         }
         // Subject movement is resolved in one spatial query per subject, after
         // Layer::update() has finished moving instances.
@@ -229,9 +231,7 @@ namespace FIFE
         if (it == m_subjectWatches.end()) {
             return;
         }
-        for (auto const & key : it->second) {
-            m_dirtyDistances.insert(key);
-        }
+        std::copy(it->second.begin(), it->second.end(), std::inserter(m_dirtyDistances, m_dirtyDistances.end()));
     }
 
     void TriggerManager::discoverNearbyDistanceWatches()

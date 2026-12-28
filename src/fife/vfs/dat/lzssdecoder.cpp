@@ -70,7 +70,6 @@ namespace FIFE
         int32_t c{};
 
         int32_t i = 0;
-        int32_t j{};
         int32_t k{};
         int32_t r = kRingBufferSize - kMatchLengthUpperLimit;
 
@@ -95,8 +94,8 @@ namespace FIFE
                 buffer.at(static_cast<size_t>(r++)) = static_cast<char>(c);
                 r &= (kRingBufferSize - 1);
             } else {
-                i = inSpan[static_cast<size_t>(ibuf++)];
-                j = inSpan[static_cast<size_t>(ibuf++)];
+                i         = inSpan[static_cast<size_t>(ibuf++)];
+                int32_t j = inSpan[static_cast<size_t>(ibuf++)];
 
                 i |= ((j & 0xf0) << 4);
                 j = (j & 0x0f) + kThreshold;

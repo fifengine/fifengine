@@ -66,7 +66,7 @@ namespace FIFE
         return toMapCoordinates(intPt2doublePt(layer_coords));
     }
 
-    int32_t CellGrid::orientation(
+    /* static */ int32_t CellGrid::orientation(
         ExactModelCoordinate const & pt, ExactModelCoordinate const & pt1, ExactModelCoordinate const & pt2)
     {
         double const o = ((pt2.x - pt1.x) * (pt.y - pt1.y)) - ((pt.x - pt1.x) * (pt2.y - pt1.y));

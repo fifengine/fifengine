@@ -104,7 +104,7 @@ namespace FIFE
             /**
              * Prints Timer statistics
              */
-            void printStatistics() const;
+            static void printStatistics();
 
         private:
             // Current time in milliseconds.

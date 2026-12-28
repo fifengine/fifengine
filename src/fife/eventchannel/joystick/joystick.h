@@ -160,7 +160,7 @@ namespace FIFE
         private:
             /** Converts the int16 in -1.0 to 1.0 range.
              */
-            float convertRange(int16_t value) const;
+            static float convertRange(int16_t value);
 
             //! SDLs joystick handle
             SDL_Joystick* m_joystickHandle;

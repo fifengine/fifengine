@@ -540,7 +540,7 @@ namespace FIFE
             //! Throws InvalidArgument when subject is null.
             void addDistanceCondition(Instance* subject, Instance* target, double radius);
             void addDistanceToPointCondition(
-                Instance* subject, Layer* layer, ExactModelCoordinate const & point, double radius);
+                Instance* subject, Layer const * layer, ExactModelCoordinate const & point, double radius);
             void addTimerCondition(std::uint32_t intervalMs, bool repeat = false);
             void addScriptCondition(std::string const & handler);
 

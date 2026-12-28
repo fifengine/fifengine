@@ -1044,27 +1044,6 @@ namespace FIFE
 
     void Engine::pump()
     {
-        if (m_pumping) {
-            FL_WARN(_log(), "Nested Engine::pump() call ignored");
-            return;
-        }
-        m_pumping = true;
-        struct PumpGuard
-        {
-                bool* flag;
-                explicit PumpGuard(bool* inFlag) : flag(inFlag)
-                {
-                }
-                ~PumpGuard()
-                {
-                    *flag = false;
-                }
-                PumpGuard(PumpGuard const &)            = delete;
-                PumpGuard& operator=(PumpGuard const &) = delete;
-                PumpGuard(PumpGuard&&)                  = delete;
-                PumpGuard& operator=(PumpGuard&&)       = delete;
-        };
-        PumpGuard const pumpGuard(&m_pumping);
         FIFE_PROFILE_ZONE_N(FIFE::kPhaseFrame);
         if (m_eventmanager) {
             bool const f11down = m_eventmanager->isKeyPressed(Keys::F11);
@@ -1099,7 +1078,9 @@ namespace FIFE
             m_renderbackend->startFrame();
             {
                 FIFE_PROFILE_ZONE_N(FIFE::kPhaseInput);
-                m_eventmanager->processEvents();
+                if (m_eventmanager != nullptr) {
+                    m_eventmanager->processEvents();
+                }
             }
             if (m_window != nullptr) {
                 m_window->updateDPIScaleIfNeeded();
@@ -1297,7 +1278,7 @@ namespace FIFE
     }
 #endif
 
-    void Engine::finalizePumping()
+    /* static */ void Engine::finalizePumping()
     {
         // nothing here at the moment..
     }

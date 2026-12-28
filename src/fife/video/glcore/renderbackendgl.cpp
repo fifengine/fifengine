@@ -787,7 +787,7 @@ namespace FIFE
             255);
     }
 
-    void RenderBackendGL::prepareForOverlays()
+    /* static */ void RenderBackendGL::prepareForOverlays()
     {
         // Overlay mode is carried per batch by m_overlayType (set from
         // changeRenderInfos); no additional pipeline state is required.

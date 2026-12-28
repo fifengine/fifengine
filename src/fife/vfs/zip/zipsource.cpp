@@ -3,10 +3,12 @@
 
 #include "zipsource.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
@@ -214,9 +216,9 @@ namespace FIFE
 
         if (node != nullptr) {
             auto const files = node->getChildren(ZipContentType::File);
-            for (auto const * child : files) {
-                result.insert(child->getName());
-            }
+            std::transform(files.begin(), files.end(), std::inserter(result, result.end()), [](auto const * child) {
+                return child->getName();
+            });
         }
 
         return result;
@@ -230,9 +232,9 @@ namespace FIFE
 
         if (node != nullptr) {
             auto const dirs = node->getChildren(ZipContentType::Directory);
-            for (auto const * child : dirs) {
-                result.insert(child->getName());
-            }
+            std::transform(dirs.begin(), dirs.end(), std::inserter(result, result.end()), [](auto const * child) {
+                return child->getName();
+            });
         }
 
         return result;

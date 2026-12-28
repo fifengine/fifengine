@@ -164,7 +164,7 @@ namespace FIFE
         return SDL_GL_MakeCurrent(window, m_context);
     }
 
-    void GLContext::swap(SDL_Window* window) const
+    /* static */ void GLContext::swap(SDL_Window* window)
     {
         if (window != nullptr) {
             SDL_GL_SwapWindow(window);

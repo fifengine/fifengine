@@ -122,7 +122,7 @@ namespace FIFE
         return m_average_frame_time;
     }
 
-    void TimeManager::printStatistics() const
+    /* static */ void TimeManager::printStatistics()
     {
         // FL_LOG(_log(), std::format("Timers: {}", m_events_list.size()));
     }

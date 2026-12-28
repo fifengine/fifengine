@@ -438,24 +438,24 @@ namespace FIFE
             //! buffers OpenAL data
             struct FIFE_API internData
             {
-                    float volume;
-                    float gainMultiplier;
-                    float maxVolume;
-                    float minVolume;
-                    float refDistance;
-                    float maxDistance;
-                    float rolloff;
-                    float pitch;
-                    float coneInnerAngle;
-                    float coneOuterAngle;
-                    float coneOuterGain;
-                    AudioSpaceCoordinate position;
-                    AudioSpaceCoordinate direction;
-                    AudioSpaceCoordinate velocity;
-                    uint64_t playTimestamp;
-                    SoundStateType soundState;
-                    bool loop;
-                    bool relative;
+                    float volume{1.0F};
+                    float gainMultiplier{1.0F};
+                    float maxVolume{1.0F};
+                    float minVolume{0.0F};
+                    float refDistance{1.0F};
+                    float maxDistance{1000000.0F};
+                    float rolloff{1.0F};
+                    float pitch{1.0F};
+                    float coneInnerAngle{360.0F};
+                    float coneOuterAngle{360.0F};
+                    float coneOuterGain{0.0F};
+                    AudioSpaceCoordinate position{};
+                    AudioSpaceCoordinate direction{};
+                    AudioSpaceCoordinate velocity{};
+                    uint64_t playTimestamp{0};
+                    SoundStateType soundState{SD_UNKNOWN_STATE};
+                    bool loop{false};
+                    bool relative{false};
             } m_internData;
 
             //! the group name

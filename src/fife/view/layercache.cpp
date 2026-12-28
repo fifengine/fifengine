@@ -245,8 +245,7 @@ namespace FIFE
         [[maybe_unused]] bool const instanceExists = m_instance_map.contains(instance);
         assert(!instanceExists);
 
-        RenderItem* item = nullptr;
-        Entry* entry     = nullptr;
+        Entry* entry = nullptr;
         if (m_freeEntries.empty()) {
             // creates new RenderItem
             auto newItem = std::make_unique<RenderItem>(instance);
@@ -266,7 +265,7 @@ namespace FIFE
             // uses free/unused RenderItem
             int32_t const index = m_freeEntries.front();
             m_freeEntries.pop_front();
-            item                     = m_renderItems.at(static_cast<size_t>(index)).get();
+            RenderItem* item         = m_renderItems.at(static_cast<size_t>(index)).get();
             item->instance           = instance;
             m_instance_map[instance] = index;
             // uses free/unused Entry

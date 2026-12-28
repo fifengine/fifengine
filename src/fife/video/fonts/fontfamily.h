@@ -43,8 +43,8 @@ namespace FIFE
             struct FaceEntry
             {
                     std::shared_ptr<FontFace> face;
-                    FontWeight weight;
-                    bool italic;
+                    FontWeight weight{FontWeight::Regular};
+                    bool italic{false};
             };
 
             std::string m_id;

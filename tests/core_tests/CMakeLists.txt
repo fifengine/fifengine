@@ -45,6 +45,7 @@ set(
   video/test_renderbackend_dummy.cpp
   controller/test_enginesettings.cpp
   controller/test_engine_log.cpp
+  controller/test_engine_nested_pump.cpp
   controller/test_engine_changelisteners.cpp
   controller/test_hotreload_renderloop.cpp
   eventchannel/test_event_touch.cpp

@@ -120,10 +120,10 @@ namespace FIFE
         private:
             struct FIFE_API RenderJob
             {
-                    int32_t ndraws;
-                    int32_t lasttime_draw;
+                    int32_t ndraws{0};
+                    int32_t lasttime_draw{0};
                     RenderTargetPtr target;
-                    bool discard;
+                    bool discard{false};
             };
             using RenderJobMap = std::map<std::string, RenderJob>;
             RenderJobMap m_targets;

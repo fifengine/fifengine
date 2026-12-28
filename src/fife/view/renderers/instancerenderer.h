@@ -226,7 +226,7 @@ namespace FIFE
             struct FIFE_API s_image_entry
             {
                     ImagePtr image;
-                    uint64_t timestamp;
+                    uint64_t timestamp{0};
             };
             using ImagesToCheck_t = std::list<s_image_entry>;
             // old effect images
@@ -239,7 +239,8 @@ namespace FIFE
             using InstanceToEffects_t = std::map<Instance*, Effect>;
             InstanceToEffects_t m_assigned_instances;
 
-            void renderOverlay(RenderDataType type, RenderItem* item, uint8_t const * coloringColor, bool recoloring);
+            void renderOverlay(
+                RenderDataType type, RenderItem const * item, uint8_t const * coloringColor, bool recoloring);
 
             /** Binds new outline (if needed) to the instance's OutlineInfo
              */
@@ -249,8 +250,8 @@ namespace FIFE
 
             ImagePtr getMultiColorOverlay(RenderItem const & vc, OverlayColors* colors = nullptr);
 
-            void renderUnsorted(Camera* cam, Layer* layer, RenderList& instances);
-            void renderAlreadySorted(Camera* cam, Layer* layer, RenderList& instances);
+            void renderUnsorted(Camera* cam, Layer const * layer, RenderList& instances);
+            void renderAlreadySorted(Camera* cam, Layer const * layer, RenderList& instances);
 
             void removeFromCheck(ImagePtr const & image);
             bool isValidImage(ImagePtr const & image);

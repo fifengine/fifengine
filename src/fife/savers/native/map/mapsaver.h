@@ -51,7 +51,8 @@ namespace FIFE
                 Map const & map, std::string const & filename, std::vector<std::string> const & importFiles) override;
 
         private:
-            void writeLayerLights(Map const & map, Layer const & layer, XML::Document& doc, XML::Element* layerElement);
+            static void writeLayerLights(
+                Map const & map, Layer const & layer, XML::Document& doc, XML::Element* layerElement);
 
             ObjectSaverPtr m_objectSaver;
             AnimationSaverPtr m_animationSaver;

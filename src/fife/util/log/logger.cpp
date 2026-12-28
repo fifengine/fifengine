@@ -31,10 +31,10 @@
 // define the module info relationships structure here, begin
 struct ModuleInfo
 {
-        logmodule_t module;
-        logmodule_t parent;
-        char const * displayName;
-        char const * spdlogName;
+        logmodule_t module{LM_CORE};
+        logmodule_t parent{LM_CORE};
+        char const * displayName{""};
+        char const * spdlogName{""};
 };
 
 static constexpr auto moduleInfos = std::to_array<ModuleInfo>(
@@ -220,7 +220,7 @@ namespace FIFE
         return true;
     }
 
-    char const * LogManager::getModuleName(logmodule_t module)
+    /* static */ char const * LogManager::getModuleName(logmodule_t module)
     {
         if (!isValidModule(module)) {
             return "Unknown";
@@ -245,7 +245,7 @@ namespace FIFE
     }
 #endif
 
-    void LogManager::validateModuleDescription(logmodule_t module)
+    /* static */ void LogManager::validateModuleDescription(logmodule_t module)
     {
         if (module == LM_CORE) {
             for (size_t m = 0; m < static_cast<size_t>(LM_MODULE_MAX); m++) {

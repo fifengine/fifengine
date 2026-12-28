@@ -108,7 +108,7 @@ namespace FIFE
         m_bitsperpixel = 0; // default value
     }
 
-    std::vector<uint8_t> EngineSettings::getPossibleBitsPerPixel() const
+    /* static */ std::vector<uint8_t> EngineSettings::getPossibleBitsPerPixel()
     {
         std::vector<uint8_t> tmp;
         tmp.push_back(0);
@@ -135,7 +135,7 @@ namespace FIFE
         m_initialvolume = volume;
     }
 
-    float EngineSettings::getMaxVolume() const
+    /* static */ float EngineSettings::getMaxVolume()
     {
         return MAXIMUM_VOLUME;
     }

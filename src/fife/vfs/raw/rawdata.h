@@ -149,7 +149,7 @@ namespace FIFE
             uint32_t m_index_current;
 
             template <typename T>
-            T littleToHost(T value) const
+            static T littleToHost(T value)
             {
                 if (littleEndian()) {
                     return value;
@@ -158,7 +158,7 @@ namespace FIFE
             }
 
             template <typename T>
-            T bigToHost(T value) const
+            static T bigToHost(T value)
             {
                 if (!littleEndian()) {
                     return value;
@@ -167,7 +167,7 @@ namespace FIFE
             }
 
             template <typename T>
-            T revert(T value) const
+            static T revert(T value)
             {
                 std::array<uint8_t, sizeof(T)> inBytes{};
                 std::array<uint8_t, sizeof(T)> outBytes{};

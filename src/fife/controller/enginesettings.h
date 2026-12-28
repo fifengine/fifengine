@@ -56,7 +56,7 @@ namespace FIFE
             /**
              * Gets all possible bits per pixel values
              */
-            std::vector<uint8_t> getPossibleBitsPerPixel() const;
+            static std::vector<uint8_t> getPossibleBitsPerPixel();
 
             /**
              * Sets fullscreen / windowed mode
@@ -248,7 +248,7 @@ namespace FIFE
             /**
              * Gets maximum volume that can be set
              */
-            float getMaxVolume() const;
+            static float getMaxVolume();
 
             /**
              * Sets name for renderbackend

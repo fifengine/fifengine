@@ -178,7 +178,7 @@ namespace FIFE
                 return m_primitiveVertices.size();
             }
 
-            void prepareForOverlays();
+            static void prepareForOverlays();
 
             /** The batched path is only usable with a live context and a
              * linked Sprite program; otherwise callers keep the Image::render()

@@ -442,7 +442,7 @@ namespace FIFE
         m_activity->m_actionListeners.push_back(listener);
     }
 
-    void Instance::removeActionListener(InstanceActionListener* listener)
+    void Instance::removeActionListener(InstanceActionListener const * listener)
     {
         if (m_activity == nullptr) {
             return;
@@ -479,7 +479,7 @@ namespace FIFE
         }
     }
 
-    void Instance::removeChangeListener(InstanceChangeListener* listener)
+    void Instance::removeChangeListener(InstanceChangeListener const * listener)
     {
         if (m_activity == nullptr) {
             return;
@@ -1472,15 +1472,14 @@ namespace FIFE
     void Instance::createOwnObject()
     {
         if (!m_ownObject) {
-            m_ownObject       = true;
-            auto* ov          = m_object->getVisual<ObjectVisual>();
-            ObjectVisual* nov = nullptr;
-            m_ownedObject     = std::make_unique<Object>(m_object->getName(), m_object->getNamespace(), m_object);
-            m_object          = m_ownedObject.get();
+            m_ownObject   = true;
+            auto* ov      = m_object->getVisual<ObjectVisual>();
+            m_ownedObject = std::make_unique<Object>(m_object->getName(), m_object->getNamespace(), m_object);
+            m_object      = m_ownedObject.get();
             if (ov == nullptr) {
                 ObjectVisual::create(m_object);
             } else {
-                nov = ov->clone();
+                ObjectVisual* nov = ov->clone();
                 m_object->adoptVisual(nov);
             }
         }
