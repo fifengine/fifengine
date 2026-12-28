@@ -123,14 +123,13 @@ jobs:
           cppcheck \
             --enable=warning,style,performance,portability \
             --force \
-            --std=c++20 \
+            --std=c++23 \
             --check-level=exhaustive \
             --quiet \
             --inline-suppr \
             --suppress=*:src/fife/video/glcore/glad/* \
             --error-exitcode=1 \
             src tests/core_tests
-        #continue-on-error: true
 
 # ---------------------------------------------------------------------------------------
 

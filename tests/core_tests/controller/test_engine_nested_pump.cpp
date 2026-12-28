@@ -25,8 +25,8 @@ namespace
     class NestedPumpEvent : public FIFE::TimeEvent
     {
         public:
-            explicit NestedPumpEvent(FIFE::Engine& engine, int32_t period = 0)
-                : FIFE::TimeEvent(period), m_engine(engine)
+            explicit NestedPumpEvent(FIFE::Engine* engine, int32_t period = 0) :
+                FIFE::TimeEvent(period), m_engine(engine)
             {
             }
 
@@ -35,11 +35,11 @@ namespace
                 if (++calls == 1) {
                     // Mirrors a UI callback entering a nested main loop while
                     // the outer Engine::pump() is still dispatching events.
-                    m_engine.pump();
+                    m_engine->pump();
                 }
             }
 
-            FIFE::Engine& m_engine;
+            FIFE::Engine* m_engine;
             int calls = 0;
     };
 } // namespace
@@ -56,7 +56,7 @@ TEST_CASE("Engine::pump supports nested pumping from event callbacks", "[engine]
     ProbeEvent probe(0);
     engine.getTimeManager()->registerEvent(&probe);
 
-    NestedPumpEvent nested(engine, 0);
+    NestedPumpEvent nested(&engine, 0);
     engine.getTimeManager()->registerEvent(&nested);
 
     engine.pump();
