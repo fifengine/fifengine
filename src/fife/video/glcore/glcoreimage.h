@@ -14,6 +14,7 @@
 namespace FIFE
 {
     class IResourceLoader;
+    struct GLCoreDepthParams;
     struct TextureParams;
 
     FIFE_API std::array<float, 4> glcoreAtlasTexCoords(
@@ -71,6 +72,7 @@ namespace FIFE
             }
 
         private:
+            GLCoreDepthParams resolveDepthParams();
             void upload();
             void applyTextureParameters(TextureParams const & params);
             void generateMipmaps(TextureParams const & params);

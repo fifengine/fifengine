@@ -255,10 +255,7 @@ namespace FIFE::glcore_draw
     void setColorMask(bool r, bool g, bool b, bool a)
     {
         glColorMask(
-            (r ? GL_TRUE : GL_FALSE),
-            (g ? GL_TRUE : GL_FALSE),
-            (b ? GL_TRUE : GL_FALSE),
-            (a ? GL_TRUE : GL_FALSE));
+            (r ? GL_TRUE : GL_FALSE), (g ? GL_TRUE : GL_FALSE), (b ? GL_TRUE : GL_FALSE), (a ? GL_TRUE : GL_FALSE));
     }
 
     uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture)
@@ -368,31 +365,37 @@ namespace FIFE::glcore_draw
                     std::array<float, 4> const factor{1.0F, 1.0F, 1.0F, 1.0F};
                     glUniform4fv(glGetUniformLocation(overlayProgram, "uFactor"), 1, factor.data());
                 }
+                // Unit 2 is reserved for the companion depth atlas. Unbind it
+                // for plain batches so no stale depth texture leaks across draws.
+                bool const hasDepth = batch.depthTexture != 0;
+                glActiveTexture(GL_TEXTURE2);
+                glBindTexture(GL_TEXTURE_2D, hasDepth ? batch.depthTexture : 0);
+                uint32_t const program = useOverlay ? overlayProgram : spriteProgram;
+                glUniform1i(glGetUniformLocation(program, "uDepthAtlas"), 2);
+                glUniform1i(glGetUniformLocation(program, "uHasDepthMap"), hasDepth ? 1 : 0);
+                glActiveTexture(GL_TEXTURE0);
+
                 glBindBuffer(GL_ARRAY_BUFFER, imageVbo);
                 glBufferData(
                     GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(batch.floats * sizeof(float)), batch.data, GL_STREAM_DRAW);
-                uint32_t const stride = static_cast<uint32_t>(9U * sizeof(float));
+                uint32_t const stride = static_cast<uint32_t>(14U * sizeof(float));
                 glEnableVertexAttribArray(0);
                 glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, nullptr);
                 glEnableVertexAttribArray(1);
                 glVertexAttribPointer(
-                    1,
-                    4,
-                    GL_FLOAT,
-                    GL_FALSE,
-                    stride,
-                    std::bit_cast<void const *>(uintptr_t{5 * sizeof(float)}));
+                    1, 4, GL_FLOAT, GL_FALSE, stride, std::bit_cast<void const *>(uintptr_t{5 * sizeof(float)}));
                 glEnableVertexAttribArray(2);
                 glVertexAttribPointer(
-                    2,
-                    2,
-                    GL_FLOAT,
-                    GL_FALSE,
-                    stride,
-                    std::bit_cast<void const *>(uintptr_t{3 * sizeof(float)}));
+                    2, 2, GL_FLOAT, GL_FALSE, stride, std::bit_cast<void const *>(uintptr_t{3 * sizeof(float)}));
+                glEnableVertexAttribArray(3);
+                glVertexAttribPointer(
+                    3, 2, GL_FLOAT, GL_FALSE, stride, std::bit_cast<void const *>(uintptr_t{9 * sizeof(float)}));
+                glEnableVertexAttribArray(4);
+                glVertexAttribPointer(
+                    4, 3, GL_FLOAT, GL_FALSE, stride, std::bit_cast<void const *>(uintptr_t{11 * sizeof(float)}));
 
                 std::vector<uint16_t> indices;
-                quadIndices(batch.floats / 36U, indices);
+                quadIndices(batch.floats / 56U, indices);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, imageIbo);
                 glBufferData(
                     GL_ELEMENT_ARRAY_BUFFER,

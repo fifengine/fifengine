@@ -22,6 +22,7 @@ namespace FIFE
                 uint32_t texture{0};
                 uint32_t secondTexture{0};
                 uint32_t overlayMode{0};
+                uint32_t depthTexture{0};
                 float const * data{nullptr};
                 size_t floats{0};
         };

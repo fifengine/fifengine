@@ -178,12 +178,29 @@ namespace FIFE
     void glcoreAddImageToArray(
         uint32_t id, Rect const & rect, float const * st, uint8_t alpha, uint8_t const * rgba, float z)
     {
+        glcoreAddImageToArrayDepth(id, rect, st, alpha, rgba, z, {});
+    }
+
+    void glcoreAddImageToArrayDepth(
+        uint32_t id,
+        Rect const & rect,
+        float const * st,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
         if (!RenderBackend::exists()) {
+            return;
+        }
+        if (!depth.active() && z == 0.0F) {
+            // Preserve the virtual 2D submission seam for existing backends.
+            RenderBackend::instance()->addImageToArray(id, rect, st, alpha, rgba);
             return;
         }
         auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
         if (backend != nullptr) {
-            backend->addImageToArray(id, rect, st, alpha, rgba, z);
+            backend->addImageToArray(id, rect, st, alpha, rgba, z, depth);
             return;
         }
         RenderBackend::instance()->addImageToArray(id, rect, st, alpha, rgba);
@@ -198,9 +215,33 @@ namespace FIFE
         uint8_t alpha,
         uint8_t const * rgba)
     {
-        if (RenderBackend::exists()) {
-            RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
+        glcoreAddImageToArrayOverlayDepth(rect, id1, st1, id2, st2, alpha, rgba, 0.0F, {});
+    }
+
+    void glcoreAddImageToArrayOverlayDepth(
+        Rect const & rect,
+        uint32_t id1,
+        float const * st1,
+        uint32_t id2,
+        float const * st2,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
+        if (!RenderBackend::exists()) {
+            return;
         }
+        if (!depth.active() && z == 0.0F) {
+            RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
+            return;
+        }
+        auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
+        if (backend != nullptr) {
+            backend->addImageToArrayOverlay(rect, id1, st1, id2, st2, alpha, rgba, z, depth);
+            return;
+        }
+        RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
     }
 
     TextureParams glcoreTextureParams(uint32_t width, uint32_t height, uint32_t levelCap)
@@ -281,9 +322,10 @@ namespace FIFE
         for (ImageBatch const & batch : m_imageBatches) {
             if (!batch.vertices.empty()) {
                 views.push_back(
-                    {.texture       = batch.texture,
-                     .secondTexture = batch.secondTexture,
-                     .overlayMode   = batch.overlayMode,
+                    {.texture       = batch.key.texture,
+                     .secondTexture = batch.key.secondTexture,
+                     .overlayMode   = batch.key.overlayMode,
+                     .depthTexture  = batch.key.depthTexture,
                      .data          = batch.vertices.data(),
                      .floats        = batch.vertices.size()});
             }
@@ -308,42 +350,46 @@ namespace FIFE
     void RenderBackendGL::addImageToArray(
         Rect const & rect,
         uint32_t id1,
-        float const * /*st1*/,
+        float const * st1,
         uint32_t id2,
-        float const * /*st2*/,
+        float const * st2,
         uint8_t alpha,
         uint8_t const * rgba)
     {
-        // Reuse the single-texture path to emit the quad geometry; then tag
-        // the resulting batch with the overlay texture and mode.
-        std::array<float, 4> const fullTexCoords{0.0F, 0.0F, 1.0F, 1.0F};
-        addImageToArray(id1, rect, fullTexCoords.data(), alpha, rgba);
-        if (!m_imageBatches.empty()) {
-            m_imageBatches.back().secondTexture = id2;
-            m_imageBatches.back().overlayMode   = static_cast<uint32_t>(m_overlayType);
-        }
+        addImageToArrayOverlay(rect, id1, st1, id2, st2, alpha, rgba, 0.0F, {});
     }
 
     std::vector<float> makeGlcoreImageQuad(
-        Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba, float z)
+        Rect const & rec,
+        float const * st,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
     {
-        auto const stSpan   = std::span<float const, 4>(st, 4);
-        float const x0      = static_cast<float>(rec.x);
-        float const y0      = static_cast<float>(rec.y);
-        float const x1      = static_cast<float>(rec.x + rec.w);
-        float const y1      = static_cast<float>(rec.y + rec.h);
-        float const u0      = stSpan[0];
-        float const v0      = stSpan[1];
-        float const u1      = stSpan[2];
-        float const v1      = stSpan[3];
-        auto const rgbaSpan = std::span<uint8_t const>(rgba, rgba != nullptr ? 4U : 0U);
-        float const r       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[0]) / 255.0F : 1.0F;
-        float const g       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
-        float const b       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
-        float const a       = static_cast<float>(alpha) / 255.0F;
+        auto const stSpan                       = std::span<float const, 4>(st, 4);
+        std::span<float const, 4> const depthUv = depth.active() ? std::span<float const, 4>(depth.uv) : stSpan;
+        float const x0                          = static_cast<float>(rec.x);
+        float const y0                          = static_cast<float>(rec.y);
+        float const x1                          = static_cast<float>(rec.x + rec.w);
+        float const y1                          = static_cast<float>(rec.y + rec.h);
+        float const u0                          = stSpan[0];
+        float const v0                          = stSpan[1];
+        float const u1                          = stSpan[2];
+        float const v1                          = stSpan[3];
+        float const du0                         = depthUv[0];
+        float const dv0                         = depthUv[1];
+        float const du1                         = depthUv[2];
+        float const dv1                         = depthUv[3];
+        float const hasDepth                    = depth.active() ? 1.0F : 0.0F;
+        auto const rgbaSpan                     = std::span<uint8_t const>(rgba, rgba != nullptr ? 4U : 0U);
+        float const r                           = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[0]) / 255.0F : 1.0F;
+        float const g                           = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
+        float const b                           = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
+        float const a                           = static_cast<float>(alpha) / 255.0F;
         std::vector<float> out;
-        out.reserve(36);
-        auto const push = [&](float x, float y, float u, float v) {
+        out.reserve(56);
+        auto const push = [&](float x, float y, float u, float v, float du, float dv) {
             out.push_back(x);
             out.push_back(y);
             out.push_back(z);
@@ -353,12 +399,31 @@ namespace FIFE
             out.push_back(g);
             out.push_back(b);
             out.push_back(a);
+            out.push_back(du);
+            out.push_back(dv);
+            out.push_back(depth.offsetNear);
+            out.push_back(depth.offsetFar);
+            out.push_back(hasDepth);
         };
-        push(x0, y0, u0, v0);
-        push(x1, y0, u1, v0);
-        push(x1, y1, u1, v1);
-        push(x0, y1, u0, v1);
+        push(x0, y0, u0, v0, du0, dv0);
+        push(x1, y0, u1, v0, du1, dv0);
+        push(x1, y1, u1, v1, du1, dv1);
+        push(x0, y1, u0, v1, du0, dv1);
         return out;
+    }
+
+    RenderBackendGL::ImageBatch& RenderBackendGL::imageBatchForKey(ImageBatchKey const & key)
+    {
+        auto const found = std::ranges::find_if(m_imageBatches, [key](ImageBatch const & candidate) {
+            return candidate.key == key;
+        });
+        if (found != m_imageBatches.end()) {
+            return *found;
+        }
+        ImageBatch newBatch;
+        newBatch.key = key;
+        m_imageBatches.push_back(std::move(newBatch));
+        return m_imageBatches.back();
     }
 
     void RenderBackendGL::addImageToArray(
@@ -370,19 +435,45 @@ namespace FIFE
     void RenderBackendGL::addImageToArray(
         uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba, float z)
     {
-        auto const found  = std::ranges::find_if(m_imageBatches, [id](ImageBatch const & candidate) {
-            return candidate.texture == id;
-        });
-        ImageBatch* batch = found != m_imageBatches.end() ? &*found : nullptr;
-        if (batch == nullptr) {
-            ImageBatch newBatch;
-            newBatch.texture = id;
-            m_imageBatches.push_back(std::move(newBatch));
-            batch = &m_imageBatches.back();
-        }
+        addImageToArray(id, rec, st, alpha, rgba, z, {});
+    }
 
-        auto const quad = makeGlcoreImageQuad(rec, st, alpha, rgba, z);
-        batch->vertices.insert(batch->vertices.end(), quad.begin(), quad.end());
+    void RenderBackendGL::addImageToArray(
+        uint32_t id,
+        Rect const & rec,
+        float const * st,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
+        ImageBatch& batch = imageBatchForKey({id, 0U, 0U, depth.active() ? depth.texture : 0U});
+        auto const quad   = makeGlcoreImageQuad(rec, st, alpha, rgba, z, depth);
+        batch.vertices.insert(batch.vertices.end(), quad.begin(), quad.end());
+    }
+
+    void RenderBackendGL::addImageToArrayOverlay(
+        Rect const & rect,
+        uint32_t id1,
+        float const * /*st1*/,
+        uint32_t id2,
+        float const * /*st2*/,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
+        // Overlay batches continue to sample the full atlas page with
+        // {0,0,1,1} texcoords, as before; depth UVs come from the depth map.
+        std::array<float, 4> const fullTexCoords{0.0F, 0.0F, 1.0F, 1.0F};
+        ImageBatchKey const key{
+            .texture       = id1,
+            .secondTexture = id2,
+            .overlayMode   = static_cast<uint32_t>(m_overlayType),
+            .depthTexture  = depth.active() ? depth.texture : 0U};
+        ImageBatch& batch = imageBatchForKey(key);
+        auto const quad   = makeGlcoreImageQuad(rect, fullTexCoords.data(), alpha, rgba, z, depth);
+        batch.vertices.insert(batch.vertices.end(), quad.begin(), quad.end());
     }
 
     void RenderBackendGL::addParticleQuad(

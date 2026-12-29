@@ -183,36 +183,36 @@ namespace FIFE
         upload();
     }
 
+    GLCoreDepthParams GLCoreImage::resolveDepthParams()
+    {
+        GLCoreDepthParams params;
+        if (!hasDepthMap()) {
+            return params;
+        }
+        auto* depth = dynamic_cast<GLCoreImage*>(depthMap().get());
+        if (depth == nullptr) {
+            return params;
+        }
+        // Shared atlas sub-images resolve their texture and UVs on load.
+        depth->forceLoadInternal();
+        if (depth->texture() == 0) {
+            return params;
+        }
+        params.texture    = depth->texture();
+        params.uv         = depth->texCoords();
+        params.offsetNear = depthOffsetNear();
+        params.offsetFar  = depthOffsetFar();
+        return params;
+    }
+
     void GLCoreImage::render(Rect const & rect, uint8_t alpha, uint8_t const * rgb)
     {
-        forceLoadInternal();
-        if (m_texture == 0) {
-            return;
-        }
-        glcoreAddImageToArray(m_texture, rect, m_texCoords.data(), alpha, rgb);
+        renderZ(rect, 0.0F, alpha, rgb);
     }
 
     void GLCoreImage::render(Rect const & rect, ImagePtr const & overlay, uint8_t alpha, uint8_t const * rgb)
     {
-        forceLoadInternal();
-        if (m_texture == 0 || !overlay) {
-            render(rect, alpha, rgb);
-            return;
-        }
-        auto* other = dynamic_cast<GLCoreImage*>(overlay.get());
-        if (other == nullptr) {
-            render(rect, alpha, rgb);
-            return;
-        }
-        // Deferred mipmaps: a copied-into overlay may not have generated its
-        // chain yet, and sampling it without mipmaps would be incomplete.
-        other->forceLoadInternal();
-        if (other->texture() == 0) {
-            render(rect, alpha, rgb);
-            return;
-        }
-        glcoreAddImageToArrayOverlay(
-            rect, m_texture, m_texCoords.data(), other->texture(), other->m_texCoords.data(), alpha, rgb);
+        renderZ(rect, 0.0F, overlay, alpha, rgb);
     }
 
     void GLCoreImage::renderZ(Rect const & rect, float vertexZ, uint8_t alpha, uint8_t const * rgb)
@@ -221,14 +221,39 @@ namespace FIFE
         if (m_texture == 0) {
             return;
         }
-        glcoreAddImageToArray(m_texture, rect, m_texCoords.data(), alpha, rgb, vertexZ);
+        glcoreAddImageToArrayDepth(m_texture, rect, m_texCoords.data(), alpha, rgb, vertexZ, resolveDepthParams());
     }
 
     void GLCoreImage::renderZ(
         Rect const & rect, float vertexZ, ImagePtr const & overlay, uint8_t alpha, uint8_t const * rgb)
     {
-        static_cast<void>(vertexZ);
-        render(rect, overlay, alpha, rgb);
+        forceLoadInternal();
+        if (m_texture == 0 || !overlay) {
+            renderZ(rect, vertexZ, alpha, rgb);
+            return;
+        }
+        auto* other = dynamic_cast<GLCoreImage*>(overlay.get());
+        if (other == nullptr) {
+            renderZ(rect, vertexZ, alpha, rgb);
+            return;
+        }
+        // Deferred mipmaps: a copied-into overlay may not have generated its
+        // chain yet, and sampling it without mipmaps would be incomplete.
+        other->forceLoadInternal();
+        if (other->texture() == 0) {
+            renderZ(rect, vertexZ, alpha, rgb);
+            return;
+        }
+        glcoreAddImageToArrayOverlayDepth(
+            rect,
+            m_texture,
+            m_texCoords.data(),
+            other->texture(),
+            other->m_texCoords.data(),
+            alpha,
+            rgb,
+            vertexZ,
+            resolveDepthParams());
     }
 
     void GLCoreImage::updateTexture(uint8_t const * rgba, uint32_t width, uint32_t height)
