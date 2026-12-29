@@ -12,12 +12,14 @@
 #include <memory>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "util/base/exception.h"
+#include "util/log/logger.h"
 #include "video/glcore/glcore_bridge.h"
 #include "video/glcore/glcore_draw.h"
 #include "video/glcore/glcoreimage.h"
@@ -25,6 +27,36 @@
 
 namespace FIFE
 {
+    namespace
+    {
+        // Guarantees colour/depth masks and depth-test state are restored even
+        // if a draw step exits early, so Pass A state never leaks to later passes.
+        class ScopedDepthPassState
+        {
+            public:
+                ScopedDepthPassState(GLCoreState& state, bool restoreDepthTest) :
+                    m_state(state), m_restoreDepthTest(restoreDepthTest)
+                {
+                }
+                ~ScopedDepthPassState()
+                {
+                    m_state.setColorMask(true, true, true, true);
+                    m_state.setDepthMask(true);
+                    if (m_restoreDepthTest) {
+                        m_state.setDepthTest(true, 0x0203U); // GL_LEQUAL
+                    } else {
+                        m_state.setDepthTest(false, 0x0203U);
+                    }
+                }
+                ScopedDepthPassState(ScopedDepthPassState const &)            = delete;
+                ScopedDepthPassState& operator=(ScopedDepthPassState const &) = delete;
+
+            private:
+                GLCoreState& m_state;
+                bool m_restoreDepthTest;
+        };
+    } // namespace
+
     RenderBackendGL::RenderBackendGL(SDL_Color const & colorkey, GLContextConfig config, std::string name) :
         RenderBackendDummy(colorkey), m_name(std::move(name)), m_context(config)
     {
@@ -75,6 +107,11 @@ namespace FIFE
             m_particleProgram.reset();
             m_fragDepthExt = m_context.hasFragDepthExt();
             m_shaders      = std::make_unique<ShaderLoader>(m_context.config().profile, m_fragDepthExt);
+            if (!m_pixelDepthWarned && !supportsPixelDepth()) {
+                static Logger log(LM_VIDEO);
+                FL_WARN(log, "Per-pixel depth map sorting disabled: fragment depth unsupported by this GL profile");
+                m_pixelDepthWarned = true;
+            }
         } else {
             m_context.makeCurrent(window);
         }
@@ -195,14 +232,16 @@ namespace FIFE
         if (!RenderBackend::exists()) {
             return;
         }
-        if (!depth.active() && z == 0.0F) {
+        auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
+        GLCoreDepthParams const allowed =
+            backend != nullptr ? glcoreDepthParamsAllowed(backend->supportsPixelDepth(), depth) : GLCoreDepthParams{};
+        if (!allowed.active() && z == 0.0F) {
             // Preserve the virtual 2D submission seam for existing backends.
             RenderBackend::instance()->addImageToArray(id, rect, st, alpha, rgba);
             return;
         }
-        auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
         if (backend != nullptr) {
-            backend->addImageToArray(id, rect, st, alpha, rgba, z, depth);
+            backend->addImageToArray(id, rect, st, alpha, rgba, z, allowed);
             return;
         }
         RenderBackend::instance()->addImageToArray(id, rect, st, alpha, rgba);
@@ -234,13 +273,15 @@ namespace FIFE
         if (!RenderBackend::exists()) {
             return;
         }
-        if (!depth.active() && z == 0.0F) {
+        auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
+        GLCoreDepthParams const allowed =
+            backend != nullptr ? glcoreDepthParamsAllowed(backend->supportsPixelDepth(), depth) : GLCoreDepthParams{};
+        if (!allowed.active() && z == 0.0F) {
             RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
             return;
         }
-        auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
         if (backend != nullptr) {
-            backend->addImageToArrayOverlay(rect, id1, st1, id2, st2, alpha, rgba, z, depth);
+            backend->addImageToArrayOverlay(rect, id1, st1, id2, st2, alpha, rgba, z, allowed);
             return;
         }
         RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
@@ -343,7 +384,9 @@ namespace FIFE
         glcore_draw::DepthDrawParams depthParams{
             .enabled = depthActive, .window = m_state.depthWindow(), .alphaCutoff = 0.9F, .depthOnlyPass = false};
 
+        std::optional<ScopedDepthPassState> depthStateGuard;
         if (depthActive) {
+            depthStateGuard.emplace(m_state, m_renderDataType != RENDER_DATA_WITHOUT_Z);
             // Pass A: depth-only (color writes off, depth writes on). Flagged
             // quads use a hard alpha cutoff so soft fringes do not punch depth
             // holes; unflagged quads contribute flat anchor depth from the same
@@ -372,10 +415,7 @@ namespace FIFE
             m_state.projection(),
             depthParams);
 
-        if (depthActive) {
-            m_state.setDepthMask(true);
-            m_state.setDepthTest(m_renderDataType != RENDER_DATA_WITHOUT_Z, 0x0203U);
-        }
+        depthStateGuard.reset();
 
         m_primitiveVertices.clear();
         m_imageBatches.clear();

@@ -195,6 +195,26 @@ TEST_CASE("glcore pixel-depth capability requires frag-depth on ES2", "[video][g
     CHECK(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::ES31, true));
 }
 
+TEST_CASE("glcore depth submission falls back atomically", "[video][glcore][depthmap]")
+{
+    auto const unsupported = FIFE::glcoreDepthSubmissionDecision(FIFE::GLProfile::ES2, false, true, true);
+    CHECK_FALSE(unsupported.enabled);
+    CHECK(std::string(unsupported.reason) == "fragment depth unsupported");
+
+    CHECK(FIFE::glcoreDepthSubmissionDecision(FIFE::GLProfile::Core43, true, true, true).enabled);
+    CHECK_FALSE(FIFE::glcoreDepthSubmissionDecision(FIFE::GLProfile::Core43, true, false, true).enabled);
+    auto const badRange = FIFE::glcoreDepthSubmissionDecision(FIFE::GLProfile::Core43, true, true, false);
+    CHECK_FALSE(badRange.enabled);
+    CHECK(std::string(badRange.reason) == "invalid depth range");
+    CHECK(FIFE::validateDepthRange(-1.0F, 2.0F));
+    CHECK_FALSE(FIFE::validateDepthRange(2.0F, -1.0F));
+
+    FIFE::GLCoreDepthParams depth;
+    depth.texture = 7U;
+    CHECK_FALSE(FIFE::glcoreDepthParamsAllowed(false, depth).active());
+    CHECK(FIFE::glcoreDepthParamsAllowed(true, depth).active());
+}
+
 TEST_CASE("glcore frag depth preamble guards ES2 extension", "[video][glcore][depthmap]")
 {
     auto const core = FIFE::preambleFor(FIFE::ShaderDialect::GLSL_330, false);

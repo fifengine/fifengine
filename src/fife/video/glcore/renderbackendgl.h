@@ -286,6 +286,7 @@ namespace FIFE
             OverlayType m_overlayType{OVERLAY_TYPE_NONE};
             bool m_lightEnabled{false};
             bool m_fragDepthExt{false};
+            bool m_pixelDepthWarned{false};
             uint32_t m_stateDebugBlendSrc{0};
             uint32_t m_stateDebugBlendDst{0};
             bool m_stateDebugStencil{false};

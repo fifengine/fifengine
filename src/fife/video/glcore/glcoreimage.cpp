@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "video/alpha_dilation.h"
+#include "video/depthmap.h"
 #include "video/glcore/glad/glcore_glad.h"
 #include "video/glcore/glcore_bridge.h"
 #include "video/texture_params.h"
@@ -195,7 +196,7 @@ namespace FIFE
         }
         // Shared atlas sub-images resolve their texture and UVs on load.
         depth->forceLoadInternal();
-        if (depth->texture() == 0) {
+        if (depth->texture() == 0 || !validateDepthRange(depthOffsetNear(), depthOffsetFar())) {
             return params;
         }
         params.texture    = depth->texture();

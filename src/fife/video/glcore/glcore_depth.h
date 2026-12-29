@@ -5,6 +5,7 @@
 #define FIFE_GLCORE_DEPTH_H
 
 #include "video/glcore/glcontext.h"
+#include "video/glcore/glcore_bridge.h"
 
 namespace FIFE
 {
@@ -14,6 +15,36 @@ namespace FIFE
             return hasFragDepthExt;
         }
         return true;
+    }
+
+    struct GLCoreDepthDecision
+    {
+            bool enabled{false};
+            char const * reason{"no depth map"};
+    };
+
+    /** Failure-atomic decision for submitting one depth-mapped quad.
+     * Any unsupported capability or invalid asset/range disables the whole
+     * depth path for that submission (never a partial depth-write state).
+     */
+    inline GLCoreDepthDecision glcoreDepthSubmissionDecision(
+        GLProfile profile, bool hasFragDepthExt, bool hasDepthTexture, bool validRange)
+    {
+        if (!hasDepthTexture) {
+            return {false, "no depth map"};
+        }
+        if (!glcorePixelDepthSupported(profile, hasFragDepthExt)) {
+            return {false, "fragment depth unsupported"};
+        }
+        if (!validRange) {
+            return {false, "invalid depth range"};
+        }
+        return {true, "enabled"};
+    }
+
+    inline GLCoreDepthParams glcoreDepthParamsAllowed(bool supported, GLCoreDepthParams const & depth)
+    {
+        return supported ? depth : GLCoreDepthParams{};
     }
 } // namespace FIFE
 
