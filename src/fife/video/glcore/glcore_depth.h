@@ -24,11 +24,11 @@ namespace FIFE
     };
 
     /** Failure-atomic decision for submitting one depth-mapped quad.
-     * Any unsupported capability or invalid asset/range disables the whole
+     * Any unsupported capability or invalid asset/range/window disables the whole
      * depth path for that submission (never a partial depth-write state).
      */
     inline GLCoreDepthDecision glcoreDepthSubmissionDecision(
-        GLProfile profile, bool hasFragDepthExt, bool hasDepthTexture, bool validRange)
+        GLProfile profile, bool hasFragDepthExt, bool hasDepthTexture, bool validRange, bool validWindow = true)
     {
         if (!hasDepthTexture) {
             return {false, "no depth map"};
@@ -38,6 +38,9 @@ namespace FIFE
         }
         if (!validRange) {
             return {false, "invalid depth range"};
+        }
+        if (!validWindow) {
+            return {false, "invalid depth window"};
         }
         return {true, "enabled"};
     }

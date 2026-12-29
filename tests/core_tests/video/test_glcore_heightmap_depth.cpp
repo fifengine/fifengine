@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -420,4 +421,18 @@ TEST_CASE("glcore depth pass does not punch holes for semi-transparent fringe", 
     auto const opaquePixel = pixelAt(pixels, 36, 24);
     CHECK((opaquePixel.at(2) > 200U));
     CHECK((opaquePixel.at(0) < 50U));
+}
+
+TEST_CASE("glcore depth rejects non-finite and extreme offsets", "[glcore][depthmap]")
+{
+    CHECK_FALSE(FIFE::validateDepthRange(std::numeric_limits<float>::infinity(), 1.0F));
+    CHECK_FALSE(FIFE::validateDepthRange(0.0F, std::numeric_limits<float>::quiet_NaN()));
+    CHECK_FALSE(FIFE::validateDepthRange(-1e9F, 1e9F));
+    CHECK(FIFE::validateDepthWindow(-100.0F, 100.0F));
+    CHECK_FALSE(FIFE::validateDepthWindow(100.0F, -100.0F));
+    CHECK_FALSE(FIFE::validateDepthWindow(0.0F, 0.0F));
+
+    auto const badWindow = FIFE::glcoreDepthSubmissionDecision(FIFE::GLProfile::Core43, true, true, true, false);
+    CHECK_FALSE(badWindow.enabled);
+    CHECK((std::string(badWindow.reason) == "invalid depth window"));
 }

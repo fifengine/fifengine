@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "util/log/logger.h"
 #include "video/alpha_dilation.h"
 #include "video/depthmap.h"
 #include "video/glcore/glad/glcore_glad.h"
@@ -192,11 +193,23 @@ namespace FIFE
         }
         auto* depth = dynamic_cast<GLCoreImage*>(depthMap().get());
         if (depth == nullptr) {
+            static bool warnedNonGlcore = false;
+            if (!warnedNonGlcore) {
+                static Logger log(LM_VIDEO);
+                FL_WARN(log, "Depth-map ignored: depth image is not a GLCoreImage");
+                warnedNonGlcore = true;
+            }
             return params;
         }
         // Shared atlas sub-images resolve their texture and UVs on load.
         depth->forceLoadInternal();
         if (depth->texture() == 0 || !validateDepthRange(depthOffsetNear(), depthOffsetFar())) {
+            static bool warnedInvalid = false;
+            if (!warnedInvalid) {
+                static Logger log(LM_VIDEO);
+                FL_WARN(log, "Depth-map ignored: invalid depth texture or range");
+                warnedInvalid = true;
+            }
             return params;
         }
         params.texture    = depth->texture();

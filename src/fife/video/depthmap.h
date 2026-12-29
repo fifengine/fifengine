@@ -5,16 +5,12 @@
 #define FIFE_VIDEO_DEPTHMAP_H
 
 #include <algorithm>
+#include <cmath>
 
 namespace FIFE
 {
     inline float computeDepthFromAnchor(
-        float anchorDepth,
-        float t,
-        float offsetNear,
-        float offsetFar,
-        float windowNear,
-        float windowFar)
+        float anchorDepth, float t, float offsetNear, float offsetFar, float windowNear, float windowFar)
     {
         float const clampedT = std::clamp(t, 0.0F, 1.0F);
         float const d        = anchorDepth + (offsetNear + ((offsetFar - offsetNear) * clampedT));
@@ -27,7 +23,20 @@ namespace FIFE
 
     inline bool validateDepthRange(float offsetNear, float offsetFar)
     {
-        return offsetNear <= offsetFar;
+        if (!std::isfinite(offsetNear) || !std::isfinite(offsetFar)) {
+            return false;
+        }
+        if (offsetNear > offsetFar) {
+            return false;
+        }
+        // Extreme magnitudes collapse distinct anchors when clamped; reject atomically.
+        constexpr float kMaxAbsOffset = 1000000.0F;
+        return std::abs(offsetNear) <= kMaxAbsOffset && std::abs(offsetFar) <= kMaxAbsOffset;
+    }
+
+    inline bool validateDepthWindow(float windowNear, float windowFar)
+    {
+        return std::isfinite(windowNear) && std::isfinite(windowFar) && windowNear < windowFar;
     }
 } // namespace FIFE
 

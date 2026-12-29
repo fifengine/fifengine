@@ -20,6 +20,7 @@
 
 #include "util/base/exception.h"
 #include "util/log/logger.h"
+#include "video/depthmap.h"
 #include "video/glcore/glcore_bridge.h"
 #include "video/glcore/glcore_draw.h"
 #include "video/glcore/glcoreimage.h"
@@ -379,10 +380,24 @@ namespace FIFE
         uint32_t const primitiveProgram = m_shaders->get(GLCoreProgram::Primitive).program();
         uint32_t const spriteProgram    = m_shaders->get(GLCoreProgram::Sprite).program();
         uint32_t const overlayProgram   = m_shaders->get(GLCoreProgram::Overlay).program();
-        bool const depthActive =
-            supportsPixelDepth() && std::ranges::any_of(views, [](glcore_draw::ImageBatchView const & batch) {
+        auto const depthWindow          = m_state.depthWindow();
+        bool const depthWindowValid     = validateDepthWindow(depthWindow.at(0), depthWindow.at(1));
+        bool const depthActive          = supportsPixelDepth() && depthWindowValid &&
+                                          std::ranges::any_of(views, [](glcore_draw::ImageBatchView const & batch) {
+                                     return batch.depthTexture != 0;
+                                          });
+        if (!depthActive && !depthWindowValid && supportsPixelDepth() &&
+            std::ranges::any_of(views, [](glcore_draw::ImageBatchView const & batch) {
                 return batch.depthTexture != 0;
-            });
+            })) {
+            static Logger log(LM_VIDEO);
+            FL_WARN(log, "Depth-map rendering disabled: invalid depth window");
+        }
+        if (!depthActive) {
+            for (glcore_draw::ImageBatchView& batch : views) {
+                batch.depthTexture = 0;
+            }
+        }
         glcore_draw::DepthDrawParams depthParams{
             .enabled = depthActive, .window = m_state.depthWindow(), .alphaCutoff = 0.9F, .depthOnlyPass = false};
 
@@ -527,8 +542,30 @@ namespace FIFE
         float z,
         GLCoreDepthParams const & depth)
     {
-        ImageBatch& batch = imageBatchForKey({id, 0U, 0U, depth.active() ? depth.texture : 0U});
-        auto const quad   = makeGlcoreImageQuad(rec, st, alpha, rgba, z, depth);
+        GLCoreDepthParams allowed = depth;
+        if (allowed.active()) {
+            float const anchorDepth = -z;
+            auto const depthWindow  = m_state.depthWindow();
+            float const wn          = depthWindow.at(0);
+            float const wf          = depthWindow.at(1);
+            float const d0          = anchorDepth + allowed.offsetNear;
+            float const d1          = anchorDepth + allowed.offsetFar;
+            if (!validateDepthWindow(wn, wf) || d0 < wn || d1 > wf) {
+                static bool warnedOutOfWindow = false;
+                if (!warnedOutOfWindow) {
+                    static Logger log(LM_VIDEO);
+                    FL_WARN(log, "Depth-map submission disabled: depth outside window");
+                    warnedOutOfWindow = true;
+                }
+                allowed = {};
+            }
+        }
+        ImageBatch& batch = imageBatchForKey(
+            {.texture       = id,
+             .secondTexture = 0U,
+             .overlayMode   = 0U,
+             .depthTexture  = allowed.active() ? allowed.texture : 0U});
+        auto const quad = makeGlcoreImageQuad(rec, st, alpha, rgba, z, allowed);
         batch.vertices.insert(batch.vertices.end(), quad.begin(), quad.end());
     }
 
@@ -545,14 +582,32 @@ namespace FIFE
     {
         // Overlay batches continue to sample the full atlas page with
         // {0,0,1,1} texcoords, as before; depth UVs come from the depth map.
+        GLCoreDepthParams allowed = depth;
+        if (allowed.active()) {
+            float const anchorDepth = -z;
+            auto const depthWindow  = m_state.depthWindow();
+            float const wn          = depthWindow.at(0);
+            float const wf          = depthWindow.at(1);
+            float const d0          = anchorDepth + allowed.offsetNear;
+            float const d1          = anchorDepth + allowed.offsetFar;
+            if (!validateDepthWindow(wn, wf) || d0 < wn || d1 > wf) {
+                static bool warnedOutOfWindow = false;
+                if (!warnedOutOfWindow) {
+                    static Logger log(LM_VIDEO);
+                    FL_WARN(log, "Depth-map submission disabled: depth outside window");
+                    warnedOutOfWindow = true;
+                }
+                allowed = {};
+            }
+        }
         std::array<float, 4> const fullTexCoords{0.0F, 0.0F, 1.0F, 1.0F};
         ImageBatchKey const key{
             .texture       = id1,
             .secondTexture = id2,
             .overlayMode   = static_cast<uint32_t>(m_overlayType),
-            .depthTexture  = depth.active() ? depth.texture : 0U};
+            .depthTexture  = allowed.active() ? allowed.texture : 0U};
         ImageBatch& batch = imageBatchForKey(key);
-        auto const quad   = makeGlcoreImageQuad(rect, fullTexCoords.data(), alpha, rgba, z, depth);
+        auto const quad   = makeGlcoreImageQuad(rect, fullTexCoords.data(), alpha, rgba, z, allowed);
         batch.vertices.insert(batch.vertices.end(), quad.begin(), quad.end());
     }
 
