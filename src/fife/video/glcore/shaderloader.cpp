@@ -17,14 +17,14 @@ namespace FIFE
     namespace
     {
         constexpr char const * spriteVS = R"(
-GLCORE_ATTRIBUTE vec2 aPosition;
+GLCORE_ATTRIBUTE vec3 aPosition;
 GLCORE_ATTRIBUTE vec2 aTexCoord;
 GLCORE_ATTRIBUTE vec4 aColor;
 GLCORE_VARYING_OUT vec2 vTexCoord;
 GLCORE_VARYING_OUT vec4 vColor;
 uniform mat4 uProjection;
 void main() {
-    gl_Position = uProjection * vec4(aPosition, 0.0, 1.0);
+    gl_Position = uProjection * vec4(aPosition.xy, 0.0, 1.0);
     vTexCoord = aTexCoord;
     vColor = aColor;
 }

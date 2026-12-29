@@ -215,11 +215,20 @@ namespace FIFE
             rect, m_texture, m_texCoords.data(), other->texture(), other->m_texCoords.data(), alpha, rgb);
     }
 
-    void GLCoreImage::renderZ(Rect const & rect, float /*vertexZ*/, uint8_t alpha, uint8_t const * rgb)
+    void GLCoreImage::renderZ(Rect const & rect, float vertexZ, uint8_t alpha, uint8_t const * rgb)
     {
-        // Z is carried by changeRenderInfos' RenderDataType; the batching
-        // contract is otherwise identical to the non-Z path.
-        render(rect, alpha, rgb);
+        forceLoadInternal();
+        if (m_texture == 0) {
+            return;
+        }
+        glcoreAddImageToArray(m_texture, rect, m_texCoords.data(), alpha, rgb, vertexZ);
+    }
+
+    void GLCoreImage::renderZ(
+        Rect const & rect, float vertexZ, ImagePtr const & overlay, uint8_t alpha, uint8_t const * rgb)
+    {
+        static_cast<void>(vertexZ);
+        render(rect, overlay, alpha, rgb);
     }
 
     void GLCoreImage::updateTexture(uint8_t const * rgba, uint32_t width, uint32_t height)

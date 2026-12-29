@@ -17,6 +17,8 @@ namespace FIFE
      * Implemented in renderbackendgl.cpp so glcoreimage.cpp stays glad-only.
      */
     void glcoreAddImageToArray(uint32_t id, Rect const & rect, float const * st, uint8_t alpha, uint8_t const * rgba);
+    void glcoreAddImageToArray(
+        uint32_t id, Rect const & rect, float const * st, uint8_t alpha, uint8_t const * rgba, float z);
     void glcoreAddImageToArrayOverlay(
         Rect const & rect,
         uint32_t id1,

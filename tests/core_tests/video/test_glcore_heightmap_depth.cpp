@@ -3,6 +3,7 @@
 
 #include "video/depthmap.h"
 #include "video/dummy/dummyimage.h"
+#include "video/glcore/renderbackendgl.h"
 #include "video/image.h"
 #include <catch2/catch_approx.hpp>      // NOLINT(build/include_alpha)
 #include <catch2/catch_test_macros.hpp> // NOLINT(build/include_alpha)
@@ -47,4 +48,22 @@ TEST_CASE("computeDepthFromAnchor clamps and handles bad window", "[video][depth
     float const low  = FIFE::computeDepthFromAnchor(10.0F, 0.0F, -1.0F, 1.0F, 0.0F, 100.0F);
     float const high = FIFE::computeDepthFromAnchor(10.0F, 1.0F, -1.0F, 1.0F, 0.0F, 100.0F);
     CHECK((low < high));
+}
+
+TEST_CASE("glcore image vertex packing includes z", "[video][glcore][depthmap]")
+{
+    FIFE::Rect const rec(10, 20, 30, 40);
+    float const st[4] = {0.1F, 0.2F, 0.3F, 0.4F};
+    uint8_t const rgba[4] = {255, 128, 64, 255};
+    auto const verts = FIFE::makeGlcoreImageQuad(rec, st, 200, rgba, 7.5F);
+
+    REQUIRE((verts.size() == 36U));
+    CHECK((verts[0] == Catch::Approx(10.0F)));
+    CHECK((verts[1] == Catch::Approx(20.0F)));
+    CHECK((verts[2] == Catch::Approx(7.5F)));
+    CHECK((verts[3] == Catch::Approx(0.1F)));
+    CHECK((verts[4] == Catch::Approx(0.2F)));
+    CHECK((verts[9] == Catch::Approx(40.0F)));
+    CHECK((verts[10] == Catch::Approx(20.0F)));
+    CHECK((verts[11] == Catch::Approx(7.5F)));
 }

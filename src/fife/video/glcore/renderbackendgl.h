@@ -16,6 +16,9 @@
 
 namespace FIFE
 {
+    FIFE_API std::vector<float> makeGlcoreImageQuad(
+        Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba, float z = 0.0F);
+
     /** Shared shader-based backend shell. Inherits the safe no-op defaults of
      * RenderBackendDummy for primitives that need no special handling yet.
      */
@@ -63,6 +66,8 @@ namespace FIFE
                 uint8_t const * rgba) override;
             void addImageToArray(
                 uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba) override;
+            void addImageToArray(
+                uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba, float z);
             void changeRenderInfos(
                 RenderDataType type,
                 uint16_t elements,

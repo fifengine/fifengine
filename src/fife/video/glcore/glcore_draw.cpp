@@ -352,27 +352,28 @@ namespace FIFE::glcore_draw
                 glBindBuffer(GL_ARRAY_BUFFER, imageVbo);
                 glBufferData(
                     GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(batch.floats * sizeof(float)), batch.data, GL_STREAM_DRAW);
+                uint32_t const stride = static_cast<uint32_t>(9U * sizeof(float));
                 glEnableVertexAttribArray(0);
-                glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), nullptr);
+                glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, nullptr);
                 glEnableVertexAttribArray(1);
                 glVertexAttribPointer(
                     1,
                     4,
                     GL_FLOAT,
                     GL_FALSE,
-                    8 * sizeof(float),
-                    std::bit_cast<void const *>(uintptr_t{4 * sizeof(float)}));
+                    stride,
+                    std::bit_cast<void const *>(uintptr_t{5 * sizeof(float)}));
                 glEnableVertexAttribArray(2);
                 glVertexAttribPointer(
                     2,
                     2,
                     GL_FLOAT,
                     GL_FALSE,
-                    8 * sizeof(float),
-                    std::bit_cast<void const *>(uintptr_t{2 * sizeof(float)}));
+                    stride,
+                    std::bit_cast<void const *>(uintptr_t{3 * sizeof(float)}));
 
                 std::vector<uint16_t> indices;
-                quadIndices(batch.floats / 32, indices);
+                quadIndices(batch.floats / 36U, indices);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, imageIbo);
                 glBufferData(
                     GL_ELEMENT_ARRAY_BUFFER,

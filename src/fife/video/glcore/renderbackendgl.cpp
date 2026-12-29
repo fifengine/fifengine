@@ -175,6 +175,20 @@ namespace FIFE
         }
     }
 
+    void glcoreAddImageToArray(
+        uint32_t id, Rect const & rect, float const * st, uint8_t alpha, uint8_t const * rgba, float z)
+    {
+        if (!RenderBackend::exists()) {
+            return;
+        }
+        auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
+        if (backend != nullptr) {
+            backend->addImageToArray(id, rect, st, alpha, rgba, z);
+            return;
+        }
+        RenderBackend::instance()->addImageToArray(id, rect, st, alpha, rgba);
+    }
+
     void glcoreAddImageToArrayOverlay(
         Rect const & rect,
         uint32_t id1,
@@ -310,8 +324,51 @@ namespace FIFE
         }
     }
 
+    std::vector<float> makeGlcoreImageQuad(
+        Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba, float z)
+    {
+        auto const stSpan   = std::span<float const, 4>(st, 4);
+        float const x0      = static_cast<float>(rec.x);
+        float const y0      = static_cast<float>(rec.y);
+        float const x1      = static_cast<float>(rec.x + rec.w);
+        float const y1      = static_cast<float>(rec.y + rec.h);
+        float const u0      = stSpan[0];
+        float const v0      = stSpan[1];
+        float const u1      = stSpan[2];
+        float const v1      = stSpan[3];
+        auto const rgbaSpan = std::span<uint8_t const>(rgba, rgba != nullptr ? 4U : 0U);
+        float const r       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[0]) / 255.0F : 1.0F;
+        float const g       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
+        float const b       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
+        float const a       = static_cast<float>(alpha) / 255.0F;
+        std::vector<float> out;
+        out.reserve(36);
+        auto const push = [&](float x, float y, float u, float v) {
+            out.push_back(x);
+            out.push_back(y);
+            out.push_back(z);
+            out.push_back(u);
+            out.push_back(v);
+            out.push_back(r);
+            out.push_back(g);
+            out.push_back(b);
+            out.push_back(a);
+        };
+        push(x0, y0, u0, v0);
+        push(x1, y0, u1, v0);
+        push(x1, y1, u1, v1);
+        push(x0, y1, u0, v1);
+        return out;
+    }
+
     void RenderBackendGL::addImageToArray(
         uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba)
+    {
+        addImageToArray(id, rec, st, alpha, rgba, 0.0F);
+    }
+
+    void RenderBackendGL::addImageToArray(
+        uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba, float z)
     {
         auto const found  = std::ranges::find_if(m_imageBatches, [id](ImageBatch const & candidate) {
             return candidate.texture == id;
@@ -324,34 +381,8 @@ namespace FIFE
             batch = &m_imageBatches.back();
         }
 
-        float const x0      = static_cast<float>(rec.x);
-        float const y0      = static_cast<float>(rec.y);
-        float const x1      = static_cast<float>(rec.x + rec.w);
-        float const y1      = static_cast<float>(rec.y + rec.h);
-        auto const stSpan   = std::span<float const, 4>(st, 4);
-        float const u0      = stSpan[0];
-        float const v0      = stSpan[1];
-        float const u1      = stSpan[2];
-        float const v1      = stSpan[3];
-        auto const rgbaSpan = std::span<uint8_t const>(rgba, rgba != nullptr ? 4U : 0U);
-        float const r       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[0]) / 255.0F : 1.0F;
-        float const g       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
-        float const b       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
-        float const a       = static_cast<float>(alpha) / 255.0F;
-        auto const vertex   = [&](float x, float y, float u, float v) {
-            batch->vertices.push_back(x);
-            batch->vertices.push_back(y);
-            batch->vertices.push_back(u);
-            batch->vertices.push_back(v);
-            batch->vertices.push_back(r);
-            batch->vertices.push_back(g);
-            batch->vertices.push_back(b);
-            batch->vertices.push_back(a);
-        };
-        vertex(x0, y0, u0, v0);
-        vertex(x1, y0, u1, v0);
-        vertex(x1, y1, u1, v1);
-        vertex(x0, y1, u0, v1);
+        auto const quad = makeGlcoreImageQuad(rec, st, alpha, rgba, z);
+        batch->vertices.insert(batch->vertices.end(), quad.begin(), quad.end());
     }
 
     void RenderBackendGL::addParticleQuad(
