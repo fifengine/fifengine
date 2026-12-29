@@ -28,7 +28,7 @@ namespace FIFE
         m_stencilFunc    = 0;
         m_viewport.fill(0);
         for (size_t i = 0U; i < m_projection.size(); ++i) {
-            m_projection[i] = (i % 5U == 0U) ? 1.0F : 0.0F;
+            m_projection.at(i) = (i % 5U == 0U) ? 1.0F : 0.0F;
         }
     }
 
@@ -54,10 +54,10 @@ namespace FIFE
 
     void GLCoreState::bindTexture(uint32_t unit, uint32_t texture)
     {
-        if (unit >= m_textures.size() || m_textures[unit] == texture) {
+        if (unit >= m_textures.size() || m_textures.at(unit) == texture) {
             return;
         }
-        m_textures[unit] = texture;
+        m_textures.at(unit) = texture;
         if (m_activeUnit != unit) {
             glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(unit));
             m_activeUnit = unit;
@@ -105,7 +105,7 @@ namespace FIFE
             m_scissor = area;
             // FIFE rects are top-left based; GL scissor boxes are
             // bottom-left based within the current viewport.
-            int32_t const glY = static_cast<int32_t>(m_viewport[3]) - area.y - area.h;
+            int32_t const glY = static_cast<int32_t>(m_viewport.at(3)) - area.y - area.h;
             glScissor(area.x, glY, area.w, area.h);
         }
     }
@@ -158,12 +158,12 @@ namespace FIFE
         float const height = top - bottom;
         float const depth  = farZ - nearZ;
         m_projection.fill(0.0F);
-        m_projection[0]  = width != 0.0F ? 2.0F / width : 0.0F;
-        m_projection[5]  = height != 0.0F ? -2.0F / height : 0.0F;
-        m_projection[10] = depth != 0.0F ? -2.0F / depth : 0.0F;
-        m_projection[12] = width != 0.0F ? -(right + left) / width : 0.0F;
-        m_projection[13] = height != 0.0F ? (top + bottom) / height : 0.0F;
-        m_projection[14] = depth != 0.0F ? -(farZ + nearZ) / depth : 0.0F;
-        m_projection[15] = 1.0F;
+        m_projection.at(0)  = width != 0.0F ? 2.0F / width : 0.0F;
+        m_projection.at(5)  = height != 0.0F ? -2.0F / height : 0.0F;
+        m_projection.at(10) = depth != 0.0F ? -2.0F / depth : 0.0F;
+        m_projection.at(12) = width != 0.0F ? -(right + left) / width : 0.0F;
+        m_projection.at(13) = height != 0.0F ? (top + bottom) / height : 0.0F;
+        m_projection.at(14) = depth != 0.0F ? -(farZ + nearZ) / depth : 0.0F;
+        m_projection.at(15) = 1.0F;
     }
 } // namespace FIFE

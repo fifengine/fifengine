@@ -555,7 +555,7 @@ namespace FIFE
         }
     }
 
-    void SoundEffectManager::activateFilter(SoundFilter const * filter, SoundEmitter const * emitter)
+    /* static */ void SoundEffectManager::activateFilter(SoundFilter const * filter, SoundEmitter const * emitter)
     {
         if ((filter == nullptr) || (emitter == nullptr) || !filter->isEnabled()) {
             return;
@@ -563,7 +563,7 @@ namespace FIFE
         alSourcei(emitter->getSource(), AL_DIRECT_FILTER, static_cast<ALint>(filter->getFilterId()));
     }
 
-    void SoundEffectManager::deactivateFilter(SoundFilter const * filter, SoundEmitter const * emitter)
+    /* static */ void SoundEffectManager::deactivateFilter(SoundFilter const * filter, SoundEmitter const * emitter)
     {
         if ((filter == nullptr) || (emitter == nullptr) || !filter->isEnabled()) {
             return;

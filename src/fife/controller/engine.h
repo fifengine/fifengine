@@ -142,7 +142,7 @@ namespace FIFE
              * Call this only once in your program, after you have called
              * initializePumping + (pump() * N times)
              */
-            void finalizePumping();
+            static void finalizePumping();
 
             /** Runs one cycle for the engine
              */
@@ -333,6 +333,17 @@ namespace FIFE
              * @param listener to remove
              */
             void removeChangeListener(IEngineChangeListener const * listener);
+
+            /** Removes all registered change listeners.
+             *
+             * This only clears the engine's listener inventory; it does not
+             * delete the listeners. Python-owned directors remain owned by
+             * Python.
+             */
+            void removeAllChangeListeners();
+
+            /** Returns the registered change listeners. */
+            std::vector<IEngineChangeListener*> const & getChangeListeners() const;
 
         private:
 #ifdef HAVE_MOVIE

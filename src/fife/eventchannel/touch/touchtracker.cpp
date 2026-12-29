@@ -27,13 +27,13 @@ namespace FIFE
     bool TouchTracker::begin(SDL_TouchID touchId, SDL_FingerID fingerId, float x, float y, float pressure)
     {
         TouchFinger const finger = makeFinger(touchId, fingerId, x, y, pressure);
-        auto const result        = m_fingers.insert_or_assign(FingerKey{touchId, fingerId}, finger);
+        auto const result = m_fingers.insert_or_assign(FingerKey{.touchId = touchId, .fingerId = fingerId}, finger);
         return result.second;
     }
 
     bool TouchTracker::update(SDL_TouchID touchId, SDL_FingerID fingerId, float x, float y, float pressure)
     {
-        auto const it = m_fingers.find(FingerKey{touchId, fingerId});
+        auto const it = m_fingers.find(FingerKey{.touchId = touchId, .fingerId = fingerId});
         if (it == m_fingers.end()) {
             return false;
         }
@@ -46,7 +46,7 @@ namespace FIFE
 
     bool TouchTracker::end(SDL_TouchID touchId, SDL_FingerID fingerId)
     {
-        return m_fingers.erase(FingerKey{touchId, fingerId}) != 0U;
+        return m_fingers.erase(FingerKey{.touchId = touchId, .fingerId = fingerId}) != 0U;
     }
 
     void TouchTracker::clear()
@@ -57,7 +57,7 @@ namespace FIFE
 
     bool TouchTracker::contains(SDL_TouchID touchId, SDL_FingerID fingerId) const
     {
-        return m_fingers.contains(FingerKey{touchId, fingerId});
+        return m_fingers.contains(FingerKey{.touchId = touchId, .fingerId = fingerId});
     }
 
     std::size_t TouchTracker::fingerCount() const

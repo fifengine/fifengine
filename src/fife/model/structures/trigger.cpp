@@ -146,7 +146,13 @@ namespace FIFE
         m_changeListener(new TriggerChangeListener(this)),
         m_attached(nullptr),
         // GCC/Clang -Werror=missing-field-initializers: initialize all aggregate members.
-        m_definition{m_name, true, false, ActivationPolicy{}, {}, {}},
+        m_definition{
+            .id             = m_name,
+            .startEnabled   = true,
+            .resetOnMapLoad = false,
+            .policy         = ActivationPolicy{},
+            .conditions     = {},
+            .actions        = {}},
         m_runtimeState(),
         m_runtimeAction(nullptr)
     {
@@ -497,13 +503,13 @@ namespace FIFE
         Map* map,
         Instance* actor,
         Instance* source,
-        TriggerActivation const & activation,
+        TriggerActivation activation,
         std::uint64_t executionTime) :
         m_trigger(trigger),
         m_map(map),
         m_actor(actor),
         m_source(source),
-        m_activation(activation),
+        m_activation(std::move(activation)),
         m_executionTime(executionTime)
     {
     }
@@ -760,7 +766,7 @@ namespace FIFE
     }
 
     void Trigger::addDistanceToPointCondition(
-        Instance* subject, Layer* layer, ExactModelCoordinate const & point, double radius)
+        Instance* subject, Layer const * layer, ExactModelCoordinate const & point, double radius)
     {
         if (subject == nullptr) {
             throw NotSet("Distance trigger conditions require a subject instance");

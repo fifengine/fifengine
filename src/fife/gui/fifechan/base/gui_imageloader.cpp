@@ -45,7 +45,8 @@ namespace FIFE
         }
         // load demanded image
         ImagePtr tmpimg = imgManager->load(filename);
-        if (tmpimg->getWidth() + 2 * ATLAS_GUTTER > ATLAS_SIZE || tmpimg->getHeight() + 2 * ATLAS_GUTTER > ATLAS_SIZE) {
+        if (tmpimg->getWidth() + (2 * ATLAS_GUTTER) > ATLAS_SIZE ||
+            tmpimg->getHeight() + (2 * ATLAS_GUTTER) > ATLAS_SIZE) {
             return new GuiImage(tmpimg);
         }
         // look for a place for an image of given size

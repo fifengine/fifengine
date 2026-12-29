@@ -15,6 +15,7 @@
 // 3rd party library includes
 
 // FIFE includes
+#include "vfs/raw/rawdata.h"
 #include "vfs/vfssource.h"
 #include "vfs/zip/zipentry.h"
 #include "ziptree.h"

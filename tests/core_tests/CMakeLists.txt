@@ -20,6 +20,7 @@ set(
   video/test_image_mipmap_cap.cpp
   video/test_texture_region.cpp
   loaders/test_atlas.cpp
+  loaders/test_percent_done_callback.cpp
   video/test_atlasbook.cpp
   video/test_atlas_tile.cpp
   video/test_asset_resolver.cpp
@@ -44,9 +45,15 @@ set(
   video/test_renderbackend_dummy.cpp
   controller/test_enginesettings.cpp
   controller/test_engine_log.cpp
+  controller/test_engine_nested_pump.cpp
+  controller/test_engine_changelisteners.cpp
+  controller/test_hotreload_renderloop.cpp
   eventchannel/test_event_touch.cpp
+  eventchannel/test_eventmanager.cpp
+  eventchannel/test_joystickmanager.cpp
   util/test_fife_math.cpp
   gui/test_gui.cpp
+  gui/test_console_hotreload.cpp
   video/test_imagepool.cpp
   video/test_images.cpp
   video/test_glimage_texture.cpp
@@ -56,6 +63,7 @@ set(
   util/test_point.cpp
   util/test_rect.cpp
   util/test_sharedptr.cpp
+  util/test_timemanager.cpp
   model/test_trigger_distance.cpp
   model/test_trigger_events.cpp
   video/test_text_layout.cpp
@@ -63,6 +71,7 @@ set(
   vfs/test_vfs.cpp
   vfs/test_zip.cpp
   model/test_multicell_blocking.cpp
+  model/test_map_layer_changelisteners.cpp
   pathfinder/test_multicell_pathfinding.cpp
   pathfinder/test_route_follow.cpp
   view/test_pathrenderer.cpp

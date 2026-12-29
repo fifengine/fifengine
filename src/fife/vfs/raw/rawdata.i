@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VFS_RAW_RAWDATA_I
+#define SWIG_FIFE_VFS_RAW_RAWDATA_I
 %module fife
 %{
 #include "vfs/raw/rawdata.h"
@@ -38,3 +40,4 @@ namespace FIFE {
 	};
 	%clear std::string& outbuffer;
 }
+#endif /* SWIG_FIFE_VFS_RAW_RAWDATA_I */

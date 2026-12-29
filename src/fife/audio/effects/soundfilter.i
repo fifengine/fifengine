@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_AUDIO_EFFECTS_SOUNDFILTER_I
+#define SWIG_FIFE_AUDIO_EFFECTS_SOUNDFILTER_I
 %module soundfilter
 %{
 #include "audio/effects/soundfilter.h"
@@ -30,3 +32,4 @@ namespace FIFE {
 		SoundFilter(SoundFilterType type);
 	};
 }
+#endif /* SWIG_FIFE_AUDIO_EFFECTS_SOUNDFILTER_I */

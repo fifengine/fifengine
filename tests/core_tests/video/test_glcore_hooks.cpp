@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#include <array>
+
 #include "glcore_test_env.h"
 #include "util/base/exception.h"
 #include "video/dummy/renderbackendsurface.h"
@@ -16,7 +18,12 @@ class CountingSurfaceBackend final : public FIFE::RenderBackendSurface
         using FIFE::RenderBackendSurface::RenderBackendSurface;
         int calls       = 0;
         uint32_t lastId = 0;
-        void addImageToArray(uint32_t id, FIFE::Rect const &, float const *, uint8_t, uint8_t const *) override
+        void addImageToArray(
+            uint32_t id,
+            FIFE::Rect const & /*rect*/,
+            float const * /*st*/,
+            uint8_t /*alpha*/,
+            uint8_t const * /*rgba*/) override
         {
             ++calls;
             lastId = id;
@@ -25,19 +32,19 @@ class CountingSurfaceBackend final : public FIFE::RenderBackendSurface
 
 TEST_CASE("Batching hook defaults fall back to the first texture", "[dummy][glcore][hooks]")
 {
-    CountingSurfaceBackend backend({0, 0, 0, 255}, 64, 64);
+    CountingSurfaceBackend backend({.r = 0, .g = 0, .b = 0, .a = 255}, 64, 64);
     FIFE::Rect const rect(0, 0, 8, 8);
-    float st[4]{0, 0, 1, 1};
-    uint8_t rgba[4]{255, 255, 255, 255};
-    backend.addImageToArray(rect, 11u, st, 22u, st, 255, rgba);
+    std::array<float, 4> st{0, 0, 1, 1};
+    std::array<uint8_t, 4> rgba{255, 255, 255, 255};
+    backend.addImageToArray(rect, 11U, st.data(), 22U, st.data(), 255, rgba.data());
     CHECK(backend.calls == 1);
-    CHECK(backend.lastId == 11u);
-    backend.addImageToArrayZ(33u, rect, 0.5F, st, 255, rgba);
+    CHECK(backend.lastId == 11U);
+    backend.addImageToArrayZ(33U, rect, 0.5F, st.data(), 255, rgba.data());
     CHECK(backend.calls == 2);
-    CHECK(backend.lastId == 33u);
-    backend.addImageToArrayZ(rect, 0.5F, 44u, st, 55u, st, 255, rgba);
+    CHECK(backend.lastId == 33U);
+    backend.addImageToArrayZ(rect, 0.5F, 44U, st.data(), 55U, st.data(), 255, rgba.data());
     CHECK(backend.calls == 3);
-    CHECK(backend.lastId == 44u);
+    CHECK(backend.lastId == 44U);
 }
 
 TEST_CASE("Legacy OpenGL backend keeps its batching overrides", "[glcore][hooks]")
@@ -54,8 +61,8 @@ TEST_CASE("Legacy OpenGL backend keeps its batching overrides", "[glcore][hooks]
     backend.createMainScreen("glcore-hooks", "");
 
     FIFE::Rect const rect(0, 0, 8, 8);
-    float st[4]{0, 0, 1, 1};
-    uint8_t rgba[4]{255, 255, 255, 255};
-    CHECK_NOTHROW(backend.addImageToArrayZ(1u, rect, 0.5F, st, 255, rgba));
-    CHECK_NOTHROW(backend.addImageToArrayZ(rect, 0.5F, 1u, st, 2u, st, 255, rgba));
+    std::array<float, 4> st{0, 0, 1, 1};
+    std::array<uint8_t, 4> rgba{255, 255, 255, 255};
+    CHECK_NOTHROW(backend.addImageToArrayZ(1U, rect, 0.5F, st.data(), 255, rgba.data()));
+    CHECK_NOTHROW(backend.addImageToArrayZ(rect, 0.5F, 1U, st.data(), 2U, st.data(), 255, rgba.data()));
 }

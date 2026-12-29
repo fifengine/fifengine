@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_MODEL_STRUCTURES_MAP_I
+#define SWIG_FIFE_MODEL_STRUCTURES_MAP_I
 %module fife
 %{
 #include "model/structures/map.h"
@@ -106,3 +108,4 @@ def Map_deleteLayer_py(self, obj):
 Map.deleteLayer = Map_deleteLayer_py
 %}
 }
+#endif /* SWIG_FIFE_MODEL_STRUCTURES_MAP_I */

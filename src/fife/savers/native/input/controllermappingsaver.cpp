@@ -15,7 +15,7 @@
 
 namespace FIFE
 {
-    void ControllerMappingSaver::save(std::string const & data, std::string const & filename)
+    /* static */ void ControllerMappingSaver::save(std::string const & data, std::string const & filename)
     {
         if (std::ofstream fp(filename); fp.is_open()) {
             fp << data;

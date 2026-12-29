@@ -100,7 +100,7 @@ namespace FIFE
         fillDeviceCaps();
     }
 
-    uint8_t DeviceCaps::getDisplayCount() const
+    /* static */ uint8_t DeviceCaps::getDisplayCount()
     {
         int displayCount        = 0;
         SDL_DisplayID* displays = SDL_GetDisplays(&displayCount);
@@ -110,7 +110,7 @@ namespace FIFE
         return static_cast<uint8_t>(displayCount);
     }
 
-    SDL_DisplayID DeviceCaps::getDisplayId(uint8_t display) const
+    /* static */ SDL_DisplayID DeviceCaps::getDisplayId(uint8_t display)
     {
         int count               = 0;
         SDL_DisplayID* displays = SDL_GetDisplays(&count);
@@ -121,12 +121,12 @@ namespace FIFE
             throw NotSupported("Could not find a matching display!");
         }
         std::span<SDL_DisplayID> const displaysView(displays, static_cast<size_t>(count));
-        SDL_DisplayID const displayId = displaysView[display];
+        SDL_DisplayID const displayId = displaysView.subspan(static_cast<size_t>(display), 1).front();
         SDL_free(displays);
         return displayId;
     }
 
-    SDL_DisplayMode const * DeviceCaps::getDesktopMode(uint8_t display) const
+    /* static */ SDL_DisplayMode const * DeviceCaps::getDesktopMode(uint8_t display)
     {
         SDL_DisplayID const displayId = getDisplayId(display);
         SDL_DisplayMode const * mode  = SDL_GetDesktopDisplayMode(displayId);
@@ -136,33 +136,33 @@ namespace FIFE
         return mode;
     }
 
-    std::string DeviceCaps::getDisplayName(uint8_t display) const
+    /* static */ std::string DeviceCaps::getDisplayName(uint8_t display)
     {
         char const * name = SDL_GetDisplayName(getDisplayId(display));
         return name != nullptr ? std::string(name) : std::string();
     }
 
-    uint32_t DeviceCaps::getDesktopFormat(uint8_t display) const
+    /* static */ uint32_t DeviceCaps::getDesktopFormat(uint8_t display)
     {
         return getDesktopMode(display)->format;
     }
 
-    int32_t DeviceCaps::getDesktopRefreshRate(uint8_t display) const
+    /* static */ int32_t DeviceCaps::getDesktopRefreshRate(uint8_t display)
     {
         return static_cast<int32_t>(getDesktopMode(display)->refresh_rate);
     }
 
-    int32_t DeviceCaps::getDesktopWidth(uint8_t display) const
+    /* static */ int32_t DeviceCaps::getDesktopWidth(uint8_t display)
     {
         return getDesktopMode(display)->w;
     }
 
-    int32_t DeviceCaps::getDesktopHeight(uint8_t display) const
+    /* static */ int32_t DeviceCaps::getDesktopHeight(uint8_t display)
     {
         return getDesktopMode(display)->h;
     }
 
-    Rect DeviceCaps::getDisplayBounds(uint8_t display) const
+    /* static */ Rect DeviceCaps::getDisplayBounds(uint8_t display)
     {
         SDL_DisplayID const displayId = getDisplayId(display);
 
@@ -187,7 +187,7 @@ namespace FIFE
         return rec;
     }
 
-    std::vector<ScreenMode> DeviceCaps::getSupportedScreenModes(uint8_t display) const
+    /* static */ std::vector<ScreenMode> DeviceCaps::getSupportedScreenModes(uint8_t display)
     {
         std::vector<ScreenMode> modes;
         SDL_DisplayID const displayId = getDisplayId(display);
@@ -206,7 +206,7 @@ namespace FIFE
         modes.reserve(static_cast<size_t>(modeCount));
         std::span<SDL_DisplayMode*> const sdlModeView(sdlModes, static_cast<size_t>(modeCount));
         for (int i = 0; i < modeCount; ++i) {
-            SDL_DisplayMode const * sdlMode = sdlModeView[static_cast<size_t>(i)];
+            SDL_DisplayMode const * sdlMode = sdlModeView.subspan(static_cast<size_t>(i), 1).front();
             if (sdlMode == nullptr) {
                 continue;
             }

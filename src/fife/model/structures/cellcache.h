@@ -598,8 +598,8 @@ namespace FIFE
              */
             bool isStaticSize() const;
 
-            void setBlockingUpdate(bool update);
-            void setSizeUpdate(bool update);
+            void setBlockingUpdate(bool shouldUpdate);
+            void setSizeUpdate(bool shouldUpdate);
             void update();
 
         private:

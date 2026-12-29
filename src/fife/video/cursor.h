@@ -303,17 +303,17 @@ namespace FIFE
              *
              * @param cursor_id One of the values in NativeCursor
              */
-            uint32_t getNativeId(uint32_t cursor_id);
+            static uint32_t getNativeId(uint32_t cursor_id);
 
         private:
             /** Returns the image currently used for rendering (current animation frame). */
             ImagePtr getCurrentImage() const;
 
             /** Validates a hotspot against an image, throwing InvalidArgument when out of range. */
-            void validateHotspot(ImagePtr const & image, int32_t x, int32_t y) const;
+            static void validateHotspot(ImagePtr const & image, int32_t x, int32_t y);
 
             /** Validates a hotspot against the smallest frame of an animation. */
-            void validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y) const;
+            static void validateHotspot(AnimationPtr const & animation, int32_t x, int32_t y);
 
             /** Returns true when the current cursor is a multi-frame animation.
              * Multi-frame animations always render in software.

@@ -230,8 +230,10 @@ namespace FIFE
         auto const str = [](GLenum name) -> std::string {
             GLubyte const * value = glGetString(name);
             // glGetString returns GLubyte*, but the result is a null-terminated char string.
-            return value != nullptr ? reinterpret_cast<char const *>(value) :
-                                      "unknown"; // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+            if (value == nullptr) {
+                return "unknown";
+            }
+            return reinterpret_cast<char const *>(value); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
         };
         return std::format(
             "OpenGL vendor={} renderer={} version={} GLSL={}",
@@ -345,13 +347,10 @@ namespace FIFE
             glewExperimental       = GL_TRUE;
             GLenum const glewError = glewInit();
             if (glewError != GLEW_OK) {
-                FL_LOG(
-                    _log(),
-                    std::format(
-                        "RenderBackendOpenGLError initializing GLEW!{}",
-                        // GLEW returns GLubyte* error text, which is a char string.
-                        reinterpret_cast<char const *>(
-                            glewGetErrorString(glewError)))); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                // GLEW returns GLubyte* error text, which is a char string.
+                char const * const glewErrorText = reinterpret_cast<char const *>(
+                    glewGetErrorString(glewError)); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+                FL_LOG(_log(), std::format("RenderBackendOpenGLError initializing GLEW!{}", glewErrorText));
             }
             // A new context starts from GL defaults; forget the cached state
             // of the previous context so the next draw calls re-apply it.
@@ -1570,12 +1569,12 @@ namespace FIFE
         std::vector<uint32_t> indices;
         uint32_t const totalQuads = std::accumulate(
             m_renderZ_objects.begin(), m_renderZ_objects.end(), uint32_t{0U}, [](uint32_t sum, auto const & obj) {
-                return sum + obj.elements / 4U;
+                return sum + (obj.elements / 4U);
             });
         indices.reserve(static_cast<std::size_t>(totalQuads) * 6U);
         for (auto const & obj : m_renderZ_objects) {
             for (uint32_t quad = 0; quad < obj.elements / 4U; ++quad) {
-                uint32_t const base = obj.index + 4U * quad;
+                uint32_t const base = obj.index + (4U * quad);
                 indices.push_back(base);
                 indices.push_back(base + 1U);
                 indices.push_back(base + 2U);
@@ -1590,7 +1589,7 @@ namespace FIFE
         for (; iter != m_renderZ_objects.end(); ++iter) {
             bindTexture(iter->texture_id);
             uint32_t const count = (iter->elements / 4U) * 6U;
-            glDrawElements(GL_TRIANGLES, toGLsizei(count), GL_UNSIGNED_INT, indices.data() + indexOffset);
+            glDrawElements(GL_TRIANGLES, toGLsizei(count), GL_UNSIGNED_INT, std::next(indices.data(), indexOffset));
             indexOffset += static_cast<std::ptrdiff_t>(count);
         }
         m_renderZ_objects.clear();

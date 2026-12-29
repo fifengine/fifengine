@@ -27,6 +27,10 @@ namespace FIFE
         public:
             OverlayData();
             ~OverlayData();
+            OverlayData(OverlayData const &)            = delete;
+            OverlayData& operator=(OverlayData const &) = delete;
+            OverlayData(OverlayData&&)                  = delete;
+            OverlayData& operator=(OverlayData&&)       = delete;
 
             // pointer to single color overlay
             OverlayColors* colorOverlay;

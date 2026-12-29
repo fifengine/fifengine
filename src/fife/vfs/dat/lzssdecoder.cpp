@@ -70,7 +70,6 @@ namespace FIFE
         int32_t c{};
 
         int32_t i = 0;
-        int32_t j{};
         int32_t k{};
         int32_t r = kRingBufferSize - kMatchLengthUpperLimit;
 
@@ -84,19 +83,19 @@ namespace FIFE
         while (ibuf < len) {
             flags >>= 1;
             if ((flags & 256) == 0) {
-                c     = *(inSpan.data() + static_cast<size_t>(ibuf++));
+                c     = inSpan[static_cast<size_t>(ibuf++)];
                 flags = static_cast<uint32_t>(c | 0xff00); /* uses higher byte cleverly to count eight */
             }
 
             if ((flags & 1) != 0U) {
-                c                                                     = *(inSpan.data() + static_cast<size_t>(ibuf++));
-                *(outSpan.data() + static_cast<size_t>(m_outindex++)) = static_cast<uint8_t>(c);
+                c                                          = inSpan[static_cast<size_t>(ibuf++)];
+                outSpan[static_cast<size_t>(m_outindex++)] = static_cast<uint8_t>(c);
 
                 buffer.at(static_cast<size_t>(r++)) = static_cast<char>(c);
                 r &= (kRingBufferSize - 1);
             } else {
-                i = *(inSpan.data() + static_cast<size_t>(ibuf++));
-                j = *(inSpan.data() + static_cast<size_t>(ibuf++));
+                i         = inSpan[static_cast<size_t>(ibuf++)];
+                int32_t j = inSpan[static_cast<size_t>(ibuf++)];
 
                 i |= ((j & 0xf0) << 4);
                 j = (j & 0x0f) + kThreshold;
@@ -104,7 +103,7 @@ namespace FIFE
                 for (k = 0; k <= j; k++) {
                     c = static_cast<unsigned char>(buffer.at((i + k) & (kRingBufferSize - 1)));
 
-                    *(outSpan.data() + static_cast<size_t>(m_outindex++)) = static_cast<uint8_t>(c);
+                    outSpan[static_cast<size_t>(m_outindex++)] = static_cast<uint8_t>(c);
 
                     buffer.at(static_cast<size_t>(r++)) = static_cast<char>(c);
                     r &= (kRingBufferSize - 1);

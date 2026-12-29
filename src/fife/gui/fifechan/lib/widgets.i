@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_GUI_FIFECHAN_LIB_WIDGETS_I
+#define SWIG_FIFE_GUI_FIFECHAN_LIB_WIDGETS_I
 %{
 #include <fifechan.hpp>
 #include <fifechan/widgets/panel.hpp>
@@ -860,3 +862,4 @@ namespace fcn {
 	};
 }
 %template(FcnPointVector) std::vector<fcn::Point>;
+#endif /* SWIG_FIFE_GUI_FIFECHAN_LIB_WIDGETS_I */

@@ -139,7 +139,7 @@ namespace FIFE
     {
         public:
             void render(Camera* cam, Layer* layer, RenderList& instances, RenderBackend* renderbackend) override;
-            GenericRendererImageInfo(RendererNode const & anchor, ImagePtr const & image, bool zoomed = true);
+            GenericRendererImageInfo(RendererNode const & anchor, ImagePtr image, bool zoomed = true);
             ~GenericRendererImageInfo() override;
 
         private:
@@ -151,8 +151,7 @@ namespace FIFE
     {
         public:
             void render(Camera* cam, Layer* layer, RenderList& instances, RenderBackend* renderbackend) override;
-            GenericRendererAnimationInfo(
-                RendererNode const & anchor, AnimationPtr const & animation, bool zoomed = true);
+            GenericRendererAnimationInfo(RendererNode const & anchor, AnimationPtr animation, bool zoomed = true);
             ~GenericRendererAnimationInfo() override;
 
         private:
@@ -180,7 +179,7 @@ namespace FIFE
         public:
             void render(Camera* cam, Layer* layer, RenderList& instances, RenderBackend* renderbackend) override;
             GenericRendererResizeInfo(
-                RendererNode const & anchor, ImagePtr const & image, int32_t width, int32_t height, bool zoomed = true);
+                RendererNode const & anchor, ImagePtr image, int32_t width, int32_t height, bool zoomed = true);
             ~GenericRendererResizeInfo() override;
 
         private:

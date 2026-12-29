@@ -25,7 +25,7 @@
 TEST_CASE("MemorySoundDecoder describes PCM format", "[core][audio][memory]")
 {
     std::array<uint8_t, 8> const pcm{};
-    FIFE::MemorySoundDecoder decoder(pcm, 22050, false, false);
+    FIFE::MemorySoundDecoder const decoder(pcm, 22050, false, false);
 
     REQUIRE(decoder.getDecodedLength() == 8U);
     REQUIRE(decoder.getSampleRate() == 22050U);
@@ -55,7 +55,7 @@ TEST_CASE("MemorySoundDecoder decodes and clamps at EOF", "[core][audio][memory]
 TEST_CASE("MemorySoundDecoder reports 8-bit stereo format", "[core][audio][memory]")
 {
     std::array<uint8_t, 4> const pcm{};
-    FIFE::MemorySoundDecoder decoder(pcm, 8000, true, true);
+    FIFE::MemorySoundDecoder const decoder(pcm, 8000, true, true);
 
     REQUIRE(decoder.getBitResolution() == 8);
     REQUIRE(decoder.getALFormat() == AL_FORMAT_STEREO8);

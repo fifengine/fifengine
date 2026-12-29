@@ -96,9 +96,9 @@ namespace FIFE
 
     void PercentDoneCallback::fireEvent(uint32_t percent)
     {
-        auto iter = m_listeners.begin();
-        for (; iter != m_listeners.end(); ++iter) {
-            (*iter)->OnEvent(percent);
+        ListenerContainer const listeners = m_listeners;
+        for (auto* listener : listeners) {
+            listener->OnEvent(percent);
         }
     }
 } // namespace FIFE

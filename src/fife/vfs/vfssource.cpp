@@ -29,7 +29,7 @@ namespace FIFE
 
 } // namespace FIFE
 
-std::string FIFE::VFSSource::fixPath(std::string path) const
+/* static */ std::string FIFE::VFSSource::fixPath(std::string path)
 {
     if (path.empty()) {
         return path;

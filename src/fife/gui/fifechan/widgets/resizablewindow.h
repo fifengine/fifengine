@@ -212,10 +212,10 @@ namespace fcn
 
             struct FIFE_API CursorState
             {
-                    FIFE::MouseCursorType cursorType;
-                    uint32_t cursorId;
-                    FIFE::ImagePtr cursorImage;
-                    FIFE::AnimationPtr cursorAnimation;
+                    FIFE::MouseCursorType cursorType{};
+                    uint32_t cursorId{0};
+                    FIFE::ImagePtr cursorImage{};
+                    FIFE::AnimationPtr cursorAnimation{};
             };
             // old saved cursor
             CursorState m_saved;

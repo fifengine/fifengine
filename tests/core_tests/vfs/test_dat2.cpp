@@ -36,8 +36,9 @@ static char const * const RAW_FILE        = "tests/data/test.map";
 TEST_CASE("DAT2::open decompresses LZSS entry correctly", "[dat2][vfs]")
 {
 
-    [[maybe_unused]] std::shared_ptr<TimeManager> const timemanager = std::make_shared<TimeManager>();
-    std::shared_ptr<VFS> const vfs                                  = std::make_shared<VFS>();
+    std::shared_ptr<TimeManager> const timemanager = std::make_shared<TimeManager>();
+    (void)timemanager;
+    std::shared_ptr<VFS> const vfs = std::make_shared<VFS>();
     vfs->addSource(std::make_unique<VFSDirectory>(vfs.get()));
     CHECK(vfs->exists(COMPRESSED_FILE));
 

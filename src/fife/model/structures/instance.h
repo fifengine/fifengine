@@ -189,7 +189,7 @@ namespace FIFE
             /** Removes associated instance action listener
              * @param listener to remove
              */
-            void removeActionListener(InstanceActionListener* listener);
+            void removeActionListener(InstanceActionListener const * listener);
 
             /** Adds new instance change listener
              * @param listener to add
@@ -199,7 +199,7 @@ namespace FIFE
             /** Removes associated instance change listener
              * @param listener to remove
              */
-            void removeChangeListener(InstanceChangeListener* listener);
+            void removeChangeListener(InstanceChangeListener const * listener);
 
             /** Adds new instance delete listener
              * @param listener to add

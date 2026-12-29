@@ -19,7 +19,7 @@
 
 namespace FIFE
 {
-    void ControllerMappingLoader::load(std::string const & filename)
+    /* static */ void ControllerMappingLoader::load(std::string const & filename)
     {
         VFS* vfs = VFS::instance();
 

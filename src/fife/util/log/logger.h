@@ -195,7 +195,7 @@ namespace FIFE
              *
              * Returns "Unknown" for out-of-range module IDs.
              */
-            char const * getModuleName(logmodule_t module);
+            static char const * getModuleName(logmodule_t module);
 
 #ifdef LOG_ENABLED
             /**
@@ -212,7 +212,7 @@ namespace FIFE
             // Only instance() may construct a LogManager.
             LogManager();
 
-            void validateModuleDescription(logmodule_t module);
+            static void validateModuleDescription(logmodule_t module);
             static bool isValidModule(logmodule_t module);
 
 #ifdef LOG_ENABLED

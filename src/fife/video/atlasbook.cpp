@@ -66,8 +66,8 @@ namespace FIFE
 
     AtlasBlock* AtlasPage::getBlock(uint32_t blockWidth, uint32_t blockHeight)
     {
-        uint32_t const allocW = blockWidth + 2 * gutter;
-        uint32_t const allocH = blockHeight + 2 * gutter;
+        uint32_t const allocW = blockWidth + (2 * gutter);
+        uint32_t const allocH = blockHeight + (2 * gutter);
 
         if (std::cmp_greater(allocW * allocH * pixelSize, freePixels)) {
             return nullptr;
@@ -243,8 +243,8 @@ namespace FIFE
 
     AtlasPage* AtlasBook::extendCache(uint32_t minPageWidth, uint32_t minPageHeight)
     {
-        uint32_t const allocWidth  = minPageWidth + 2 * gutter;
-        uint32_t const allocHeight = minPageHeight + 2 * gutter;
+        uint32_t const allocWidth  = minPageWidth + (2 * gutter);
+        uint32_t const allocHeight = minPageHeight + (2 * gutter);
 
         if (allocWidth > pageWidth || allocHeight > pageHeight) {
             throw Exception("Texture is too big for this atlas.");

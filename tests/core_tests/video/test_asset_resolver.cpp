@@ -142,9 +142,9 @@ TEST_CASE("AssetHandle IDs are unique across calls", "[asset][resolver]")
         ids     = {h1.id, h2.id, h3.id};
     }
 
-    CHECK((ids[0]) != (ids[1]));
-    CHECK((ids[1]) != (ids[2]));
-    CHECK((ids[0]) != (ids[2]));
+    CHECK((ids.at(0)) != (ids.at(1)));
+    CHECK((ids.at(1)) != (ids.at(2)));
+    CHECK((ids.at(0)) != (ids.at(2)));
 }
 
 TEST_CASE("VfsAssetProvider canResolve with existing VFS file", "[asset][vfs][integration]")

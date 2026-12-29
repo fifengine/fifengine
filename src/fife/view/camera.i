@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIEW_CAMERA_I
+#define SWIG_FIFE_VIEW_CAMERA_I
 %module fife
 %{
 #include "view/camera.h"
@@ -80,3 +82,4 @@ namespace FIFE {
 }
 
 %clear InstanceLst& instances;
+#endif /* SWIG_FIFE_VIEW_CAMERA_I */

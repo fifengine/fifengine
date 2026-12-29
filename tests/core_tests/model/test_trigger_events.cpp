@@ -29,7 +29,11 @@ namespace
             FIFE::TriggerManager* manager = nullptr;
             int objectCounter             = 0;
 
-            EventFixture()
+            EventFixture() : manager(initWorld())
+            {
+            }
+
+            FIFE::TriggerManager* initWorld()
             {
                 engine.getSettings().setRenderBackend("DUMMY_NULL");
                 engine.getSettings().setScreenWidth(640);
@@ -39,13 +43,18 @@ namespace
                 layer = map->createLayer("event_layer", engine.getModel()->getCellGrid("square"));
                 layer->setWalkable(true);
                 map->initializeCellCaches();
-                manager = map->getTriggerManager();
+                return map->getTriggerManager();
             }
 
             ~EventFixture()
             {
                 engine.destroy();
             }
+
+            EventFixture(EventFixture const &)            = delete;
+            EventFixture& operator=(EventFixture const &) = delete;
+            EventFixture(EventFixture&&)                  = delete;
+            EventFixture& operator=(EventFixture&&)       = delete;
 
             FIFE::Instance* addInstance(std::string const & name, FIFE::ModelCoordinate const & position)
             {

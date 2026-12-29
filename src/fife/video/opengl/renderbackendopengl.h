@@ -284,10 +284,10 @@ namespace FIFE
 
             struct FIFE_API RenderZObjectTest
             {
-                    GLuint texture_id;
-                    uint32_t elements;
-                    uint32_t index;
-                    uint32_t max_size;
+                    GLuint texture_id{0};
+                    uint32_t elements{0};
+                    uint32_t index{0};
+                    uint32_t max_size{0};
             };
             RenderZObjectTest* getRenderBufferObject(GLuint texture_id);
             std::vector<renderDataZ> m_renderZ_datas;
@@ -338,35 +338,35 @@ namespace FIFE
                     // Textures
                     std::array<bool, 4> tex_enabled{};
                     std::array<GLuint, 4> texture{};
-                    uint32_t active_tex;
-                    uint32_t active_client_tex;
-                    float alpha_test;
-                    GLint vertex_pointer_size;
+                    uint32_t active_tex{0};
+                    uint32_t active_client_tex{0};
+                    float alpha_test{0.0F};
+                    GLint vertex_pointer_size{0};
 
                     // Pointers
-                    void const * vertex_pointer;
+                    void const * vertex_pointer{nullptr};
                     std::array<void const *, 4> tex_pointer{};
-                    void const * color_pointer;
+                    void const * color_pointer{nullptr};
 
                     // Stencil
-                    bool sten_enabled;
-                    uint8_t sten_ref;
-                    GLint sten_buf;
-                    GLenum sten_op;
-                    GLenum sten_func;
+                    bool sten_enabled{false};
+                    uint8_t sten_ref{0};
+                    GLint sten_buf{0};
+                    GLenum sten_op{0};
+                    GLenum sten_func{0};
 
                     // Light
-                    uint32_t lightmodel;
-                    bool light_enabled;
+                    uint32_t lightmodel{0};
+                    bool light_enabled{false};
 
                     // The rest
                     std::array<uint8_t, 4> env_color{};
-                    GLenum blend_src;
-                    GLenum blend_dst;
-                    bool alpha_enabled;
-                    bool scissor_test;
-                    bool depth_enabled;
-                    bool color_enabled;
+                    GLenum blend_src{0};
+                    GLenum blend_dst{0};
+                    bool alpha_enabled{false};
+                    bool scissor_test{false};
+                    bool depth_enabled{false};
+                    bool color_enabled{false};
             } m_state;
 
             GLuint m_fbo_id;

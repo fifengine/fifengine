@@ -132,7 +132,7 @@ namespace FIFE
         return isValid(m_layer);
     }
 
-    bool Location::isValid(Layer const * layer) const
+    /* static */ bool Location::isValid(Layer const * layer)
     {
         return ((layer != nullptr) && (layer->getCellGrid() != nullptr));
     }

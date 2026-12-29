@@ -129,6 +129,7 @@ class ApplicationBase:
         self.quitRequested = False
         self.breakRequested = False
         self.returnValues = []
+        self._hotreload_host = None
 
     def loadSettings(self):
         """
@@ -241,6 +242,10 @@ class ApplicationBase:
         """
         return ExitEventListener(self)
 
+    def setScriptHost(self, host):
+        """Set an optional hot-reload ScriptHost processed after each pump."""
+        self._hotreload_host = host
+
     def run(self):
         """Initialize the event listener and event loop - and start it.
 
@@ -276,6 +281,8 @@ class ApplicationBase:
         while not self.quitRequested:
             try:
                 self.engine.pump()
+                if self._hotreload_host is not None:
+                    self._hotreload_host.process()
             except fife.Exception as e:
                 print(str(e))
                 self.quitRequested = True

@@ -29,7 +29,7 @@ namespace
                 lastRect  = rect;
                 lastAlpha = alpha;
                 if (rgb != nullptr) {
-                    std::copy(rgb, rgb + 4, lastRgba.begin());
+                    std::copy_n(rgb, 4, lastRgba.begin());
                 }
             }
     };
@@ -58,8 +58,8 @@ TEST_CASE("ParticleRenderer is enabled by default", "[particle]")
 
 TEST_CASE("renderer draws each live particle through Image::render only on its layer", "[particle]")
 {
-    TestFixture fixture;
-    FIFE::RenderBackendNull backend({0, 0, 0, 255}, 640, 480);
+    TestFixture const fixture;
+    FIFE::RenderBackendNull backend({.r = 0, .g = 0, .b = 0, .a = 255}, 640, 480);
     backend.init("");
     backend.createMainScreen("pr", "");
     FIFE::ParticleManager manager;
@@ -91,10 +91,10 @@ TEST_CASE("renderer draws each live particle through Image::render only on its l
     FIFE::ParticleRenderer renderer(&backend, 15);
     FIFE::RenderList list;
     renderer.render(cam, other, list);
-    CHECK(static_cast<CountingImage const *>(frame.get())->calls == 0);
+    CHECK(dynamic_cast<CountingImage const *>(frame.get())->calls == 0);
 
     renderer.render(cam, layer, list);
-    auto const * image = static_cast<CountingImage const *>(frame.get());
+    auto const * image = dynamic_cast<CountingImage const *>(frame.get());
     CHECK(image->calls == 1);
     auto const sp = cam->toScreenCoordinates(FIFE::ExactModelCoordinate(100, 100, 0));
     CHECK(image->lastRect.x == sp.x - 5);
@@ -102,7 +102,7 @@ TEST_CASE("renderer draws each live particle through Image::render only on its l
     CHECK(image->lastRect.w == 10);
     CHECK(image->lastRect.h == 10);
     CHECK(image->lastAlpha == 255);
-    CHECK(image->lastRgba[0] == 255);
+    CHECK(image->lastRgba.at(0) == 255);
 
     auto const emitted = emitter->getEmittedCount();
     renderer.render(cam, layer, list);

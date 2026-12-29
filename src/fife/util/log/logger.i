@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_UTIL_LOG_LOGGER_I
+#define SWIG_FIFE_UTIL_LOG_LOGGER_I
 %module fife
 %{
 #include "util/log/logger.h"
@@ -48,3 +50,4 @@ namespace FIFE {
 		void log(LogManager::LogLevel level, const std::string& msg);
 	};
 }
+#endif /* SWIG_FIFE_UTIL_LOG_LOGGER_I */

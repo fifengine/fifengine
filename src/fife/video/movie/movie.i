@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIDEO_MOVIE_MOVIE_I
+#define SWIG_FIFE_VIDEO_MOVIE_MOVIE_I
 %{
 #ifdef HAVE_MOVIE
 #include "video/movie/moviedecoder.h"
@@ -60,3 +62,4 @@ namespace FIFE {
 // MoviePlayer or Engine.playMovie() instead.
 
 #endif // HAVE_MOVIE
+#endif /* SWIG_FIFE_VIDEO_MOVIE_MOVIE_I */

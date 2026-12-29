@@ -85,7 +85,7 @@ namespace FIFE
     class FIFE_API LightRendererImageInfo : public LightRendererElementInfo
     {
         public:
-            LightRendererImageInfo(RendererNode const & anchor, ImagePtr const & image, int32_t src, int32_t dst);
+            LightRendererImageInfo(RendererNode const & anchor, ImagePtr image, int32_t src, int32_t dst);
             ~LightRendererImageInfo() override;
 
             void render(Camera* cam, Layer* layer, RenderList& instances, RenderBackend* renderbackend) override;
@@ -109,8 +109,7 @@ namespace FIFE
     class FIFE_API LightRendererAnimationInfo : public LightRendererElementInfo
     {
         public:
-            LightRendererAnimationInfo(
-                RendererNode const & anchor, AnimationPtr const & animation, int32_t src, int32_t dst);
+            LightRendererAnimationInfo(RendererNode const & anchor, AnimationPtr animation, int32_t src, int32_t dst);
             ~LightRendererAnimationInfo() override;
 
             void render(Camera* cam, Layer* layer, RenderList& instances, RenderBackend* renderbackend) override;
@@ -215,12 +214,7 @@ namespace FIFE
     {
         public:
             LightRendererResizeInfo(
-                RendererNode const & anchor,
-                ImagePtr const & image,
-                int32_t width,
-                int32_t height,
-                int32_t src,
-                int32_t dst);
+                RendererNode const & anchor, ImagePtr image, int32_t width, int32_t height, int32_t src, int32_t dst);
             ~LightRendererResizeInfo() override;
 
             void render(Camera* cam, Layer* layer, RenderList& instances, RenderBackend* renderbackend) override;

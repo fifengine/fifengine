@@ -87,7 +87,7 @@ namespace FIFE
          */
         struct AvioCursor
         {
-                std::vector<uint8_t> const * bytes;
+                std::vector<uint8_t> const * bytes{};
                 int64_t pos{0};
         };
 
@@ -130,10 +130,10 @@ namespace FIFE
 
     struct MovieSource::Impl
     {
-            std::vector<uint8_t> bytes;
+            std::vector<uint8_t> bytes{};
             // One cursor per openFormatContext call, owned here so it outlives
             // the decoders that reference it.
-            std::vector<std::unique_ptr<AvioCursor>> cursors;
+            std::vector<std::unique_ptr<AvioCursor>> cursors{};
     };
 
     MovieSource::MovieSource(std::string const & path) : m_impl(std::make_unique<Impl>())

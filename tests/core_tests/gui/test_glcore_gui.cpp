@@ -11,7 +11,7 @@
 TEST_CASE("FifechanManager dispatches and resizes both new backend names", "[glcore][gui]")
 {
     for (auto const * name : {"OpenGL_CORE", "GLES2"}) {
-        FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 160, 90);
+        FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 160, 90);
         backend.init("");
         backend.createMainScreen("headless", "");
 

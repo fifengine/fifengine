@@ -65,13 +65,14 @@ namespace FIFE
             size_t const rowStart = static_cast<size_t>(y) * pitchPx;
 
             for (int x = 0; x < surface->w; ++x) {
-                Uint8 r = 0;
-                Uint8 g = 0;
-                Uint8 b = 0;
-                Uint8 a = 0;
-                SDL_GetRGBA(*(allPixels.data() + rowStart + static_cast<size_t>(x)), fmt, nullptr, &r, &g, &b, &a);
+                Uint8 r     = 0;
+                Uint8 g     = 0;
+                Uint8 b     = 0;
+                Uint8 a     = 0;
+                auto& pixel = allPixels[rowStart + static_cast<size_t>(x)];
+                SDL_GetRGBA(pixel, fmt, nullptr, &r, &g, &b, &a);
                 if (a == 0) {
-                    *(allPixels.data() + rowStart + static_cast<size_t>(x)) = SDL_MapRGBA(fmt, nullptr, 0, 0, 0, 0);
+                    pixel = SDL_MapRGBA(fmt, nullptr, 0, 0, 0, 0);
                 }
             }
         }

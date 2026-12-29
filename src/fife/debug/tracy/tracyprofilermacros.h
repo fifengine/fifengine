@@ -7,7 +7,7 @@
 // Tracy's macros are process-global and need no profiler object. When Tracy is
 // not compiled in they expand to empty statements, so instrumented call sites
 // cost nothing and pull in no Tracy headers.
-#if defined(FIFE_ENABLE_TRACY)
+#ifdef FIFE_ENABLE_TRACY
     #include <tracy/Tracy.hpp>
     #define FIFE_PROFILE_ZONE()       ZoneScoped
     #define FIFE_PROFILE_ZONE_N(name) ZoneScopedN(name)

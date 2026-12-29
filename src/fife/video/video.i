@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_VIDEO_VIDEO_I
+#define SWIG_FIFE_VIDEO_VIDEO_I
 %module fife
 
 %{
@@ -408,3 +410,4 @@ namespace FIFE {
 }
 
 %template(ScreenModeVector) std::vector<FIFE::ScreenMode>;
+#endif /* SWIG_FIFE_VIDEO_VIDEO_I */

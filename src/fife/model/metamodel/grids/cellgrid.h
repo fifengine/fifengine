@@ -283,7 +283,7 @@ namespace FIFE
             bool m_allow_diagonals;
 
         private:
-            int32_t orientation(
+            static int32_t orientation(
                 ExactModelCoordinate const & pt, ExactModelCoordinate const & pt1, ExactModelCoordinate const & pt2);
     };
 } // namespace FIFE

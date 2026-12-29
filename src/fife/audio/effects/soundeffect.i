@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_AUDIO_EFFECTS_SOUNDEFFECT_I
+#define SWIG_FIFE_AUDIO_EFFECTS_SOUNDEFFECT_I
 %module soundeffect
 %{
 #include "audio/effects/soundeffect.h"
@@ -289,3 +291,4 @@ namespace FIFE {
 		EaxReverb();
 	};
 }
+#endif /* SWIG_FIFE_AUDIO_EFFECTS_SOUNDEFFECT_I */

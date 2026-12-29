@@ -12,6 +12,7 @@
 #include <memory>
 #include <numbers>
 #include <numeric>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -323,19 +324,21 @@ namespace FIFE
             batch = &m_imageBatches.back();
         }
 
-        float const x0    = static_cast<float>(rec.x);
-        float const y0    = static_cast<float>(rec.y);
-        float const x1    = static_cast<float>(rec.x + rec.w);
-        float const y1    = static_cast<float>(rec.y + rec.h);
-        float const u0    = st[0];
-        float const v0    = st[1];
-        float const u1    = st[2];
-        float const v1    = st[3];
-        float const r     = rgba != nullptr ? static_cast<float>(rgba[0]) / 255.0F : 1.0F;
-        float const g     = rgba != nullptr ? static_cast<float>(rgba[1]) / 255.0F : 1.0F;
-        float const b     = rgba != nullptr ? static_cast<float>(rgba[2]) / 255.0F : 1.0F;
-        float const a     = static_cast<float>(alpha) / 255.0F;
-        auto const vertex = [&](float x, float y, float u, float v) {
+        float const x0      = static_cast<float>(rec.x);
+        float const y0      = static_cast<float>(rec.y);
+        float const x1      = static_cast<float>(rec.x + rec.w);
+        float const y1      = static_cast<float>(rec.y + rec.h);
+        auto const stSpan   = std::span<float const, 4>(st, 4);
+        float const u0      = stSpan[0];
+        float const v0      = stSpan[1];
+        float const u1      = stSpan[2];
+        float const v1      = stSpan[3];
+        auto const rgbaSpan = std::span<uint8_t const>(rgba, rgba != nullptr ? 4U : 0U);
+        float const r       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[0]) / 255.0F : 1.0F;
+        float const g       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
+        float const b       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
+        float const a       = static_cast<float>(alpha) / 255.0F;
+        auto const vertex   = [&](float x, float y, float u, float v) {
             batch->vertices.push_back(x);
             batch->vertices.push_back(y);
             batch->vertices.push_back(u);
@@ -381,19 +384,21 @@ namespace FIFE
             batch               = &*inserted;
         }
 
-        float const x0    = x;
-        float const y0    = y;
-        float const x1    = x + size;
-        float const y1    = y + size;
-        float const u0    = uv[0];
-        float const v0    = uv[1];
-        float const u1    = uv[2];
-        float const v1    = uv[3];
-        float const r     = rgba != nullptr ? static_cast<float>(rgba[0]) / 255.0F : 1.0F;
-        float const g     = rgba != nullptr ? static_cast<float>(rgba[1]) / 255.0F : 1.0F;
-        float const b     = rgba != nullptr ? static_cast<float>(rgba[2]) / 255.0F : 1.0F;
-        float const a     = rgba != nullptr ? static_cast<float>(rgba[3]) / 255.0F : 1.0F;
-        auto const vertex = [&](float vx, float vy, float vu, float vv) {
+        float const x0      = x;
+        float const y0      = y;
+        float const x1      = x + size;
+        float const y1      = y + size;
+        auto const uvSpan   = std::span<float const, 4>(uv, 4);
+        float const u0      = uvSpan[0];
+        float const v0      = uvSpan[1];
+        float const u1      = uvSpan[2];
+        float const v1      = uvSpan[3];
+        auto const rgbaSpan = std::span<uint8_t const>(rgba, rgba != nullptr ? 4U : 0U);
+        float const r       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[0]) / 255.0F : 1.0F;
+        float const g       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
+        float const b       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
+        float const a       = rgba != nullptr ? static_cast<float>(rgbaSpan[3]) / 255.0F : 1.0F;
+        auto const vertex   = [&](float vx, float vy, float vu, float vv) {
             batch->vertices.push_back(vx);
             batch->vertices.push_back(vy);
             batch->vertices.push_back(vu);
@@ -448,7 +453,7 @@ namespace FIFE
                     m_particleBatches.end(),
                     size_t{0U},
                     [](size_t sum, ParticleBatch const & batch) {
-                        return sum + (batch.vertices.size() / 32U) * 12U;
+                        return (sum + (batch.vertices.size() / 32U)) * 12U;
                     });
                 instances.reserve(instanceFloats);
             }
@@ -464,7 +469,7 @@ namespace FIFE
                 if (useInstancedData) {
                     size_t const base = instances.size();
                     glcore_draw::glcoreBuildParticleInstances(batch.vertices.data(), quads, instances);
-                    data = instances.data() + base;
+                    data = std::next(instances.data(), static_cast<std::ptrdiff_t>(base));
                 }
                 views.push_back({.texture = batch.texture, .blendMode = batch.blendMode, .data = data, .quads = quads});
             }
@@ -529,7 +534,7 @@ namespace FIFE
         std::vector<Point> const & points, [[maybe_unused]] uint8_t width, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
     {
         for (size_t i = 1; i < points.size(); ++i) {
-            drawLine(points[i - 1], points[i], r, g, b, a);
+            drawLine(points.at(i - 1), points.at(i), r, g, b, a);
         }
     }
 
@@ -782,7 +787,7 @@ namespace FIFE
             255);
     }
 
-    void RenderBackendGL::prepareForOverlays()
+    /* static */ void RenderBackendGL::prepareForOverlays()
     {
         // Overlay mode is carried per batch by m_overlayType (set from
         // changeRenderInfos); no additional pipeline state is required.
@@ -829,10 +834,11 @@ namespace FIFE
         glcore_draw::readRGBA(0, 0, w, h, pixels.data());
         for (int row = 0; row < h; ++row) {
             std::copy_n(
-                pixels.data() + static_cast<size_t>((h - 1 - row) * w * 4),
+                std::next(pixels.data(), static_cast<std::ptrdiff_t>(static_cast<size_t>((h - 1 - row) * w * 4))),
                 static_cast<size_t>(w) * 4U,
-                static_cast<uint8_t*>(surface->pixels) +
-                    (static_cast<size_t>(row) * static_cast<size_t>(surface->pitch)));
+                std::next(
+                    static_cast<uint8_t*>(surface->pixels),
+                    static_cast<std::ptrdiff_t>(static_cast<size_t>(row) * static_cast<size_t>(surface->pitch))));
         }
         Image::saveAsPng(filename, *surface);
         SDL_DestroySurface(surface);
@@ -852,10 +858,12 @@ namespace FIFE
         glcore_draw::readRGBA(0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), pixels.data());
         for (uint32_t row = 0; row < height; ++row) {
             std::copy_n(
-                pixels.data() + static_cast<size_t>((height - 1 - row) * width * 4),
+                std::next(
+                    pixels.data(), static_cast<std::ptrdiff_t>(static_cast<size_t>((height - 1 - row) * width * 4))),
                 static_cast<size_t>(width) * 4U,
-                static_cast<uint8_t*>(surface->pixels) +
-                    (static_cast<size_t>(row) * static_cast<size_t>(surface->pitch)));
+                std::next(
+                    static_cast<uint8_t*>(surface->pixels),
+                    static_cast<std::ptrdiff_t>(static_cast<size_t>(row) * static_cast<size_t>(surface->pitch))));
         }
         Image::saveAsPng(filename, *surface);
         SDL_DestroySurface(surface);
@@ -904,10 +912,13 @@ namespace FIFE
                 glcore_draw::readRGBA(0, 0, w, h, pixels.data());
                 for (int32_t row = 0; row < h; ++row) {
                     std::copy_n(
-                        pixels.data() + static_cast<size_t>((h - 1 - row) * w * 4),
+                        std::next(
+                            pixels.data(), static_cast<std::ptrdiff_t>(static_cast<size_t>((h - 1 - row) * w * 4))),
                         static_cast<size_t>(w) * 4U,
-                        static_cast<uint8_t*>(surface->pixels) +
-                            (static_cast<size_t>(row) * static_cast<size_t>(surface->pitch)));
+                        std::next(
+                            static_cast<uint8_t*>(surface->pixels),
+                            static_cast<std::ptrdiff_t>(
+                                static_cast<size_t>(row) * static_cast<size_t>(surface->pitch))));
                 }
             }
         }
@@ -929,7 +940,7 @@ namespace FIFE
         ImagePtr /*texture*/)
     {
         auto const convert = [&](int index) {
-            GuiVertex const & v = vertices[static_cast<size_t>(index)];
+            GuiVertex const & v = vertices.at(static_cast<size_t>(index));
             return PrimitiveVertex{
                 .x = static_cast<float>(v.position.x + translation.x),
                 .y = static_cast<float>(v.position.y + translation.y),

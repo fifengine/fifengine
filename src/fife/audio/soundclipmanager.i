@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_AUDIO_SOUNDCLIPMANAGER_I
+#define SWIG_FIFE_AUDIO_SOUNDCLIPMANAGER_I
 %module fife
 %{
 #include "audio/soundclip.h"
@@ -67,3 +69,4 @@ namespace FIFE {
 		virtual ResourceHandle getResourceHandle(const std::string& name);
 	};
 }
+#endif /* SWIG_FIFE_AUDIO_SOUNDCLIPMANAGER_I */

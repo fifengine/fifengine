@@ -471,7 +471,7 @@ namespace FIFE
 
             /** Renders the layer part that is on screen as one image.
              */
-            void renderStaticLayer(Layer* layer, bool update);
+            void renderStaticLayer(Layer* layer, bool shouldUpdate);
 
             DoubleMatrix m_matrix;
             DoubleMatrix m_inverse_matrix;

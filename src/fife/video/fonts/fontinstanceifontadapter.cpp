@@ -241,12 +241,12 @@ namespace FIFE
                 renderedText->h,
                 renderedText->pitch));*/
 
-        if (SDL_ISPIXELFORMAT_ALPHA(SDL_GetPixelFormatDetails(renderedText->format)->format)) {
+        SDL_PixelFormatDetails const * fmt = SDL_GetPixelFormatDetails(renderedText->format);
+        if (fmt->Amask != 0) {
             if (SDL_LockSurface(renderedText)) {
                 // int fixedCount                     = 0;
-                SDL_PixelFormatDetails const * fmt = SDL_GetPixelFormatDetails(renderedText->format);
-                int32_t const pitch_px             = renderedText->pitch / 4;
-                auto pixels                        = std::span(
+                int32_t const pitch_px = renderedText->pitch / 4;
+                auto pixels            = std::span(
                     static_cast<uint32_t*>(renderedText->pixels),
                     static_cast<size_t>(pitch_px) * static_cast<size_t>(renderedText->h));
                 for (int32_t y = 0; y < renderedText->h; ++y) {
@@ -257,9 +257,9 @@ namespace FIFE
                         uint8_t g = 0;
                         uint8_t b = 0;
                         uint8_t a = 0;
-                        SDL_GetRGBA(*(row.data() + static_cast<size_t>(x)), fmt, nullptr, &r, &g, &b, &a);
+                        SDL_GetRGBA(row[static_cast<size_t>(x)], fmt, nullptr, &r, &g, &b, &a);
                         if (a == 0 && (r != 0 || g != 0 || b != 0)) {
-                            *(row.data() + static_cast<size_t>(x)) = 0;
+                            row[static_cast<size_t>(x)] = 0;
                             //++fixedCount;
                         }
                     }
@@ -321,7 +321,7 @@ namespace FIFE
             SDL_Surface* textSurface = renderString(text);
             auto newImage            = RenderBackend::instance()->createImage(textSurface);
             image                    = newImage.get();
-            m_pool.addRenderedText(this, text, newImage.release());
+            m_pool.addRenderedText(this, text, std::move(newImage));
         }
         return image;
     }
@@ -385,7 +385,7 @@ namespace FIFE
 
         auto newImage = RenderBackend::instance()->createImage(final_surface);
         image         = newImage.get();
-        m_pool.addRenderedText(this, text, newImage.release());
+        m_pool.addRenderedText(this, text, std::move(newImage));
         return image;
     }
 
@@ -535,8 +535,8 @@ namespace FIFE
 
         struct BreakPosition
         {
-                std::size_t lineLength;
-                std::string::const_iterator pos;
+                std::size_t lineLength{0};
+                std::string::const_iterator pos{};
         };
         std::list<BreakPosition> break_pos;
         bool firstLine = true;
@@ -553,7 +553,7 @@ namespace FIFE
             while (getWidth(line) < render_width && pos != text.end()) {
                 uint32_t const codepoint = utf8::next(pos, text.end());
                 if (codepoint == whitespace && !line.empty()) {
-                    break_pos.push_back(BreakPosition{line.length(), pos});
+                    break_pos.push_back(BreakPosition{.lineLength = line.length(), .pos = pos});
                 }
                 if (codepoint == '\n') {
                     hardBreak = true;

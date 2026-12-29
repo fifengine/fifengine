@@ -110,6 +110,20 @@ class Manager:
             widget._added = False
             self.allWidgets.remove(widget)
 
+    def removeWidgetTree(self, widget):
+        """
+        Remove a widget and its descendants from manager registries.
+
+        Used by :meth:`Widget.destroy`.
+        """
+
+        def _remove(node):
+            self.removeWidget(node)
+            if node._top_added:
+                self.removeTopWidget(node)
+
+        widget.deepApply(_remove)
+
     def setupModalExecution(self, mainLoop, breakFromMainLoop):
         """
         Set up synchronous execution of dialogs.

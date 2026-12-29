@@ -22,7 +22,12 @@ namespace FIFE
     {
     }
 
-    TimeEvent::~TimeEvent() = default;
+    TimeEvent::~TimeEvent()
+    {
+        if (TimeManager::exists()) {
+            TimeManager::instance()->unregisterEvent(this);
+        }
+    }
 
     void TimeEvent::managerUpdateEvent(uint32_t time)
     {

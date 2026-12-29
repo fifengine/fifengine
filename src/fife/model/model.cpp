@@ -221,7 +221,7 @@ namespace FIFE
         // Find or create namespace
         Namespace* nspace = selectNamespace(name_space);
         if (nspace == nullptr) {
-            m_namespaces.push_back(Namespace{name_space, objectmap_t()});
+            m_namespaces.push_back(Namespace{.name = name_space, .objects = objectmap_t()});
             nspace = selectNamespace(name_space);
         }
 

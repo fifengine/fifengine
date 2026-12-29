@@ -1,11 +1,11 @@
 Welcome to the FIFE testing application!
- 
+
 Keybindings:
 --------------
 - prtscr = Make screenshot
 - F10      = Toggle console on / off
 - ESC    = Quit
- 
+
 Commands:
 --------------
 - clear      = Clear the console window
@@ -14,8 +14,19 @@ Commands:
 - lsrunning  = List the currently running test
 - run <test> = Run test
 - stop       = Stops the currently running test
- 
+
+Python scripting (opt-in, start with --dev-console):
+--------------
+- py <code>          = Execute Python code in the console namespace
+- pye <expr>         = Evaluate a Python expression and show its repr()
+- reloadmod <module> = Reload a pure-Python module (dotted name)
+
+Notes:
+- Scripting runs on the main thread only. Errors are shown; the app keeps running.
+- User namespace values persist across commands; curated bindings refresh each call.
+- py exec and module reload are not failure-atomic: partial state/module re-exec may remain.
+
 Have fun,
 The FIFE team
- 
+
 http://www.fifengine.net

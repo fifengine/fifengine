@@ -16,14 +16,14 @@ TEST_CASE("Both new backend names are selectable only when compiled in", "[moder
 {
     auto const names = FIFE::EngineSettings().getPossibleRenderBackends();
 #ifdef HAVE_OPENGL_43
-    CHECK(std::find(names.begin(), names.end(), "OpenGL_43") != names.end());
+    CHECK(std::ranges::find(names, "OpenGL_43") != names.end());
 #else
-    CHECK(std::find(names.begin(), names.end(), "OpenGL_43") == names.end());
+    CHECK(std::ranges::find(names, "OpenGL_43") == names.end());
 #endif
 #ifdef HAVE_OPENGLES_31
-    CHECK(std::find(names.begin(), names.end(), "GLES_31") != names.end());
+    CHECK(std::ranges::find(names, "GLES_31") != names.end());
 #else
-    CHECK(std::find(names.begin(), names.end(), "GLES_31") == names.end());
+    CHECK(std::ranges::find(names, "GLES_31") == names.end());
 #endif
 
     FIFE::EngineSettings settings;
@@ -37,9 +37,9 @@ TEST_CASE("Both new backend names are selectable only when compiled in", "[moder
 
 TEST_CASE("Both new names take the OpenGL side at the branch sites", "[modern-gl][backend-names]")
 {
-    TestFixture fixture;
-    for (auto const name : {"OpenGL_43", "GLES_31"}) {
-        FIFE::RenderBackendNull backend({0, 0, 0, 255}, 640, 480);
+    TestFixture const fixture;
+    for (auto const * const name : {"OpenGL_43", "GLES_31"}) {
+        FIFE::RenderBackendNull backend({.r = 0, .g = 0, .b = 0, .a = 255}, 640, 480);
         // The predicates are pure functions of the name, so the singleton is
         // only needed for LayerCache/Camera construction.
         CHECK(FIFE::isGlDepthBackend(name));
@@ -47,7 +47,7 @@ TEST_CASE("Both new names take the OpenGL side at the branch sites", "[modern-gl
         CHECK(FIFE::usesGLRgba32UploadFormat(name));
         CHECK_FALSE(FIFE::bindsColorLikeSDL(name));
 
-        FIFE::InstanceRenderer renderer(&backend, 10);
+        FIFE::InstanceRenderer const renderer(&backend, 10);
         CHECK_FALSE(renderer.needColorBinding());
     }
 }

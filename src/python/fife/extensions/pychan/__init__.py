@@ -218,7 +218,15 @@ has to be invoked I{after} the subclass specific construction has taken place.
 from traceback import print_exc
 from xml.sax import handler
 
-__all__ = ["loadXML", "init", "manager", "loadFonts"]
+__all__ = [
+    "loadXML",
+    "init",
+    "manager",
+    "loadFonts",
+    "reload_style",
+    "reload_styles",
+    "reload_widget_classes",
+]
 
 # This *import should really be removed!
 from .exceptions import GuiXMLError, InitializationError, PyChanException
@@ -244,13 +252,25 @@ def init(engine, debug=False, compat_layout=False):
         Enables and disables debugging output. Default is False.
     compat_layout : bool, optional
         Enables and disables compat layout. Default is False.
+
+    Returns
+    -------
+    Manager
+        The active PyChan manager instance.
     """
     from .compat import _munge_engine_hook
     from .internal import Manager
 
     global manager
 
+    if manager is not None:
+        # Idempotent/reinit-safe: avoid creating orphan managers.
+        manager.debug = debug
+        manager.compat_layout = compat_layout
+        return manager
+
     manager = Manager(_munge_engine_hook(engine), debug, compat_layout)
+    return manager
 
 
 # Font manifest loading (backward compat)
@@ -507,7 +527,14 @@ def loadXML(filename_or_stream):
 
     loader = _GuiLoader()
     parse(filename_or_stream, loader)
-    return loader.root
+    root = loader.root
+    if root is not None:
+        source = filename_or_stream
+        if isinstance(source, str):
+            root._pychan_source = source
+        elif hasattr(source, "name") and isinstance(source.name, str):
+            root._pychan_source = source.name
+    return root
 
 
 def setupModalExecution(mainLoop, breakFromMainLoop):
@@ -566,3 +593,76 @@ def setUnicodePolicy(*policy):
     if not manager:
         raise InitializationError("PyChan is not initialized yet.")
     manager.unicodePolicy = policy
+
+
+def reload_widget_classes(module=None):
+    """Refresh WIDGETS aliases from the widgets package or a module.
+
+    Returns
+    -------
+    dict
+        The updated widget class mapping.
+    """
+    from . import widgets as widgets_mod
+
+    source = module or widgets_mod
+    for name in list(widgets_mod.WIDGETS.keys()):
+        cls = getattr(source, name, None)
+        if isinstance(cls, type):
+            widgets_mod.WIDGETS[name] = cls
+    return widgets_mod.WIDGETS
+
+
+def reload_style(name, style_dict):
+    """Reload one named style (remaps selectors through current widget classes).
+
+    Returns
+    -------
+    dict or None
+        The remapped style dictionary for *name*.
+
+    Raises
+    ------
+    InitializationError
+        If PyChan has not been initialized.
+    """
+    if not manager:
+        raise InitializationError("PyChan is not initialized yet.")
+    manager.addStyle(name, style_dict)
+    return manager.styles.get(name)
+
+
+def reload_styles():
+    """Re-remap existing styles so stale class keys resolve to current WIDGETS.
+
+    Returns
+    -------
+    dict
+        The manager's remapped styles mapping.
+
+    Raises
+    ------
+    InitializationError
+        If PyChan has not been initialized.
+    """
+    if not manager:
+        raise InitializationError("PyChan is not initialized yet.")
+    from . import widgets as widgets_mod
+
+    def remap_key(key):
+        if key == "default":
+            return key
+        if isinstance(key, tuple):
+            return tuple(remap_key(k) for k in key)
+        if isinstance(key, type):
+            return widgets_mod.WIDGETS.get(key.__name__, key)
+        if isinstance(key, str):
+            return widgets_mod.WIDGETS.get(key, key)
+        return key
+
+    for style_name, style in list(manager.styles.items()):
+        new_style = {}
+        for key, value in style.items():
+            new_style[remap_key(key)] = value
+        manager.styles[style_name] = new_style
+    return manager.styles

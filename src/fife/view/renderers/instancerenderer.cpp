@@ -201,7 +201,7 @@ namespace FIFE
         }
     }
 
-    void InstanceRenderer::renderUnsorted(Camera* cam, Layer* layer, RenderList& instances)
+    void InstanceRenderer::renderUnsorted(Camera* cam, Layer const * layer, RenderList& instances)
     {
         // FIXME: Unlit is currently broken, maybe it would be the best to change Lightsystem
         bool const any_effects = !(m_instance_outlines.empty() && m_instance_colorings.empty());
@@ -245,7 +245,7 @@ namespace FIFE
                     std::string const str_name = instance->getObject()->getNamespace();
                     auto group_it              = infoa.groups.begin();
                     for (; group_it != infoa.groups.end(); ++group_it) {
-                        if (str_name.find((*group_it)) != std::string::npos) {
+                        if (str_name.contains(*group_it)) {
                             ScreenPoint p;
                             Rect rec;
                             int32_t const areaWidth  = toInt32Dimension(infoa.w);
@@ -389,7 +389,7 @@ namespace FIFE
         }
     }
 
-    void InstanceRenderer::renderAlreadySorted(Camera* cam, Layer* layer, RenderList& instances)
+    void InstanceRenderer::renderAlreadySorted(Camera* cam, Layer const * layer, RenderList& instances)
     {
         bool const any_effects = !(m_instance_outlines.empty() && m_instance_colorings.empty());
         bool const unlit       = !m_unlit_groups.empty();
@@ -430,7 +430,7 @@ namespace FIFE
                     std::string const str_name = instance->getObject()->getNamespace();
                     auto group_it              = infoa.groups.begin();
                     for (; group_it != infoa.groups.end(); ++group_it) {
-                        if (str_name.find((*group_it)) != std::string::npos) {
+                        if (str_name.contains(*group_it)) {
                             ScreenPoint p;
                             Rect rec;
                             int32_t const areaWidth  = toInt32Dimension(infoa.w);
@@ -494,7 +494,7 @@ namespace FIFE
                     std::string const lit_name = instance->getObject()->getNamespace();
                     auto unlit_it              = m_unlit_groups.begin();
                     for (; unlit_it != m_unlit_groups.end(); ++unlit_it) {
-                        if (lit_name.find(*unlit_it) != std::string::npos) {
+                        if (lit_name.contains(*unlit_it)) {
                             found = true;
                             break;
                         }
@@ -549,7 +549,7 @@ namespace FIFE
     }
 
     void InstanceRenderer::renderOverlay(
-        RenderDataType type, RenderItem* item, uint8_t const * coloringColor, bool recoloring)
+        RenderDataType type, RenderItem const * item, uint8_t const * coloringColor, bool recoloring)
     {
         std::array<uint8_t, 4> cc{};
         if (coloringColor != nullptr) {
@@ -1434,7 +1434,7 @@ namespace FIFE
         for (; group_it != groups.end(); ++group_it) {
             auto unlit_it = m_unlit_groups.begin();
             for (; unlit_it != m_unlit_groups.end(); ++unlit_it) {
-                if ((*group_it).find(*unlit_it) != std::string::npos) {
+                if (group_it->contains(*unlit_it)) {
                     m_unlit_groups.remove(*unlit_it);
                     break;
                 }

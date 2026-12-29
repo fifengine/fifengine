@@ -147,12 +147,12 @@ namespace FIFE
             /**
              * Internal function to do the OpenAL calls to activate the SoundFilter for the SoundEmitter.
              */
-            void activateFilter(SoundFilter const * filter, SoundEmitter const * emitter);
+            static void activateFilter(SoundFilter const * filter, SoundEmitter const * emitter);
 
             /**
              * Internal function to do the OpenAL calls to deactivate the SoundFilter for the SoundEmitter.
              */
-            void deactivateFilter(SoundFilter const * filter, SoundEmitter const * emitter);
+            static void deactivateFilter(SoundFilter const * filter, SoundEmitter const * emitter);
 
         private:
             //! Inital the presets

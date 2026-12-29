@@ -50,7 +50,7 @@ TEST_CASE("diagnostic phase names match RenderDoc pass names", "[diagnostics]")
 
 TEST_CASE("tracy profiler is disabled by default and safe to shut down", "[diagnostics]")
 {
-    FIFE::TracyConfig config;
+    FIFE::TracyConfig const config;
     FIFE::TracyProfiler profiler(config);
     CHECK_FALSE(profiler.IsEnabled());
     CHECK_FALSE(profiler.Initialize());
@@ -67,7 +67,7 @@ TEST_CASE("tracy profiler reports unavailable when compiled out", "[diagnostics]
     FIFE::TracyConfig config;
     config.enableTracy = true;
     FIFE::TracyProfiler profiler(config);
-#if defined(FIFE_ENABLE_TRACY)
+#ifdef FIFE_ENABLE_TRACY
     CHECK(profiler.Initialize());
     CHECK(profiler.IsEnabled());
 #else
@@ -100,7 +100,7 @@ TEST_CASE("tracy GPU profiler shuts down idempotently", "[diagnostics]")
     config.enableTracy        = true;
     config.enableGPUProfiling = true;
     FIFE::TracyGPUProfiler gpu(config);
-#if !defined(FIFE_ENABLE_TRACY)
+#ifndef FIFE_ENABLE_TRACY
     CHECK_FALSE(gpu.Initialize(true));
 #endif
     gpu.Shutdown();
@@ -158,7 +158,7 @@ namespace
 
 TEST_CASE("tracy memory profiler is inert when disabled", "[diagnostics]")
 {
-    FIFE::TracyConfig config;
+    FIFE::TracyConfig const config;
     FIFE::TracyMemoryProfiler profiler(config);
     CHECK_FALSE(profiler.Initialize());
     int value = 0;
@@ -170,11 +170,11 @@ TEST_CASE("tracy memory profiler is inert when disabled", "[diagnostics]")
 
 TEST_CASE("tracked allocation guard reports matching allocation and free", "[diagnostics]")
 {
-    FIFE::TracyConfig config;
+    FIFE::TracyConfig const config;
     CountingMemoryProfiler profiler(config);
     int value = 0;
     {
-        FIFE::TrackedAllocation guard(profiler, &value, sizeof(value), "test pool");
+        FIFE::TrackedAllocation const guard(profiler, &value, sizeof(value), "test pool");
         CHECK(profiler.allocations == 1);
         CHECK(profiler.frees == 0);
     }
@@ -185,7 +185,7 @@ TEST_CASE("tracked allocation guard reports matching allocation and free", "[dia
 #include "debug/diagnosticsmanager.h"
 TEST_CASE("diagnostics manager keeps tools independent", "[diagnostics]")
 {
-    FIFE::DiagnosticsConfig config;
+    FIFE::DiagnosticsConfig const config;
     FIFE::DiagnosticsManager manager;
     CHECK(manager.Initialize(config, false, nullptr) == false);
     CHECK_FALSE(manager.IsProfilingEnabled());
@@ -208,7 +208,7 @@ TEST_CASE("diagnostics manager shutdown and reinitialization are safe", "[diagno
     manager.Shutdown();
     manager.Shutdown();
     manager.Initialize(config, false, nullptr);
-#if defined(FIFE_ENABLE_TRACY)
+#ifdef FIFE_ENABLE_TRACY
     CHECK(manager.IsProfilingEnabled());
 #else
     CHECK_FALSE(manager.IsProfilingEnabled());
@@ -218,10 +218,10 @@ TEST_CASE("diagnostics manager shutdown and reinitialization are safe", "[diagno
 
 TEST_CASE("tracy GPU phase is inert when profiling is disabled", "[diagnostics]")
 {
-    FIFE::TracyConfig config;
+    FIFE::TracyConfig const config;
     FIFE::TracyGPUProfiler gpu(config);
     {
-        FIFE::TracyGPUPhase phase(gpu, FIFE::kPhaseTarget);
+        FIFE::TracyGPUPhase const phase(gpu, FIFE::kPhaseTarget);
         CHECK_FALSE(gpu.IsEnabled());
     }
 }

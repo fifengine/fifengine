@@ -7,7 +7,9 @@
 // Standard C++ library includes
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <utility>
 
 // FIFE includes
 #include "fixture.h"
@@ -113,7 +115,7 @@ namespace
             }
             void setColor(uint8_t r, uint8_t g, uint8_t b, uint8_t a) override
             {
-                m_color = SDL_Color{r, g, b, a};
+                m_color = SDL_Color{.r = r, .g = g, .b = b, .a = a};
             }
             SDL_Color getColor() const override
             {
@@ -131,7 +133,7 @@ namespace
             {
             }
 
-            SDL_Color m_color{255, 255, 255, 255};
+            SDL_Color m_color{.r = 255, .g = 255, .b = 255, .a = 255};
             int32_t m_rowSpacing{0};
             int32_t m_glyphSpacing{0};
             bool m_antiAlias{true};
@@ -219,8 +221,9 @@ TEST_CASE_METHOD(
 {
     TextRenderPool pool(4);
     TestFont font;
-    TestImage* image = new TestImage();
-    pool.addRenderedText(&font, "hello", image);
+    auto imageOwned         = std::make_unique<TestImage>();
+    TestImage const * image = imageOwned.get();
+    pool.addRenderedText(&font, "hello", std::move(imageOwned));
     CHECK(pool.getRenderedText(&font, "hello") == image);
     CHECK(pool.getRenderedText(&font, "hello") == image);
 }
@@ -229,10 +232,12 @@ TEST_CASE_METHOD(TextRenderPoolFixture, "TextRenderPool distinguishes different 
 {
     TextRenderPool pool(4);
     TestFont font;
-    TestImage* imageA = new TestImage();
-    TestImage* imageB = new TestImage();
-    pool.addRenderedText(&font, "A", imageA);
-    pool.addRenderedText(&font, "B", imageB);
+    auto imageAOwned         = std::make_unique<TestImage>();
+    TestImage const * imageA = imageAOwned.get();
+    auto imageBOwned         = std::make_unique<TestImage>();
+    TestImage const * imageB = imageBOwned.get();
+    pool.addRenderedText(&font, "A", std::move(imageAOwned));
+    pool.addRenderedText(&font, "B", std::move(imageBOwned));
     CHECK(pool.getRenderedText(&font, "A") == imageA);
     CHECK(pool.getRenderedText(&font, "B") == imageB);
 }
@@ -247,10 +252,12 @@ TEST_CASE_METHOD(
     redFont.setColor(255, 0, 0, 255);
     TestFont blueFont;
     blueFont.setColor(0, 0, 255, 255);
-    TestImage* redImage  = new TestImage();
-    TestImage* blueImage = new TestImage();
-    pool.addRenderedText(&redFont, "same text", redImage);
-    pool.addRenderedText(&blueFont, "same text", blueImage);
+    auto redImageOwned          = std::make_unique<TestImage>();
+    TestImage const * redImage  = redImageOwned.get();
+    auto blueImageOwned         = std::make_unique<TestImage>();
+    TestImage const * blueImage = blueImageOwned.get();
+    pool.addRenderedText(&redFont, "same text", std::move(redImageOwned));
+    pool.addRenderedText(&blueFont, "same text", std::move(blueImageOwned));
     CHECK(pool.getRenderedText(&redFont, "same text") == redImage);
     CHECK(pool.getRenderedText(&blueFont, "same text") == blueImage);
 
@@ -266,8 +273,8 @@ TEST_CASE_METHOD(
     TextRenderPool pool(4);
     TestFont font;
     font.setGlyphSpacing(3);
-    TestImage* image = new TestImage();
-    pool.addRenderedText(&font, "A", image);
+    auto imageOwned = std::make_unique<TestImage>();
+    pool.addRenderedText(&font, "A", std::move(imageOwned));
 
     // Same text, but glyph spacing differs from the pooled entry.
     TestFont otherFont;
@@ -282,18 +289,22 @@ TEST_CASE_METHOD(
 {
     PoolSpy pool(4);
     TestFont font;
-    TestImage* a = new TestImage();
-    TestImage* b = new TestImage();
-    TestImage* c = new TestImage();
-    TestImage* d = new TestImage();
-    TestImage* e = new TestImage();
-    TestImage* f = new TestImage();
-    pool.addRenderedText(&font, "A", a);
-    pool.addRenderedText(&font, "B", b);
-    pool.addRenderedText(&font, "C", c);
-    pool.addRenderedText(&font, "D", d);
-    pool.addRenderedText(&font, "E", e);
-    pool.addRenderedText(&font, "F", f);
+    auto aOwned         = std::make_unique<TestImage>();
+    auto bOwned         = std::make_unique<TestImage>();
+    auto cOwned         = std::make_unique<TestImage>();
+    TestImage const * c = cOwned.get();
+    auto dOwned         = std::make_unique<TestImage>();
+    TestImage const * d = dOwned.get();
+    auto eOwned         = std::make_unique<TestImage>();
+    TestImage const * e = eOwned.get();
+    auto fOwned         = std::make_unique<TestImage>();
+    TestImage const * f = fOwned.get();
+    pool.addRenderedText(&font, "A", std::move(aOwned));
+    pool.addRenderedText(&font, "B", std::move(bOwned));
+    pool.addRenderedText(&font, "C", std::move(cOwned));
+    pool.addRenderedText(&font, "D", std::move(dOwned));
+    pool.addRenderedText(&font, "E", std::move(eOwned));
+    pool.addRenderedText(&font, "F", std::move(fOwned));
 
     CHECK(pool.poolSize() == 4);
     CHECK(pool.getRenderedText(&font, "A") == nullptr);
@@ -308,21 +319,25 @@ TEST_CASE_METHOD(TextRenderPoolFixture, "TextRenderPool refreshes recency on hit
 {
     PoolSpy pool(4);
     TestFont font;
-    TestImage* a = new TestImage();
-    TestImage* b = new TestImage();
-    TestImage* c = new TestImage();
-    TestImage* d = new TestImage();
-    TestImage* e = new TestImage();
-    pool.addRenderedText(&font, "A", a);
-    pool.addRenderedText(&font, "B", b);
-    pool.addRenderedText(&font, "C", c);
-    pool.addRenderedText(&font, "D", d);
+    auto aOwned         = std::make_unique<TestImage>();
+    TestImage const * a = aOwned.get();
+    auto bOwned         = std::make_unique<TestImage>();
+    auto cOwned         = std::make_unique<TestImage>();
+    TestImage const * c = cOwned.get();
+    auto dOwned         = std::make_unique<TestImage>();
+    TestImage const * d = dOwned.get();
+    auto eOwned         = std::make_unique<TestImage>();
+    TestImage const * e = eOwned.get();
+    pool.addRenderedText(&font, "A", std::move(aOwned));
+    pool.addRenderedText(&font, "B", std::move(bOwned));
+    pool.addRenderedText(&font, "C", std::move(cOwned));
+    pool.addRenderedText(&font, "D", std::move(dOwned));
 
     // Refresh A: it becomes most recently used.
     CHECK(pool.getRenderedText(&font, "A") == a);
 
     // B is now the least recently used: adding E evicts B, not A.
-    pool.addRenderedText(&font, "E", e);
+    pool.addRenderedText(&font, "E", std::move(eOwned));
     CHECK(pool.getRenderedText(&font, "A") == a);
     CHECK(pool.getRenderedText(&font, "B") == nullptr);
     CHECK(pool.getRenderedText(&font, "C") == c);
@@ -334,10 +349,11 @@ TEST_CASE_METHOD(TextRenderPoolFixture, "TextRenderPool removeOldEntries drops e
 {
     PoolSpy pool(4);
     TestFont font;
-    TestImage* a = new TestImage();
-    TestImage* b = new TestImage();
-    pool.addRenderedText(&font, "A", a);
-    pool.addRenderedText(&font, "B", b);
+    auto aOwned         = std::make_unique<TestImage>();
+    auto bOwned         = std::make_unique<TestImage>();
+    TestImage const * b = bOwned.get();
+    pool.addRenderedText(&font, "A", std::move(aOwned));
+    pool.addRenderedText(&font, "B", std::move(bOwned));
 
     // Backdate the oldest entry beyond the 1 minute retention, then sweep.
     pool.backdateOldestEntries(1);
@@ -352,10 +368,12 @@ TEST_CASE_METHOD(
 {
     TextRenderPool pool(4);
     TestFont font;
-    TestImage* a = new TestImage();
-    TestImage* b = new TestImage();
-    pool.addRenderedText(&font, "A", a);
-    pool.addRenderedText(&font, "B", b);
+    auto aOwned         = std::make_unique<TestImage>();
+    TestImage const * a = aOwned.get();
+    auto bOwned         = std::make_unique<TestImage>();
+    TestImage const * b = bOwned.get();
+    pool.addRenderedText(&font, "A", std::move(aOwned));
+    pool.addRenderedText(&font, "B", std::move(bOwned));
     CHECK(a->m_invalidateCalls == 0);
     CHECK(b->m_invalidateCalls == 0);
 
@@ -369,8 +387,8 @@ TEST_CASE_METHOD(TextRenderPoolFixture, "TextRenderPool with zero-sized pool kee
 {
     PoolSpy pool(0);
     TestFont font;
-    TestImage* image = new TestImage();
-    pool.addRenderedText(&font, "A", image);
+    auto imageOwned = std::make_unique<TestImage>();
+    pool.addRenderedText(&font, "A", std::move(imageOwned));
     CHECK(pool.poolSize() == 0);
     CHECK(pool.getRenderedText(&font, "A") == nullptr);
 }
@@ -379,10 +397,11 @@ TEST_CASE_METHOD(TextRenderPoolFixture, "TextRenderPool handles duplicate adds e
 {
     PoolSpy pool(4);
     TestFont font;
-    TestImage* first  = new TestImage();
-    TestImage* second = new TestImage();
-    pool.addRenderedText(&font, "A", first);
-    pool.addRenderedText(&font, "A", second);
+    auto firstOwned          = std::make_unique<TestImage>();
+    auto secondOwned         = std::make_unique<TestImage>();
+    TestImage const * second = secondOwned.get();
+    pool.addRenderedText(&font, "A", std::move(firstOwned));
+    pool.addRenderedText(&font, "A", std::move(secondOwned));
 
     // One list entry per map key: the duplicate add replaced the first image.
     CHECK(pool.poolSize() == 1);
@@ -396,10 +415,12 @@ TEST_CASE_METHOD(TextRenderPoolFixture, "TextRenderPool treats alpha as part of 
     opaqueFont.setColor(255, 0, 0, 255);
     TestFont transparentFont;
     transparentFont.setColor(255, 0, 0, 0);
-    TestImage* opaqueImage      = new TestImage();
-    TestImage* transparentImage = new TestImage();
-    pool.addRenderedText(&opaqueFont, "A", opaqueImage);
-    pool.addRenderedText(&transparentFont, "A", transparentImage);
+    auto opaqueImageOwned              = std::make_unique<TestImage>();
+    TestImage const * opaqueImage      = opaqueImageOwned.get();
+    auto transparentImageOwned         = std::make_unique<TestImage>();
+    TestImage const * transparentImage = transparentImageOwned.get();
+    pool.addRenderedText(&opaqueFont, "A", std::move(opaqueImageOwned));
+    pool.addRenderedText(&transparentFont, "A", std::move(transparentImageOwned));
 
     // The key includes alpha: each query returns its own entry.
     CHECK(pool.getRenderedText(&opaqueFont, "A") == opaqueImage);
@@ -416,12 +437,13 @@ TEST_CASE_METHOD(
 {
     PoolSpy pool(10);
     TestFont font;
-    TestImage* a = new TestImage();
-    TestImage* b = new TestImage();
-    TestImage* c = new TestImage();
-    pool.addRenderedText(&font, "A", a);
-    pool.addRenderedText(&font, "B", b);
-    pool.addRenderedText(&font, "C", c);
+    auto aOwned         = std::make_unique<TestImage>();
+    auto bOwned         = std::make_unique<TestImage>();
+    auto cOwned         = std::make_unique<TestImage>();
+    TestImage const * c = cOwned.get();
+    pool.addRenderedText(&font, "A", std::move(aOwned));
+    pool.addRenderedText(&font, "B", std::move(bOwned));
+    pool.addRenderedText(&font, "C", std::move(cOwned));
 
     // Backdate the two oldest entries beyond the 1 minute retention.
     pool.backdateOldestEntries(2);
@@ -436,10 +458,12 @@ TEST_CASE_METHOD(TextRenderPoolFixture, "TextRenderPool lookup still works after
 {
     TextRenderPool pool(4);
     TestFont font;
-    TestImage* a = new TestImage();
-    TestImage* b = new TestImage();
-    pool.addRenderedText(&font, "A", a);
-    pool.addRenderedText(&font, "B", b);
+    auto aOwned         = std::make_unique<TestImage>();
+    TestImage const * a = aOwned.get();
+    auto bOwned         = std::make_unique<TestImage>();
+    TestImage const * b = bOwned.get();
+    pool.addRenderedText(&font, "A", std::move(aOwned));
+    pool.addRenderedText(&font, "B", std::move(bOwned));
     pool.invalidateCachedText();
     CHECK(a->m_invalidateCalls == 1);
     CHECK(b->m_invalidateCalls == 1);

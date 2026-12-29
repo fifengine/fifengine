@@ -92,11 +92,10 @@ namespace FIFE
         auto layer = std::make_unique<Layer>(identifier, this, grid);
         Layer* raw = layer.get();
         m_layers.push_back(std::move(layer));
-        m_changed = true;
-        auto i    = m_changeListeners.begin();
-        while (i != m_changeListeners.end()) {
-            (*i)->onLayerCreate(this, raw);
-            ++i;
+        m_changed            = true;
+        auto const listeners = m_changeListeners;
+        for (auto* listener : listeners) {
+            listener->onLayerCreate(this, raw);
         }
 
         return raw;
@@ -107,10 +106,9 @@ namespace FIFE
         auto it = m_layers.begin();
         for (; it != m_layers.end(); ++it) {
             if (it->get() == layer) {
-                auto i = m_changeListeners.begin();
-                while (i != m_changeListeners.end()) {
-                    (*i)->onLayerDelete(this, layer);
-                    ++i;
+                auto const listeners = m_changeListeners;
+                for (auto* listener : listeners) {
+                    listener->onLayerDelete(this, layer);
                 }
                 m_layers.erase(it);
                 return;
@@ -122,10 +120,9 @@ namespace FIFE
     void Map::deleteLayers()
     {
         for (auto const & l : m_layers) {
-            auto i = m_changeListeners.begin();
-            while (i != m_changeListeners.end()) {
-                (*i)->onLayerDelete(this, l.get());
-                ++i;
+            auto const listeners = m_changeListeners;
+            for (auto* listener : listeners) {
+                listener->onLayerDelete(this, l.get());
             }
         }
         // Unregister interact layers from their walkable layer while the
@@ -203,10 +200,9 @@ namespace FIFE
             cellCache->update();
         }
         if (!m_changedLayers.empty()) {
-            auto i = m_changeListeners.begin();
-            while (i != m_changeListeners.end()) {
-                (*i)->onMapChanged(this, m_changedLayers);
-                ++i;
+            auto const listeners = m_changeListeners;
+            for (auto* listener : listeners) {
+                listener->onMapChanged(this, m_changedLayers);
             }
         }
 

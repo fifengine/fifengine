@@ -137,8 +137,8 @@ namespace FIFE
         renderbackend->drawVertex(m_center, toVertexSize(m_size), m_red, m_green, m_blue, m_alpha);
     }
 
-    OffRendererImageInfo::OffRendererImageInfo(Point const & anchor, ImagePtr const & image) :
-        OffRendererElementInfo(), m_anchor(anchor), m_image(image)
+    OffRendererImageInfo::OffRendererImageInfo(Point const & anchor, ImagePtr image) :
+        OffRendererElementInfo(), m_anchor(anchor), m_image(std::move(image))
     {
     }
 
@@ -158,10 +158,10 @@ namespace FIFE
         m_image->render(r);
     }
 
-    OffRendererAnimationInfo::OffRendererAnimationInfo(Point const & anchor, AnimationPtr const & animation) :
+    OffRendererAnimationInfo::OffRendererAnimationInfo(Point const & anchor, AnimationPtr animation) :
         OffRendererElementInfo(),
         m_anchor(anchor),
-        m_animation(animation),
+        m_animation(std::move(animation)),
         m_start_time(TimeManager::instance()->now64()),
         m_time_scale(1.0)
     {
@@ -213,9 +213,8 @@ namespace FIFE
         img->render(r);
     }
 
-    OffRendererResizeInfo::OffRendererResizeInfo(
-        Point const & anchor, ImagePtr const & image, int32_t width, int32_t height) :
-        OffRendererElementInfo(), m_anchor(anchor), m_image(image), m_width(width), m_height(height)
+    OffRendererResizeInfo::OffRendererResizeInfo(Point const & anchor, ImagePtr image, int32_t width, int32_t height) :
+        OffRendererElementInfo(), m_anchor(anchor), m_image(std::move(image)), m_width(width), m_height(height)
     {
     }
 

@@ -3,6 +3,7 @@
 
 // Standard C++ library includes
 #include <algorithm>
+#include <array>
 #include <cstdint>
 
 // Platform specific includes
@@ -74,9 +75,9 @@ TEST_CASE("Legacy GLImage applies the shared filter policy", "[opengl][texture]"
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
     backend.setMipmappingEnabled(true);
 
-    uint8_t pixels[64]; // 4x4: full chain is levels 0..2
-    std::fill(std::begin(pixels), std::end(pixels), uint8_t{255});
-    FIFE::GLImage image(pixels, 4, 4);
+    std::array<uint8_t, 64> pixels{}; // 4x4: full chain is levels 0..2
+    std::ranges::fill(pixels, uint8_t{255});
+    FIFE::GLImage image(pixels.data(), 4, 4);
     image.setMipmapLevelCap(2);
     image.forceLoadInternal();
 
@@ -95,15 +96,15 @@ TEST_CASE("Legacy GLImage updateTexture reapplies the filter policy", "[opengl][
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_NONE);
     backend.setMipmappingEnabled(true);
 
-    uint8_t pixels[64]; // 4x4
-    std::fill(std::begin(pixels), std::end(pixels), uint8_t{255});
-    FIFE::GLImage image(pixels, 4, 4);
+    std::array<uint8_t, 64> pixels{}; // 4x4
+    std::ranges::fill(pixels, uint8_t{255});
+    FIFE::GLImage image(pixels.data(), 4, 4);
     image.forceLoadInternal();
 
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_TRILINEAR);
-    uint8_t updated[64];
-    std::fill(std::begin(updated), std::end(updated), uint8_t{128});
-    image.updateTexture(updated, 4, 4);
+    std::array<uint8_t, 64> updated{};
+    std::ranges::fill(updated, uint8_t{128});
+    image.updateTexture(updated.data(), 4, 4);
 
     backend.bindTexture(image.getTexId());
     GLint value = 0;
@@ -123,10 +124,10 @@ TEST_CASE("Legacy GLImage falls back when anisotropy is unavailable", "[opengl][
     context.backend.setTextureFiltering(FIFE::TEXTURE_FILTER_ANISOTROPIC);
     context.backend.setMipmappingEnabled(true);
 
-    uint8_t pixels[16];
-    std::fill(std::begin(pixels), std::end(pixels), uint8_t{255});
+    std::array<uint8_t, 16> pixels{};
+    std::ranges::fill(pixels, uint8_t{255});
     glGetError();
-    FIFE::GLImage image(pixels, 2, 2);
+    FIFE::GLImage image(pixels.data(), 2, 2);
     image.forceLoadInternal();
     CHECK(glGetError() == GL_NO_ERROR);
 
@@ -136,37 +137,36 @@ TEST_CASE("Legacy GLImage falls back when anisotropy is unavailable", "[opengl][
     CHECK(value == GL_LINEAR_MIPMAP_LINEAR);
 }
 
-    #if !defined(HAVE_OPENGL_ES2) && !defined(HAVE_OPENGLES_31)
 TEST_CASE("Legacy GLImage dilates only when filtering or mipmapping is on", "[opengl][texture][dilation]")
 {
     OpenGLContext context;
     FIFE::RenderBackendOpenGL& backend = context.backend;
 
-    uint8_t pixels[8]{255, 0, 0, 255, 0, 0, 0, 0};
+    std::array<uint8_t, 8> pixels{255, 0, 0, 255, 0, 0, 0, 0};
 
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_NONE);
     backend.setMipmappingEnabled(false);
     {
-        FIFE::GLImage untouched(pixels, 2, 1);
+        FIFE::GLImage untouched(pixels.data(), 2, 1);
         untouched.forceLoadInternal();
         backend.bindTexture(untouched.getTexId());
-        uint8_t read[8]{};
-        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read);
-        CHECK(read[4] == 0);
-        CHECK(read[7] == 0);
+        std::array<uint8_t, 8> read{};
+        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read.data());
+        CHECK(read.at(4) == 0);
+        CHECK(read.at(7) == 0);
     }
 
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
     {
-        FIFE::GLImage dilated(pixels, 2, 1);
+        FIFE::GLImage dilated(pixels.data(), 2, 1);
         dilated.forceLoadInternal();
         backend.bindTexture(dilated.getTexId());
-        uint8_t read[8]{};
-        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read);
-        CHECK(read[4] == 255);
-        CHECK(read[5] == 0);
-        CHECK(read[6] == 0);
-        CHECK(read[7] == 0);
+        std::array<uint8_t, 8> read{};
+        glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read.data());
+        CHECK(read.at(4) == 255);
+        CHECK(read.at(5) == 0);
+        CHECK(read.at(6) == 0);
+        CHECK(read.at(7) == 0);
     }
 }
 
@@ -177,23 +177,22 @@ TEST_CASE("Legacy GLImage applies colorkey before dilation", "[opengl][texture][
 
     // 3x1: opaque colorkey-black, transparent, opaque red. The middle pixel
     // must inherit red from the only surviving opaque seed, not black.
-    uint8_t pixels[12]{0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 255};
+    std::array<uint8_t, 12> pixels{0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 255};
     backend.setColorKeyEnabled(true);
     backend.setColorKey(SDL_Color{.r = 0, .g = 0, .b = 0, .a = 255});
     backend.setTextureFiltering(FIFE::TEXTURE_FILTER_BILINEAR);
     backend.setMipmappingEnabled(false);
 
-    FIFE::GLImage image(pixels, 3, 1);
+    FIFE::GLImage image(pixels.data(), 3, 1);
     image.forceLoadInternal();
     backend.bindTexture(image.getTexId());
-    uint8_t read[16]{}; // padded chunk may be 4x1
-    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read);
-    CHECK(read[4] == 255);
-    CHECK(read[5] == 0);
-    CHECK(read[6] == 0);
-    CHECK(read[7] == 0);
+    std::array<uint8_t, 16> read{}; // padded chunk may be 4x1
+    glGetTexImage(GL_TEXTURE_2D, 0, GL_RGBA, GL_UNSIGNED_BYTE, read.data());
+    CHECK(read.at(4) == 255);
+    CHECK(read.at(5) == 0);
+    CHECK(read.at(6) == 0);
+    CHECK(read.at(7) == 0);
     backend.setColorKeyEnabled(false);
 }
-    #endif
 
 #endif // desktop GL only

@@ -72,8 +72,8 @@ namespace FIFE
     }
 
     LightRendererImageInfo::LightRendererImageInfo(
-        RendererNode const & anchor, ImagePtr const & image, int32_t src, int32_t dst) :
-        LightRendererElementInfo(anchor, src, dst), m_image(image)
+        RendererNode const & anchor, ImagePtr image, int32_t src, int32_t dst) :
+        LightRendererElementInfo(anchor, src, dst), m_image(std::move(image))
     {
     }
 
@@ -108,9 +108,9 @@ namespace FIFE
     }
 
     LightRendererAnimationInfo::LightRendererAnimationInfo(
-        RendererNode const & anchor, AnimationPtr const & animation, int32_t src, int32_t dst) :
+        RendererNode const & anchor, AnimationPtr animation, int32_t src, int32_t dst) :
         LightRendererElementInfo(anchor, src, dst),
-        m_animation(animation),
+        m_animation(std::move(animation)),
         m_start_time(TimeManager::instance()->now64()),
         m_time_scale(1.0)
     {
@@ -152,8 +152,8 @@ namespace FIFE
     }
 
     LightRendererResizeInfo::LightRendererResizeInfo(
-        RendererNode const & anchor, ImagePtr const & image, int32_t width, int32_t height, int32_t src, int32_t dst) :
-        LightRendererElementInfo(anchor, src, dst), m_image(image), m_width(width), m_height(height)
+        RendererNode const & anchor, ImagePtr image, int32_t width, int32_t height, int32_t src, int32_t dst) :
+        LightRendererElementInfo(anchor, src, dst), m_image(std::move(image)), m_width(width), m_height(height)
     {
     }
 

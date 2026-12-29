@@ -581,6 +581,55 @@ class Widget:
         self.adaptLayout()
         self.afterHide()
 
+    def _destroy_children(self):
+        """Return direct child widgets to destroy.
+
+        Returns
+        -------
+        list
+            Direct child widgets.
+        """
+        return self.findChildren(parent=self)
+
+    def destroy(self, recursive=True):
+        """Destroy this widget and detach it from PyChan/FIFE.
+
+        Removes event callbacks, detaches listeners, removes the widget from
+        the manager registry, and clears widget references.
+        """
+        if getattr(self, "_destroyed", False):
+            return
+        self._destroyed = True
+
+        if recursive:
+            for child in list(self._destroy_children()):
+                if child is None or child is self:
+                    continue
+                if not getattr(child, "_destroyed", False):
+                    child.destroy(recursive=True)
+
+        mapper = getattr(self, "event_mapper", None)
+        if mapper is not None:
+            mapper.detach()
+
+        parent = getattr(self, "parent", None)
+        if parent is not None:
+            try:
+                parent.removeChild(self)
+            except Exception:
+                self.parent = None
+
+        manager = get_manager()
+        if recursive:
+            manager.removeWidgetTree(self)
+        else:
+            manager.removeWidget(self)
+            if getattr(self, "_top_added", False):
+                manager.removeTopWidget(self)
+
+        self.real_widget = None
+        self.tab = None
+
     def isVisible(self):
         """Check whether the widget is currently shown.
 

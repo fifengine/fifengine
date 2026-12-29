@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <vector>
 
 #include "glcore_test_env.h"
@@ -31,31 +32,31 @@ TEST_CASE("GLES2 executes real draw calls and pixel readback", "[glcore][es2][re
         SKIP("OpenGL ES 2.0 not available in this environment");
     }
 
-    FIFE::ShaderLoader loader(FIFE::GLProfile::ES2);
+    FIFE::ShaderLoader const loader(FIFE::GLProfile::ES2);
     REQUIRE(loader.get(FIFE::GLCoreProgram::Primitive).isLinked());
 
-    float const projection[16] = {
+    std::array<float, 16> const projection{
         1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
     FIFE::glcore_draw::setViewport(0, 0, 64, 64);
     FIFE::glcore_draw::clear();
 
     // One red triangle in NDC covering the centre of the target.
-    float const vertices[] = {
+    std::array<float, 18> const vertices{
         -0.5F, -0.5F, 1.0F, 0.0F, 0.0F, 1.0F, 0.5F, -0.5F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.5F, 1.0F, 0.0F, 0.0F, 1.0F};
     FIFE::glcore_draw::drawBatches(
-        vertices,
-        sizeof(vertices) / sizeof(float),
+        vertices.data(),
+        vertices.size(),
         {},
         loader.get(FIFE::GLCoreProgram::Primitive).program(),
         loader.get(FIFE::GLCoreProgram::Sprite).program(),
         loader.get(FIFE::GLCoreProgram::Overlay).program(),
-        projection);
+        projection.data());
 
-    std::vector<uint8_t> pixels(64 * 64 * 4);
+    std::vector<uint8_t> pixels(static_cast<std::size_t>(64) * 64 * 4);
     FIFE::glcore_draw::readRGBA(0, 0, 64, 64, pixels.data());
     bool red = false;
     for (size_t i = 0; i + 3 < pixels.size(); i += 4) {
-        if (pixels[i] == 255 && pixels[i + 3] == 255) {
+        if (pixels.at(i) == 255 && pixels.at(i + 3) == 255) {
             red = true;
             break;
         }

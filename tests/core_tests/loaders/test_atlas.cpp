@@ -32,15 +32,15 @@ namespace
             {
             }
 
-            void render(FIFE::Rect const &, uint8_t, uint8_t const *) override
+            void render(FIFE::Rect const & /*rect*/, uint8_t /*alpha*/, uint8_t const * /*rgba*/) override
             {
             }
 
-            void setSurface(SDL_Surface*) override
+            void setSurface(SDL_Surface* /*surface*/) override
             {
             }
 
-            void useSharedImage(FIFE::ImagePtr const &, FIFE::Rect const &) override
+            void useSharedImage(FIFE::ImagePtr const & /*image*/, FIFE::Rect const & /*rect*/) override
             {
             }
 
@@ -59,16 +59,16 @@ TEST_CASE("Atlas::getImage(uint32_t) returns the stored subimage for valid indic
     std::vector<FIFE::ImagePtr> images;
     for (uint32_t i = 0; i < 3; ++i) {
         std::string const name = "sub" + std::to_string(i);
-        FIFE::ImagePtr image(new TestImage(name));
+        FIFE::ImagePtr const image(new TestImage(name));
         images.push_back(image);
-        FIFE::AtlasData data{.rect = FIFE::Rect(static_cast<int>(i), 0, 4, 4), .image = image};
+        FIFE::AtlasData const data{.rect = FIFE::Rect(static_cast<int>(i), 0, 4, 4), .image = image};
         REQUIRE(atlas.addImage(name, data));
     }
 
     REQUIRE(atlas.getImageCount() == 3);
     for (uint32_t i = 0; i < images.size(); ++i) {
-        REQUIRE(images[i].get() != nullptr);
-        CHECK(atlas.getImage(i) == images[i]);
+        REQUIRE(images.at(i).get() != nullptr);
+        CHECK(atlas.getImage(i) == images.at(i));
     }
 }
 
@@ -81,8 +81,8 @@ TEST_CASE("Atlas::getImage(uint32_t) returns null for out of range indices", "[a
     CHECK(empty.getImage(1).get() == nullptr);
 
     FIFE::Atlas atlas("test-atlas-oob");
-    FIFE::ImagePtr image(new TestImage("sub0"));
-    FIFE::AtlasData data{.rect = FIFE::Rect(0, 0, 4, 4), .image = image};
+    FIFE::ImagePtr const image(new TestImage("sub0"));
+    FIFE::AtlasData const data{.rect = FIFE::Rect(0, 0, 4, 4), .image = image};
     REQUIRE(atlas.addImage("sub0", data));
     REQUIRE(atlas.getImageCount() == 1);
 

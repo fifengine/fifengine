@@ -16,6 +16,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 // FIFE includes
@@ -81,7 +82,7 @@ TEST_CASE("Engine initializes with the surface backend and no display", "[dummy]
 
 TEST_CASE("dummy base reports configured geometry without a window or screen", "[dummy]")
 {
-    FIFE::RenderBackendDummy backend({0, 0, 0, 255}, 640, 480);
+    FIFE::RenderBackendDummy const backend({.r = 0, .g = 0, .b = 0, .a = 255}, 640, 480);
     CHECK(backend.getWidth() == 640);
     CHECK(backend.getHeight() == 480);
     CHECK(backend.getArea().w == 640);
@@ -91,20 +92,20 @@ TEST_CASE("dummy base reports configured geometry without a window or screen", "
 TEST_CASE("dummy backend can be destroyed and recreated without assert", "[dummy]")
 {
     {
-        FIFE::RenderBackendDummy first({0, 0, 0, 255}, 320, 240);
+        FIFE::RenderBackendDummy const first({.r = 0, .g = 0, .b = 0, .a = 255}, 320, 240);
         CHECK(first.getWidth() == 320);
     }
-    FIFE::RenderBackendDummy second({0, 0, 0, 255}, 800, 600);
+    FIFE::RenderBackendDummy const second({.r = 0, .g = 0, .b = 0, .a = 255}, 800, 600);
     CHECK(second.getWidth() == 800);
 }
 
 TEST_CASE("Null backend creates images and never needs a surface", "[dummy]")
 {
-    FIFE::RenderBackendNull backend({0, 0, 0, 255}, 320, 240);
+    FIFE::RenderBackendNull backend({.r = 0, .g = 0, .b = 0, .a = 255}, 320, 240);
     backend.init("");
     backend.createMainScreen("headless", "");
 
-    std::vector<uint8_t> rgba(4 * 4 * 4, 255);
+    std::vector<uint8_t> rgba(static_cast<std::size_t>(4) * 4 * 4, 255);
     auto img = backend.createImage(rgba.data(), 4, 4);
     REQUIRE(img);
     CHECK(img->getWidth() == 4);
@@ -115,22 +116,22 @@ TEST_CASE("Null backend creates images and never needs a surface", "[dummy]")
 
 TEST_CASE("Surface backend produces deterministic pixels", "[dummy]")
 {
-    FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 64, 64);
+    FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 64, 64);
     backend.init("");
     backend.createMainScreen("headless", "");
 
     backend.fillRectangle(FIFE::Point(4, 4), 16, 16, 255, 0, 0, 255);
     backend.endFrame();
 
-    std::vector<uint8_t> first(64 * 64 * 4, 0);
+    std::vector<uint8_t> first(static_cast<std::size_t>(64) * 64 * 4, 0);
     auto* surf = backend.getScreenSurface();
     REQUIRE(surf != nullptr);
-    std::copy(static_cast<uint8_t*>(surf->pixels), static_cast<uint8_t*>(surf->pixels) + first.size(), first.begin());
+    std::copy_n(static_cast<uint8_t*>(surf->pixels), first.size(), first.begin());
 
     backend.fillRectangle(FIFE::Point(4, 4), 16, 16, 255, 0, 0, 255);
     backend.endFrame();
-    std::vector<uint8_t> second(64 * 64 * 4, 0);
-    std::copy(static_cast<uint8_t*>(surf->pixels), static_cast<uint8_t*>(surf->pixels) + second.size(), second.begin());
+    std::vector<uint8_t> second(static_cast<std::size_t>(64) * 64 * 4, 0);
+    std::copy_n(static_cast<uint8_t*>(surf->pixels), second.size(), second.begin());
 
     CHECK(first == second);
     CHECK_NOTHROW(backend.captureScreen(temporaryCapturePath("fife-surface-capture.png")));
@@ -138,19 +139,19 @@ TEST_CASE("Surface backend produces deterministic pixels", "[dummy]")
 
 TEST_CASE("Surface backend attachRenderTarget preserves pixels of standard images", "[dummy]")
 {
-    FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 32, 32);
+    FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 32, 32);
     backend.init("");
     backend.createMainScreen("headless", "");
 
     // Images built from RGBA bytes use SDL_PIXELFORMAT_RGBA32, not RGBA8888.
     // With discard=false their existing pixels must survive attach/detach.
     constexpr uint32_t size = 16;
-    std::vector<uint8_t> rgba(size * size * 4);
+    std::vector<uint8_t> rgba(static_cast<std::size_t>(size) * size * 4);
     for (uint32_t i = 0; i < size * size; ++i) {
-        rgba[i * 4 + 0] = 17;
-        rgba[i * 4 + 1] = 61;
-        rgba[i * 4 + 2] = 103;
-        rgba[i * 4 + 3] = 255;
+        rgba.at((i * 4) + 0) = 17;
+        rgba.at((i * 4) + 1) = 61;
+        rgba.at((i * 4) + 2) = 103;
+        rgba.at((i * 4) + 3) = 255;
     }
     FIFE::ImagePtr img(backend.createImage(rgba.data(), size, size).release());
     REQUIRE(img);
@@ -171,17 +172,17 @@ TEST_CASE("Surface backend attachRenderTarget preserves pixels of standard image
 
 TEST_CASE("Surface backend renders dummy images through the backend virtual", "[dummy]")
 {
-    FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 32, 32);
+    FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 32, 32);
     backend.init("");
     backend.createMainScreen("headless", "");
     CHECK(backend.getName() == "DUMMY_SURFACE");
 
-    std::vector<uint8_t> rgba(8 * 8 * 4, 0);
-    for (std::size_t i = 0; i < 8 * 8; ++i) {
-        rgba[i * 4 + 0] = 0;
-        rgba[i * 4 + 1] = 200;
-        rgba[i * 4 + 2] = 0;
-        rgba[i * 4 + 3] = 255;
+    std::vector<uint8_t> rgba(static_cast<std::size_t>(8) * 8 * 4, 0);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(8) * 8; ++i) {
+        rgba.at((i * 4) + 0) = 0;
+        rgba.at((i * 4) + 1) = 200;
+        rgba.at((i * 4) + 2) = 0;
+        rgba.at((i * 4) + 3) = 255;
     }
     auto img = backend.createImage(rgba.data(), 8, 8);
     REQUIRE(img);
@@ -206,7 +207,7 @@ TEST_CASE("Surface backend renders dummy images through the backend virtual", "[
 
 TEST_CASE("Surface backend drawBezier works with three or more control points", "[dummy]")
 {
-    FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 64, 64);
+    FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 64, 64);
     backend.init("");
     backend.createMainScreen("headless", "");
 
@@ -238,7 +239,7 @@ TEST_CASE("Surface backend drawBezier works with three or more control points", 
 
 TEST_CASE("Surface backend applies alpha when blitting a dummy image", "[dummy]")
 {
-    FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 32, 32);
+    FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 32, 32);
     backend.init("");
     backend.createMainScreen("headless", "");
 
@@ -247,12 +248,12 @@ TEST_CASE("Surface backend applies alpha when blitting a dummy image", "[dummy]"
     // A transparent target makes the blit's effective alpha observable.
     SDL_FillSurfaceRect(surf, nullptr, SDL_MapSurfaceRGBA(surf, 0, 0, 0, 0));
 
-    std::vector<uint8_t> rgba(8 * 8 * 4, 0);
-    for (std::size_t i = 0; i < 8 * 8; ++i) {
-        rgba[i * 4 + 0] = 0;
-        rgba[i * 4 + 1] = 200;
-        rgba[i * 4 + 2] = 0;
-        rgba[i * 4 + 3] = 255;
+    std::vector<uint8_t> rgba(static_cast<std::size_t>(8) * 8 * 4, 0);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(8) * 8; ++i) {
+        rgba.at((i * 4) + 0) = 0;
+        rgba.at((i * 4) + 1) = 200;
+        rgba.at((i * 4) + 2) = 0;
+        rgba.at((i * 4) + 3) = 255;
     }
     auto img = backend.createImage(rgba.data(), 8, 8);
     REQUIRE(img);
@@ -273,7 +274,7 @@ TEST_CASE("Surface backend applies alpha when blitting a dummy image", "[dummy]"
 
 TEST_CASE("DummyGuiGraphics draws widgets through the Surface backend", "[dummy]")
 {
-    FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 200, 100);
+    FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 200, 100);
     backend.init("");
     backend.createMainScreen("headless", "");
 
@@ -295,7 +296,7 @@ TEST_CASE("DummyGuiGraphics draws widgets through the Surface backend", "[dummy]
 TEST_CASE("Surface backend PNG snapshot matches the checked-in golden image", "[dummy]")
 {
     TestFixture const init;
-    FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 64, 48);
+    FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 64, 48);
     backend.init("");
     backend.createMainScreen("headless", "");
 
@@ -331,8 +332,8 @@ TEST_CASE("Surface backend PNG snapshot matches the checked-in golden image", "[
     REQUIRE(actual->getWidth() == expected->getWidth());
     REQUIRE(actual->getHeight() == expected->getHeight());
 
-    for (int32_t y = 0; y < static_cast<int32_t>(actual->getHeight()); ++y) {
-        for (int32_t x = 0; x < static_cast<int32_t>(actual->getWidth()); ++x) {
+    for (int32_t y = 0; std::cmp_less(y, actual->getHeight()); ++y) {
+        for (int32_t x = 0; std::cmp_less(x, actual->getWidth()); ++x) {
             uint8_t ar = 0;
             uint8_t ag = 0;
             uint8_t ab = 0;
@@ -355,7 +356,7 @@ TEST_CASE("Surface backend PNG snapshot matches the checked-in golden image", "[
 TEST_CASE("FifechanManager accepts the dummy backend names", "[dummy]")
 {
     for (auto const * backendName : {"DUMMY_NULL", "DUMMY_SURFACE"}) {
-        FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 160, 90);
+        FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 160, 90);
         backend.init("");
         backend.createMainScreen("headless", "");
 
@@ -374,7 +375,7 @@ namespace
     {
         public:
             bool pressed = false;
-            void mousePressed(fcn::MouseEvent&) override
+            void mousePressed(fcn::MouseEvent& /*event*/) override
             {
                 pressed = true;
             }
@@ -418,7 +419,7 @@ TEST_CASE("synthetic mouse events reach widgets with no window", "[dummy]")
     // normally initializes the SDL event subsystem (Task 5).
     REQUIRE(SDL_InitSubSystem(SDL_INIT_EVENTS));
 
-    FIFE::RenderBackendSurface backend({0, 0, 0, 255}, 200, 100);
+    FIFE::RenderBackendSurface backend({.r = 0, .g = 0, .b = 0, .a = 255}, 200, 100);
     backend.init("");
     backend.createMainScreen("headless", "");
 

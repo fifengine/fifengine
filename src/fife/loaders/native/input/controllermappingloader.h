@@ -25,7 +25,7 @@ namespace FIFE
 
             /** Loads mapping from file.
              */
-            void load(std::string const & filename);
+            static void load(std::string const & filename);
     };
 } // namespace FIFE
 #endif

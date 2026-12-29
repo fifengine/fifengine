@@ -12,7 +12,8 @@ TEST_CASE("seeded emitters reproduce counts and positions", "[particle]")
     cfg.lifetimeMin = cfg.lifetimeMax = 1.0F;
     cfg.speedMin = cfg.speedMax = 1.0F;
     cfg.maxParticles            = 8;
-    FIFE::ParticleEmitter a(cfg), b(cfg);
+    FIFE::ParticleEmitter a(cfg);
+    FIFE::ParticleEmitter b(cfg);
     a.setSeed(1234);
     b.setSeed(1234);
     for (int i = 0; i < 12; ++i) {

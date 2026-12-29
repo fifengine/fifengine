@@ -69,12 +69,13 @@ namespace FIFE
                 int32_t const pitchPx  = surface->pitch / 4;
                 std::span<uint32_t const> const pixelsView(
                     pixels, static_cast<size_t>(pitchPx) * static_cast<size_t>(surface->h));
-                uint32_t const pixel = pixelsView
-                    [(static_cast<size_t>(clampedY) * static_cast<size_t>(pitchPx)) + static_cast<size_t>(clampedX)];
-                uint8_t r = 0;
-                uint8_t g = 0;
-                uint8_t b = 0;
-                uint8_t a = 0;
+                auto const pixelIndex =
+                    (static_cast<size_t>(clampedY) * static_cast<size_t>(pitchPx)) + static_cast<size_t>(clampedX);
+                uint32_t const pixel = pixelsView.subspan(pixelIndex, 1).front();
+                uint8_t r            = 0;
+                uint8_t g            = 0;
+                uint8_t b            = 0;
+                uint8_t a            = 0;
                 SDL_GetRGBA(pixel, fmt, SDL_GetSurfacePalette(surface), &r, &g, &b, &a);
                 return std::format("({},{})={:#010x}/rgba({},{},{},{})", clampedX, clampedY, pixel, r, g, b, a);
             };
@@ -111,14 +112,10 @@ namespace FIFE
                     uint8_t g = 0;
                     uint8_t b = 0;
                     uint8_t a = 0;
+                    auto const pixelIndex =
+                        (static_cast<size_t>(y) * static_cast<size_t>(pitchPx)) + static_cast<size_t>(x);
                     SDL_GetRGBA(
-                        pixelsView[(static_cast<size_t>(y) * static_cast<size_t>(pitchPx)) + static_cast<size_t>(x)],
-                        fmt,
-                        SDL_GetSurfacePalette(surface),
-                        &r,
-                        &g,
-                        &b,
-                        &a);
+                        pixelsView.subspan(pixelIndex, 1).front(), fmt, SDL_GetSurfacePalette(surface), &r, &g, &b, &a);
 
                     if (a == 0) {
                         continue;
@@ -510,20 +507,21 @@ namespace FIFE
         }
 
         // used to calculate the fill ratio for given chunk
-        m_tex_coords[0] = m_tex_coords[1] = 0.0F;
+        m_tex_coords.at(0) = 0.0F;
+        m_tex_coords.at(1) = 0.0F;
 
-        m_tex_coords[2] = static_cast<float>(static_cast<uint32_t>(m_surface->w) % m_chunk_size_w) /
-                          static_cast<float>(m_chunk_size_w);
+        m_tex_coords.at(2) = static_cast<float>(static_cast<uint32_t>(m_surface->w) % m_chunk_size_w) /
+                             static_cast<float>(m_chunk_size_w);
 
-        m_tex_coords[3] = static_cast<float>(static_cast<uint32_t>(m_surface->h) % m_chunk_size_h) /
-                          static_cast<float>(m_chunk_size_h);
+        m_tex_coords.at(3) = static_cast<float>(static_cast<uint32_t>(m_surface->h) % m_chunk_size_h) /
+                             static_cast<float>(m_chunk_size_h);
 
-        if (m_tex_coords[2] == 0.0F) {
-            m_tex_coords[2] = 1.0F;
+        if (m_tex_coords.at(2) == 0.0F) {
+            m_tex_coords.at(2) = 1.0F;
         }
 
-        if (m_tex_coords[3] == 0.0F) {
-            m_tex_coords[3] = 1.0F;
+        if (m_tex_coords.at(3) == 0.0F) {
+            m_tex_coords.at(3) = 1.0F;
         }
 
         TextureParams const params = currentTextureParams(m_chunk_size_w, m_chunk_size_h, getMipmapLevelCap());
@@ -534,7 +532,7 @@ namespace FIFE
         // spreads the colors of pixels that survive the upload. The upload
         // branches re-apply both transforms, which is idempotent.
         std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> convertedSurface(nullptr, &SDL_DestroySurface);
-        SDL_Surface* uploadSurface = m_surface;
+        SDL_Surface const * uploadSurface = m_surface;
         if (params.dilateAlpha) {
             SDL_Surface* const converted = SDL_ConvertSurface(m_surface, SDL_PIXELFORMAT_RGBA32);
             if (converted != nullptr) {
@@ -543,10 +541,12 @@ namespace FIFE
 
                 auto* const convertedPixels = static_cast<uint8_t*>(converted->pixels);
                 auto const convertedPitch   = static_cast<size_t>(converted->pitch);
+                auto convertedSpan =
+                    std::span<uint8_t>(convertedPixels, static_cast<size_t>(converted->h) * convertedPitch);
                 for (uint32_t y = 0; y < height; ++y) {
-                    uint8_t* const row = convertedPixels + (static_cast<size_t>(y) * convertedPitch);
+                    auto row = convertedSpan.subspan(static_cast<size_t>(y) * convertedPitch, convertedPitch);
                     for (uint32_t x = 0; x < width; ++x) {
-                        uint8_t* const pixel = row + (static_cast<size_t>(x) * 4U);
+                        auto pixel = row.subspan(static_cast<size_t>(x) * 4U, 4U);
                         if (RenderBackend::instance()->isColorKeyEnabled() && pixel[0] == m_colorkey.r &&
                             pixel[1] == m_colorkey.g && pixel[2] == m_colorkey.b) {
                             pixel[3] = 0;
@@ -641,10 +641,10 @@ namespace FIFE
                     size_t const pos =
                         (static_cast<size_t>(y) * static_cast<size_t>(pitch)) + (static_cast<size_t>(x) * 4U);
 
-                    uint8_t r = data_span[pos + 0];
-                    uint8_t g = data_span[pos + 1];
-                    uint8_t b = data_span[pos + 2];
-                    uint8_t a = data_span[pos + 3];
+                    uint8_t r = data_span.subspan(pos + 0, 1).front();
+                    uint8_t g = data_span.subspan(pos + 1, 1).front();
+                    uint8_t b = data_span.subspan(pos + 2, 1).front();
+                    uint8_t a = data_span.subspan(pos + 3, 1).front();
 
                     if (RenderBackend::instance()->isColorKeyEnabled()) {
                         // only set alpha to zero if colorkey feature is enabled
@@ -800,10 +800,10 @@ namespace FIFE
                     size_t const pos =
                         (static_cast<size_t>(y) * static_cast<size_t>(pitch)) + (static_cast<size_t>(x) * 4U);
 
-                    uint8_t a = data_span[pos + 3];
-                    uint8_t b = data_span[pos + 2];
-                    uint8_t g = data_span[pos + 1];
-                    uint8_t r = data_span[pos + 0];
+                    uint8_t a = data_span.subspan(pos + 3, 1).front();
+                    uint8_t b = data_span.subspan(pos + 2, 1).front();
+                    uint8_t g = data_span.subspan(pos + 1, 1).front();
+                    uint8_t r = data_span.subspan(pos + 0, 1).front();
 
                     if (RenderBackend::instance()->isColorKeyEnabled()) {
                         // only set alpha to zero if colorkey feature is enabled
@@ -851,15 +851,15 @@ namespace FIFE
         if (RenderBackend::instance()->getTextureFiltering() != TEXTURE_FILTER_NONE ||
             RenderBackend::instance()->isMipmappingEnabled()) {
             // half pixel correction
-            m_tex_coords[0] = (static_cast<GLfloat>(region.x) + 0.5F) / static_cast<GLfloat>(width);
-            m_tex_coords[1] = (static_cast<GLfloat>(region.y) + 0.5F) / static_cast<GLfloat>(height);
-            m_tex_coords[2] = (static_cast<GLfloat>(region.x + region.w) - 0.5F) / static_cast<GLfloat>(width);
-            m_tex_coords[3] = (static_cast<GLfloat>(region.y + region.h) - 0.5F) / static_cast<GLfloat>(height);
+            m_tex_coords.at(0) = (static_cast<GLfloat>(region.x) + 0.5F) / static_cast<GLfloat>(width);
+            m_tex_coords.at(1) = (static_cast<GLfloat>(region.y) + 0.5F) / static_cast<GLfloat>(height);
+            m_tex_coords.at(2) = (static_cast<GLfloat>(region.x + region.w) - 0.5F) / static_cast<GLfloat>(width);
+            m_tex_coords.at(3) = (static_cast<GLfloat>(region.y + region.h) - 0.5F) / static_cast<GLfloat>(height);
         } else {
-            m_tex_coords[0] = static_cast<GLfloat>(region.x) / static_cast<GLfloat>(width);
-            m_tex_coords[1] = static_cast<GLfloat>(region.y) / static_cast<GLfloat>(height);
-            m_tex_coords[2] = static_cast<GLfloat>(region.x + region.w) / static_cast<GLfloat>(width);
-            m_tex_coords[3] = static_cast<GLfloat>(region.y + region.h) / static_cast<GLfloat>(height);
+            m_tex_coords.at(0) = static_cast<GLfloat>(region.x) / static_cast<GLfloat>(width);
+            m_tex_coords.at(1) = static_cast<GLfloat>(region.y) / static_cast<GLfloat>(height);
+            m_tex_coords.at(2) = static_cast<GLfloat>(region.x + region.w) / static_cast<GLfloat>(width);
+            m_tex_coords.at(3) = static_cast<GLfloat>(region.y + region.h) / static_cast<GLfloat>(height);
         }
     }
 

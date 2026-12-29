@@ -435,3 +435,53 @@ def test_touch_and_pinch_events_reach_python_listener(engine_minimized):
         assert listener.events == [("up", 0)]
     finally:
         eventmanager.removeTouchListener(listener)
+
+
+def test_remove_all_key_listeners_stops_dispatch(engine_minimized):
+    """removeAllKeyListeners() detaches registered listeners."""
+
+    class KeyRecorder(fife.IKeyListener):
+        def __init__(self):
+            fife.IKeyListener.__init__(self)
+            self.pressed = 0
+
+        def keyPressed(self, evt):
+            self.pressed += 1
+
+        def keyReleased(self, evt):
+            pass
+
+    eventmanager = engine_minimized.getEventManager()
+    listener = KeyRecorder()
+    eventmanager.addKeyListener(listener)
+
+    assert eventmanager.getKeyListenerCount() >= 1
+
+    eventmanager.removeAllKeyListeners()
+    assert eventmanager.getKeyListenerCount() == 0
+
+
+def test_key_filter_get_set_clear(engine_minimized):
+    """EventManager exposes key filter getter and accepts None to clear."""
+
+    class Filter(fife.IKeyFilter):
+        def __init__(self):
+            fife.IKeyFilter.__init__(self)
+            self.calls = 0
+
+        def isFiltered(self, evt):
+            self.calls += 1
+            return False
+
+    eventmanager = engine_minimized.getEventManager()
+    # clear any existing filter
+    eventmanager.setKeyFilter(None)
+    assert eventmanager.getKeyFilter() is None
+
+    filt = Filter()
+    eventmanager.setKeyFilter(filt)
+    assert eventmanager.getKeyFilter() is filt
+
+    # clear again
+    eventmanager.setKeyFilter(None)
+    assert eventmanager.getKeyFilter() is None

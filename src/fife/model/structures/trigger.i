@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_MODEL_STRUCTURES_TRIGGER_I
+#define SWIG_FIFE_MODEL_STRUCTURES_TRIGGER_I
 %module fife
 %{
 #include "model/structures/trigger.h"
@@ -253,3 +255,4 @@ DISTANCE = TriggerConditionType_DISTANCE
 TIMER = TriggerConditionType_TIMER
 SCRIPT = TriggerConditionType_SCRIPT
 %}
+#endif /* SWIG_FIFE_MODEL_STRUCTURES_TRIGGER_I */

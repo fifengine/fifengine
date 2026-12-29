@@ -101,14 +101,6 @@
       }
     },
     {
-      "name": "clang16-x64-linux-rel",
-      "displayName": "Clang16 Release",
-      "inherits": "clang16-x64-linux",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
-      }
-    },
-    {
       "name": "clang18-x64-linux-rel",
       "displayName": "Clang18 Release",
       "inherits": "clang18-x64-linux",
@@ -360,17 +352,6 @@
     {
       "name": "clang18-x64-linux-rel",
       "configurePreset": "clang18-x64-linux-rel",
-      "targets": [
-        "fife",
-        "fife_swig",
-        "fifechan_swig",
-        "fife.headers",
-        "fife.swig.wrappers"
-      ]
-    },
-    {
-      "name": "clang16-x64-linux-rel",
-      "configurePreset": "clang16-x64-linux-rel",
       "targets": [
         "fife",
         "fife_swig",

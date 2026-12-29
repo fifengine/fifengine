@@ -123,7 +123,7 @@ namespace FIFE
                 {"C", Keys::C},
                 {"V", Keys::V},
             }};
-            auto const it = std::ranges::find_if(keys, [&name](auto const & entry) {
+            auto const it = std::find_if(keys.begin(), keys.end(), [&name](auto const & entry) {
                 return name == entry.first;
             });
             if (it != keys.end()) {
@@ -209,6 +209,20 @@ namespace FIFE
             fifechan->setFontManager(m_fontManager.get());
             applyDefaultFont(fifechan);
         }
+
+        // Detach the old GUI manager before replacing it. The engine owns the
+        // GUI manager (unique_ptr), so replacement destroys the old manager.
+        // Leaving it registered would leave a dangling SDL listener behind, and
+        // leaving its FontManager attached would leave a dangling callback.
+        if (m_guimanager) {
+            if (m_eventmanager) {
+                m_eventmanager->removeSdlEventListener(m_guimanager.get());
+            }
+            if (auto* oldFifechan = dynamic_cast<FifechanManager*>(m_guimanager.get())) {
+                oldFifechan->setFontManager(nullptr);
+            }
+        }
+
         m_guimanager = std::move(guimanager);
         // GUI managers such as pychan are installed after Engine.init(), so
         // the initial scale has to be applied here as well.
@@ -294,7 +308,8 @@ namespace FIFE
             isFullscreenMode(m_window->getFullscreenMode()) ? WindowMode::Windowed : WindowMode::Fullscreen;
         m_window->setFullscreenMode(nextMode);
         syncSettingsWithWindow();
-        for (auto* listener : m_changelisteners) {
+        auto const listeners = m_changelisteners;
+        for (auto* listener : listeners) {
             listener->onWindowModeChanged(m_window->getSettings());
         }
     }
@@ -368,7 +383,8 @@ namespace FIFE
                 static_cast<uint32_t>(m_window->getWidthInPoints()),
                 static_cast<uint32_t>(m_window->getHeightInPoints()));
         }
-        for (auto* listener : m_changelisteners) {
+        auto const listeners = m_changelisteners;
+        for (auto* listener : listeners) {
             listener->onWindowModeChanged(m_window->getSettings());
         }
     }
@@ -766,7 +782,8 @@ namespace FIFE
             if (m_guimanager) {
                 m_guimanager->resizeTopContainer(0U, 0U, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
             }
-            for (auto* listener : m_changelisteners) {
+            auto const listeners = m_changelisteners;
+            for (auto* listener : listeners) {
                 listener->onWindowResized(w, h);
             }
         };
@@ -783,7 +800,8 @@ namespace FIFE
                 int const h = m_window->getHeightInPoints();
                 m_guimanager->resizeTopContainer(0U, 0U, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
             }
-            for (auto* listener : m_changelisteners) {
+            auto const listeners = m_changelisteners;
+            for (auto* listener : listeners) {
                 listener->onDPIScaleChanged(scale);
             }
         };
@@ -797,7 +815,8 @@ namespace FIFE
                 int const h = m_window->getHeightInPoints();
                 m_guimanager->resizeTopContainer(0U, 0U, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
             }
-            for (auto* listener : m_changelisteners) {
+            auto const listeners = m_changelisteners;
+            for (auto* listener : listeners) {
                 listener->onDisplayScaleChanged(scale);
             }
         };
@@ -1059,7 +1078,9 @@ namespace FIFE
             m_renderbackend->startFrame();
             {
                 FIFE_PROFILE_ZONE_N(FIFE::kPhaseInput);
-                m_eventmanager->processEvents();
+                if (m_eventmanager != nullptr) {
+                    m_eventmanager->processEvents();
+                }
             }
             if (m_window != nullptr) {
                 m_window->updateDPIScaleIfNeeded();
@@ -1257,7 +1278,7 @@ namespace FIFE
     }
 #endif
 
-    void Engine::finalizePumping()
+    /* static */ void Engine::finalizePumping()
     {
         // nothing here at the moment..
     }
@@ -1277,5 +1298,15 @@ namespace FIFE
             }
             ++i;
         }
+    }
+
+    void Engine::removeAllChangeListeners()
+    {
+        m_changelisteners.clear();
+    }
+
+    std::vector<IEngineChangeListener*> const & Engine::getChangeListeners() const
+    {
+        return m_changelisteners;
     }
 } // namespace FIFE

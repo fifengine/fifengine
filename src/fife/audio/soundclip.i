@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_AUDIO_SOUNDCLIP_I
+#define SWIG_FIFE_AUDIO_SOUNDCLIP_I
 %module fife
 %{
 #include "audio/soundclip.h"
@@ -21,3 +23,4 @@ namespace FIFE {
 
 	typedef std::shared_ptr<SoundClip> SoundClipPtr;
 }
+#endif /* SWIG_FIFE_AUDIO_SOUNDCLIP_I */

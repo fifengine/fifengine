@@ -8,6 +8,8 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <iterator>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -48,7 +50,7 @@ namespace FIFE::glcore_draw
 
         bool particleInstancingUsable()
         {
-#if defined(HAVE_OPENGL_ES2)
+#ifdef HAVE_OPENGL_ES2
             // ES2 needs an extension for both the divisor and the draw itself.
             // GLContext::hasInstancing() only knows about the divisor flag.
             return GLAD_GL_ANGLE_instanced_arrays != 0 ||
@@ -139,8 +141,10 @@ namespace FIFE::glcore_draw
         auto const str = [](GLenum name) -> std::string {
             GLubyte const * value = glGetString(name);
             // glGetString returns GLubyte*, but the result is a null-terminated char string.
-            return value != nullptr ? reinterpret_cast<char const *>(value) :
-                                      "unknown"; // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+            if (value == nullptr) {
+                return "unknown";
+            }
+            return reinterpret_cast<char const *>(value); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
         };
         return "OpenGL vendor=" + str(GL_VENDOR) + " renderer=" + str(GL_RENDERER) + " version=" + str(GL_VERSION) +
                " GLSL=" + str(GL_SHADING_LANGUAGE_VERSION);
@@ -404,22 +408,24 @@ namespace FIFE::glcore_draw
             return;
         }
         size_t const base = out.size();
-        out.resize(base + quads * ParticleInstanceFloatsPerQuad);
+        out.resize(base + (quads * ParticleInstanceFloatsPerQuad));
+        auto const src = std::span<float const>(vertices, quads * ParticleFloatsPerQuad);
+        auto dst       = std::span<float>(out);
         for (size_t q = 0U; q < quads; ++q) {
-            float const * vertex = vertices + q * ParticleFloatsPerQuad;
-            float* record        = out.data() + base + q * ParticleInstanceFloatsPerQuad;
-            record[0]            = vertex[0];              // x
-            record[1]            = vertex[1];              // y
-            record[2]            = vertex[16] - vertex[0]; // w
-            record[3]            = vertex[17] - vertex[1]; // h
-            record[4]            = vertex[2];              // u0
-            record[5]            = vertex[3];              // v0
-            record[6]            = vertex[18];             // u1
-            record[7]            = vertex[19];             // v1
-            record[8]            = vertex[4];              // r
-            record[9]            = vertex[5];              // g
-            record[10]           = vertex[6];              // b
-            record[11]           = vertex[7];              // a
+            auto const vertex = src.subspan(q * ParticleFloatsPerQuad, ParticleFloatsPerQuad);
+            auto record       = dst.subspan(base + (q * ParticleInstanceFloatsPerQuad), ParticleInstanceFloatsPerQuad);
+            record[0]         = vertex[0];              // x
+            record[1]         = vertex[1];              // y
+            record[2]         = vertex[16] - vertex[0]; // w
+            record[3]         = vertex[17] - vertex[1]; // h
+            record[4]         = vertex[2];              // u0
+            record[5]         = vertex[3];              // v0
+            record[6]         = vertex[18];             // u1
+            record[7]         = vertex[19];             // v1
+            record[8]         = vertex[4];              // r
+            record[9]         = vertex[5];              // g
+            record[10]        = vertex[6];              // b
+            record[11]        = vertex[7];              // a
         }
     }
 
@@ -451,7 +457,7 @@ namespace FIFE::glcore_draw
         // only when this is true, so the data layout always matches the draw.
         bool const canInstancedDraw = glcoreParticleInstancingUsable();
 
-#if defined(HAVE_OPENGL_ES2)
+#ifdef HAVE_OPENGL_ES2
         auto const setDivisor = [](uint32_t index, uint32_t divisor) {
             if (GLAD_GL_ANGLE_instanced_arrays != 0) {
                 glVertexAttribDivisorANGLE(index, divisor);
@@ -497,15 +503,15 @@ namespace FIFE::glcore_draw
 
             struct InstanceAttribute
             {
-                    uint32_t index;
-                    GLint size;
-                    size_t offsetFloats;
+                    uint32_t index{0};
+                    GLint size{0};
+                    size_t offsetFloats{0};
             };
             std::array<InstanceAttribute, 4> const attributes{{
-                {1U, 2, 0U}, // aInstancePos
-                {2U, 2, 2U}, // aInstanceSize
-                {3U, 4, 4U}, // aInstanceUv
-                {4U, 4, 8U}, // aInstanceColor
+                {.index = 1U, .size = 2, .offsetFloats = 0U}, // aInstancePos
+                {.index = 2U, .size = 2, .offsetFloats = 2U}, // aInstanceSize
+                {.index = 3U, .size = 4, .offsetFloats = 4U}, // aInstanceUv
+                {.index = 4U, .size = 4, .offsetFloats = 8U}, // aInstanceColor
             }};
             glBindBuffer(GL_ARRAY_BUFFER, particleInstanceVbo);
             for (InstanceAttribute const & attribute : attributes) {
@@ -537,7 +543,7 @@ namespace FIFE::glcore_draw
                         GL_ARRAY_BUFFER,
                         0,
                         static_cast<GLsizeiptr>(floats * sizeof(float)),
-                        batch.data + done * ParticleInstanceFloatsPerQuad);
+                        std::next(batch.data, static_cast<std::ptrdiff_t>(done * ParticleInstanceFloatsPerQuad)));
                     drawInstanced(static_cast<GLsizei>(chunk * 6U), static_cast<GLsizei>(chunk));
                     ++particleInstancedDrawCalls;
                     done += chunk;
@@ -610,7 +616,7 @@ namespace FIFE::glcore_draw
                     GL_ARRAY_BUFFER,
                     0,
                     static_cast<GLsizeiptr>(floats * sizeof(float)),
-                    batch.data + done * ParticleFloatsPerQuad);
+                    std::next(batch.data, static_cast<std::ptrdiff_t>(done * ParticleFloatsPerQuad)));
                 glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(chunk * 6U), GL_UNSIGNED_SHORT, nullptr);
                 ++particleDrawCalls;
                 done += chunk;

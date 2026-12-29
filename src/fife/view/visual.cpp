@@ -29,11 +29,11 @@ namespace FIFE
         }
     } // namespace
 
-    OverlayColors::OverlayColors(ImagePtr const & image) : m_image(image)
+    OverlayColors::OverlayColors(ImagePtr image) : m_image(std::move(image))
     {
     }
 
-    OverlayColors::OverlayColors(AnimationPtr const & animation) : m_animation(animation)
+    OverlayColors::OverlayColors(AnimationPtr animation) : m_animation(std::move(animation))
     {
     }
 

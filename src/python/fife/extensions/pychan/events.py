@@ -40,6 +40,7 @@ Available Events
 
 """
 
+import contextlib
 import traceback
 import weakref
 
@@ -126,7 +127,7 @@ class EventListenerBase:
         self._timers = []
         self._deadtimers = []
 
-    def attach(self, widget):
+    def attach(self, widget=None):
         """
         Start receiving events.
 
@@ -134,7 +135,7 @@ class EventListenerBase:
         """
         if self.is_attached:
             return
-        if not self.events:
+        if not self.events or widget is None:
             return
         if self.debug:
             print("Attach:", self)
@@ -149,10 +150,19 @@ class EventListenerBase:
         No need to call this manually.
         """
         if not self.is_attached:
+            self.events = {}
             return
         if self.debug:
             print("Detach:", self)
+        widget = self.widget_ref() if hasattr(self, "widget_ref") else None
+        real_widget = getattr(widget, "real_widget", None)
+        if real_widget is not None:
+            # Real widget may already be gone during teardown.
+            with contextlib.suppress(Exception):
+                self.doDetach(real_widget)
         self.is_attached = False
+        self.widget_ref = None
+        self.events = {}
 
     def setRedirection(self, redirect):
         """
@@ -369,13 +379,17 @@ class EventMapper:
 
     def attach(self):
         """Attach all listeners to their widgets."""
+        widget = self.widget_ref()
+        if widget is None:
+            return
         for listener in list(self.listener.values()):
-            listener.attach()
+            listener.attach(widget)
 
     def detach(self):
         """Detach all listeners from their widgets."""
         for listener in list(self.listener.values()):
             listener.detach()
+        self.callbacks = {}
 
     def capture(self, event_name, callback, group_name):
         """Capture an event with a callback.

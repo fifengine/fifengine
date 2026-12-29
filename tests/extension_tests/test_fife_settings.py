@@ -243,3 +243,37 @@ class TestFifeSettingsEntry:
         from fife.extensions.fife_settings import SettingEntry
 
         assert SettingEntry is not None
+
+
+class TestFifeSettingsReload:
+    def _write_settings(self, path, full_screen, resolution="1024x768"):
+        path.write_text(
+            f"""<?xml version='1.0' encoding='UTF-8'?>
+<Settings>
+  <Module name="FIFE">
+    <Setting name="FullScreen" type="bool">{str(full_screen)}</Setting>
+    <Setting name="ScreenResolution" type="str">{resolution}</Setting>
+  </Module>
+</Settings>
+""",
+            encoding="utf-8",
+        )
+
+    def test_reload_re_reads_changed_xml_and_clears_cache(self, tmp_path):
+        from fife.extensions.fife_settings import Setting
+
+        settings_file = tmp_path / "settings.xml"
+        self._write_settings(settings_file, "False", "1024x768")
+
+        setting = Setting(settings_file=str(settings_file), copy_dist=False)
+        setting.getSettingsFromFile("FIFE")
+
+        assert setting.get("FIFE", "FullScreen") is False
+        assert setting._readSettingsCompleted.get("FIFE") is True
+
+        self._write_settings(settings_file, "True", "800x600")
+        setting.reload()
+
+        assert setting._readSettingsCompleted.get("FIFE") is False
+        assert setting.get("FIFE", "FullScreen") is True
+        assert setting.get("FIFE", "ScreenResolution") == "800x600"

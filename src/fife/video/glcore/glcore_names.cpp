@@ -47,35 +47,33 @@ namespace FIFE
 
     bool isCompiledRenderBackend(std::string const & backendName)
     {
-        if (backendName == "SDL" || backendName == "DUMMY_NULL" || backendName == "DUMMY_SURFACE") {
-            return true;
-        }
+        bool compiled = backendName == "SDL" || backendName == "DUMMY_NULL" || backendName == "DUMMY_SURFACE";
 #ifdef HAVE_OPENGL
         if (backendName == "OpenGL") {
-            return true;
+            compiled = true;
         }
 #endif
 #ifdef HAVE_OPENGL_CORE
         if (backendName == "OpenGL_CORE") {
-            return true;
+            compiled = true;
         }
 #endif
 #ifdef HAVE_OPENGL_ES2
         if (backendName == "GLES2") {
-            return true;
+            compiled = true;
         }
 #endif
 #ifdef HAVE_OPENGL_43
         if (backendName == "OpenGL_43") {
-            return true;
+            compiled = true;
         }
 #endif
 #ifdef HAVE_OPENGLES_31
         if (backendName == "GLES_31") {
-            return true;
+            compiled = true;
         }
 #endif
-        return false;
+        return compiled;
     }
 
     std::string resolveCompiledBackendName(std::string const & requested)

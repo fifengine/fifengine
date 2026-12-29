@@ -29,20 +29,20 @@ TEST_CASE("Settings expose only compiled backend names", "[glcore][selection]")
 {
     auto names = FIFE::EngineSettings().getPossibleRenderBackends();
 #ifdef HAVE_OPENGL_CORE
-    CHECK(std::find(names.begin(), names.end(), "OpenGL_CORE") != names.end());
+    CHECK(std::ranges::find(names, "OpenGL_CORE") != names.end());
 #else
-    CHECK(std::find(names.begin(), names.end(), "OpenGL_CORE") == names.end());
+    CHECK(std::ranges::find(names, "OpenGL_CORE") == names.end());
 #endif
 #ifdef HAVE_OPENGL_ES2
-    CHECK(std::find(names.begin(), names.end(), "GLES2") != names.end());
+    CHECK(std::ranges::find(names, "GLES2") != names.end());
 #else
-    CHECK(std::find(names.begin(), names.end(), "GLES2") == names.end());
+    CHECK(std::ranges::find(names, "GLES2") == names.end());
 #endif
 #ifdef HAVE_OPENGL_CORE
     FIFE::EngineSettings s;
     s.setRenderBackend("OpenGL_CORE");
     CHECK(s.getRenderBackend() == "OpenGL_CORE");
-    FIFE::RenderBackendGLCore backend({0, 0, 0, 255});
+    FIFE::RenderBackendGLCore const backend({.r = 0, .g = 0, .b = 0, .a = 255});
     CHECK(backend.getName() == "OpenGL_CORE");
 #endif
 }

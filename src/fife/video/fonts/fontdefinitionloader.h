@@ -18,8 +18,8 @@ namespace FIFE
         public:
             static std::vector<FontDefinition> loadFromXml(std::string const & xmlContent);
 
-            std::vector<FontDefinition> loadFromFile(std::string const & path);
-            std::vector<FontDefinition> loadFromString(std::string const & xml);
+            static std::vector<FontDefinition> loadFromFile(std::string const & path);
+            static std::vector<FontDefinition> loadFromString(std::string const & xml);
     };
 
 } // namespace FIFE

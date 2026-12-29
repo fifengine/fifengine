@@ -71,7 +71,7 @@ namespace FIFE
             virtual std::set<std::string> listDirectories(std::string const & path) const = 0;
 
         protected:
-            std::string fixPath(std::string path) const;
+            static std::string fixPath(std::string path);
 
         private:
             VFS* m_vfs;

@@ -6,6 +6,7 @@
 
 // Standard C++ library includes
 #include <cstring>
+#include <span>
 
 namespace FIFE
 {
@@ -32,7 +33,8 @@ namespace FIFE
         SDL_BlendMode previousBlendMode = SDL_BLENDMODE_NONE;
         SDL_GetSurfaceBlendMode(source, &previousBlendMode);
         SDL_SetSurfaceBlendMode(source, SDL_BLENDMODE_NONE);
-        SDL_Rect dstrect{static_cast<int>(gutter), static_cast<int>(gutter), source->w, source->h};
+        SDL_Rect const dstrect{
+            .x = static_cast<int>(gutter), .y = static_cast<int>(gutter), .w = source->w, .h = source->h};
         bool const blitted = SDL_BlitSurface(source, nullptr, tile, &dstrect);
         SDL_SetSurfaceBlendMode(source, previousBlendMode);
         if (!blitted) {
@@ -40,8 +42,9 @@ namespace FIFE
             return nullptr;
         }
 
-        auto* const pixels  = static_cast<uint32_t*>(tile->pixels);
-        size_t const stride = static_cast<size_t>(tile->pitch) / sizeof(uint32_t);
+        auto* const rawPixels = static_cast<uint32_t*>(tile->pixels);
+        size_t const stride   = static_cast<size_t>(tile->pitch) / sizeof(uint32_t);
+        auto const pixels     = std::span<uint32_t>(rawPixels, stride * static_cast<size_t>(paddedHeight));
 
         if (contentWidth == 0 || contentHeight == 0) {
             return tile;
@@ -49,7 +52,7 @@ namespace FIFE
 
         // Extrude the left and right columns of every content row.
         for (uint32_t y = gutter; y < gutter + contentHeight; ++y) {
-            uint32_t* const row       = pixels + (static_cast<size_t>(y) * stride);
+            auto row                  = pixels.subspan(static_cast<size_t>(y) * stride, stride);
             uint32_t const leftPixel  = row[gutter];
             uint32_t const rightPixel = row[gutter + contentWidth - 1];
             for (uint32_t x = 0; x < gutter; ++x) {
@@ -63,10 +66,12 @@ namespace FIFE
         size_t const rowBytes = static_cast<size_t>(paddedWidth) * sizeof(uint32_t);
         for (uint32_t y = 0; y < gutter; ++y) {
             std::memcpy(
-                pixels + (static_cast<size_t>(y) * stride), pixels + (static_cast<size_t>(gutter) * stride), rowBytes);
+                pixels.subspan(static_cast<size_t>(y) * stride).data(),
+                pixels.subspan(static_cast<size_t>(gutter) * stride).data(),
+                rowBytes);
             std::memcpy(
-                pixels + ((static_cast<size_t>(gutter + contentHeight + y)) * stride),
-                pixels + ((static_cast<size_t>(gutter + contentHeight - 1)) * stride),
+                pixels.subspan((static_cast<size_t>(gutter + contentHeight + y)) * stride).data(),
+                pixels.subspan((static_cast<size_t>(gutter + contentHeight - 1)) * stride).data(),
                 rowBytes);
         }
 

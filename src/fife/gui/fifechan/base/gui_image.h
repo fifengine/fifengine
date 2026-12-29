@@ -24,18 +24,18 @@ namespace FIFE
     {
         public:
             GuiImage();
-            explicit GuiImage(ImagePtr const & img);
+            explicit GuiImage(ImagePtr img);
             ~GuiImage();
 
             GuiImage(GuiImage const &)            = delete;
             GuiImage& operator=(GuiImage const &) = delete;
 
-            void free();
-            int32_t getWidth() const;
-            int32_t getHeight() const;
-            fcn::Color getPixel(int32_t x, int32_t y);
-            void putPixel(int32_t x, int32_t y, fcn::Color const & color);
-            void convertToDisplayFormat();
+            void free() override;
+            int32_t getWidth() const override;
+            int32_t getHeight() const override;
+            fcn::Color getPixel(int32_t x, int32_t y) override;
+            void putPixel(int32_t x, int32_t y, fcn::Color const & color) override;
+            void convertToDisplayFormat() override;
             ImagePtr getFIFEImage() const
             {
                 return m_imgPtr;

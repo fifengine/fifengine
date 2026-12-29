@@ -20,6 +20,7 @@
 
 // FIFE includes
 #include "util/time/timer.h"
+#include "video/image.h"
 
 struct SDL_Surface;
 namespace FIFE
@@ -58,7 +59,7 @@ namespace FIFE
 
             /** Add a string image
              */
-            void addRenderedText(IFont const * font, std::string const & text, Image* image);
+            void addRenderedText(IFont const * font, std::string const & text, std::unique_ptr<Image> image);
 
             /** Remove entries not used since a minute
              *  Is a timer callback.
@@ -69,11 +70,11 @@ namespace FIFE
             struct FIFE_API s_pool_entry
             {
                     std::string text;
-                    SDL_Color color;
-                    bool antialias;
-                    int glyph_spacing;
-                    int row_spacing;
-                    uint64_t timestamp;
+                    SDL_Color color{0, 0, 0, 0};
+                    bool antialias{false};
+                    int glyph_spacing{0};
+                    int row_spacing{0};
+                    uint64_t timestamp{0};
 
                     std::unique_ptr<Image> image;
             };
@@ -85,10 +86,10 @@ namespace FIFE
             struct FIFE_API s_pool_key
             {
                     std::string text;
-                    SDL_Color color;
-                    bool antialias;
-                    int glyph_spacing;
-                    int row_spacing;
+                    SDL_Color color{0, 0, 0, 0};
+                    bool antialias{false};
+                    int glyph_spacing{0};
+                    int row_spacing{0};
 
                     bool operator<(s_pool_key const & other) const
                     {

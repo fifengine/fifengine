@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_UTIL_MATH_MATH_I
+#define SWIG_FIFE_UTIL_MATH_MATH_I
 %module fife
 
 %{
@@ -67,3 +69,4 @@ namespace FIFE {
 	%template(Mathd) Math<double>;
 
 }
+#endif /* SWIG_FIFE_UTIL_MATH_MATH_I */

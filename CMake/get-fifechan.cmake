@@ -35,7 +35,7 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24.0")
 endif()
 
 set(_FIFECHAN_PREFIX_ARGS)
-# add the Vcpkg include directory to CMAKE_PREFIX_PATH so <utf8cpp/utf8.h> can be found
+# add the Vcpkg include directory to CMAKE_PREFIX_PATH
 if(DEFINED VCPKG_INSTALLED_DIR)
   list(APPEND CMAKE_PREFIX_PATH "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/include")
 endif()

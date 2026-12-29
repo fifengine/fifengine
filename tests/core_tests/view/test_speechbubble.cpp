@@ -147,9 +147,9 @@ TEST_CASE("computeTailVertices DOWN", "[core][speechbubble]")
 
     auto const v = computeTailVertices(bubble, Point(130, 150), TailDirection::DOWN, 10);
 
-    CHECK(v[0] == Point(130, 150));
-    CHECK(v[1] == Point(125, 120));
-    CHECK(v[2] == Point(135, 120));
+    CHECK(v.at(0) == Point(130, 150));
+    CHECK(v.at(1) == Point(125, 120));
+    CHECK(v.at(2) == Point(135, 120));
 }
 
 TEST_CASE("computeTailVertices UP", "[core][speechbubble]")
@@ -158,9 +158,9 @@ TEST_CASE("computeTailVertices UP", "[core][speechbubble]")
 
     auto const v = computeTailVertices(bubble, Point(130, 90), TailDirection::UP, 10);
 
-    CHECK(v[0] == Point(130, 90));
-    CHECK(v[1] == Point(125, 150));
-    CHECK(v[2] == Point(135, 150));
+    CHECK(v.at(0) == Point(130, 90));
+    CHECK(v.at(1) == Point(125, 150));
+    CHECK(v.at(2) == Point(135, 150));
 }
 
 TEST_CASE("computeTailVertices LEFT", "[core][speechbubble]")
@@ -169,9 +169,9 @@ TEST_CASE("computeTailVertices LEFT", "[core][speechbubble]")
 
     auto const v = computeTailVertices(bubble, Point(120, 165), TailDirection::LEFT, 10);
 
-    CHECK(v[0] == Point(120, 165));
-    CHECK(v[1] == Point(200, 160));
-    CHECK(v[2] == Point(200, 170));
+    CHECK(v.at(0) == Point(120, 165));
+    CHECK(v.at(1) == Point(200, 160));
+    CHECK(v.at(2) == Point(200, 170));
 }
 
 TEST_CASE("computeTailVertices RIGHT", "[core][speechbubble]")
@@ -180,9 +180,9 @@ TEST_CASE("computeTailVertices RIGHT", "[core][speechbubble]")
 
     auto const v = computeTailVertices(bubble, Point(220, 165), TailDirection::RIGHT, 10);
 
-    CHECK(v[0] == Point(220, 165));
-    CHECK(v[1] == Point(160, 160));
-    CHECK(v[2] == Point(160, 170));
+    CHECK(v.at(0) == Point(220, 165));
+    CHECK(v.at(1) == Point(160, 160));
+    CHECK(v.at(2) == Point(160, 170));
 }
 
 TEST_CASE("computeTailVertices odd tailSize rounds down", "[core][speechbubble]")
@@ -191,8 +191,8 @@ TEST_CASE("computeTailVertices odd tailSize rounds down", "[core][speechbubble]"
 
     auto const v = computeTailVertices(bubble, Point(130, 150), TailDirection::DOWN, 11);
 
-    CHECK(v[1] == Point(125, 120));
-    CHECK(v[2] == Point(135, 120));
+    CHECK(v.at(1) == Point(125, 120));
+    CHECK(v.at(2) == Point(135, 120));
 }
 
 TEST_CASE("computeTailVertices AUTO falls back to DOWN", "[core][speechbubble]")
@@ -201,8 +201,8 @@ TEST_CASE("computeTailVertices AUTO falls back to DOWN", "[core][speechbubble]")
 
     auto const v = computeTailVertices(bubble, Point(130, 150), TailDirection::AUTO, 10);
 
-    CHECK(v[1] == Point(125, 120));
-    CHECK(v[2] == Point(135, 120));
+    CHECK(v.at(1) == Point(125, 120));
+    CHECK(v.at(2) == Point(135, 120));
 }
 
 TEST_CASE("computeTailVertices produces non-degenerate triangles", "[core][speechbubble]")
@@ -211,17 +211,17 @@ TEST_CASE("computeTailVertices produces non-degenerate triangles", "[core][speec
     Point const tip(130, 40);
 
     CHECK(
-        computeTailVertices(bubble, tip, TailDirection::DOWN, 10)[0].y !=
-        computeTailVertices(bubble, tip, TailDirection::DOWN, 10)[1].y);
+        computeTailVertices(bubble, tip, TailDirection::DOWN, 10).at(0).y !=
+        computeTailVertices(bubble, tip, TailDirection::DOWN, 10).at(1).y);
     CHECK(
-        computeTailVertices(bubble, tip, TailDirection::UP, 10)[0].y !=
-        computeTailVertices(bubble, tip, TailDirection::UP, 10)[1].y);
+        computeTailVertices(bubble, tip, TailDirection::UP, 10).at(0).y !=
+        computeTailVertices(bubble, tip, TailDirection::UP, 10).at(1).y);
     CHECK(
-        computeTailVertices(bubble, tip, TailDirection::LEFT, 10)[0].x !=
-        computeTailVertices(bubble, tip, TailDirection::LEFT, 10)[1].x);
+        computeTailVertices(bubble, tip, TailDirection::LEFT, 10).at(0).x !=
+        computeTailVertices(bubble, tip, TailDirection::LEFT, 10).at(1).x);
     CHECK(
-        computeTailVertices(bubble, tip, TailDirection::RIGHT, 10)[0].x !=
-        computeTailVertices(bubble, tip, TailDirection::RIGHT, 10)[1].x);
+        computeTailVertices(bubble, tip, TailDirection::RIGHT, 10).at(0).x !=
+        computeTailVertices(bubble, tip, TailDirection::RIGHT, 10).at(1).x);
 }
 
 TEST_CASE("inferTailDirection anchor below bubble", "[core][speechbubble]")

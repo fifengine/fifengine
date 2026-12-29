@@ -7,6 +7,7 @@
 // Standard C++ library includes
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <format>
 #include <limits>
 #include <vector>
@@ -56,10 +57,13 @@ namespace FIFE
 
         // Update live events.
         //
-        // It is very important to NOT use iterators (over a vector)
-        // here, as an event might add enough events to resize the vector.
-        // -> Ugly segfault
-        for (auto* event : m_events_list) {
+        // Iterate by index with a captured count so registerEvent() during
+        // a callback (which may reallocate the vector) does not invalidate
+        // iteration, and unregisterEvent() / destruction (which nulls slots)
+        // is safe. Events registered during this tick are updated next tick.
+        size_t const count = m_events_list.size();
+        for (size_t i = 0; i < count; ++i) {
+            TimeEvent* event = m_events_list.at(i);
             if (event != nullptr) {
                 event->managerUpdateEvent64(m_current_time);
             }
@@ -118,7 +122,7 @@ namespace FIFE
         return m_average_frame_time;
     }
 
-    void TimeManager::printStatistics() const
+    /* static */ void TimeManager::printStatistics()
     {
         // FL_LOG(_log(), std::format("Timers: {}", m_events_list.size()));
     }

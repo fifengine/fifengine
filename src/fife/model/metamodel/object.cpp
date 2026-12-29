@@ -478,8 +478,10 @@ namespace FIFE
             if (m_multiProperty->m_multiObjectCoordinates.empty()) {
                 auto subit = m_multiProperty->m_multiParts.begin();
                 for (; subit != m_multiProperty->m_multiParts.end(); ++subit) {
-                    std::multimap<int32_t, ModelCoordinate> const & subcoords = (*subit)->getMultiPartCoordinates();
-                    m_multiProperty->m_multiObjectCoordinates.insert(subcoords.begin(), subcoords.end());
+                    std::multimap<int32_t, ModelCoordinate> subcoords = (*subit)->getMultiPartCoordinates();
+                    for (auto const & entry : subcoords) {
+                        m_multiProperty->m_multiObjectCoordinates.insert(entry);
+                    }
                 }
                 auto it = m_multiProperty->m_multiObjectCoordinates.begin();
                 for (; it != m_multiProperty->m_multiObjectCoordinates.end(); ++it) {

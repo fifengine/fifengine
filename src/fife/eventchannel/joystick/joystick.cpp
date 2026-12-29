@@ -214,7 +214,7 @@ namespace FIFE
         return SDL_GetGamepadButton(m_controllerHandle, sdlButton);
     }
 
-    float Joystick::convertRange(int16_t value) const
+    /* static */ float Joystick::convertRange(int16_t value)
     {
         float const range = static_cast<float>(value) / 32768.0F;
         if (Mathf::FAbs(range) < 0.01F) {

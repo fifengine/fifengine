@@ -13,7 +13,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -86,14 +85,14 @@ namespace FIFE
     Joystick* JoystickManager::addJoystick(int32_t deviceIndex)
     {
         Joystick* joystick = nullptr;
-        if (std::ranges::any_of(m_activeJoysticks, [deviceIndex](Joystick const * j) {
+        if (std::any_of(m_activeJoysticks.begin(), m_activeJoysticks.end(), [deviceIndex](Joystick const * j) {
                 return j->getDeviceIndex() == deviceIndex;
             })) {
             return joystick;
         }
         std::string const guidStr = getGuidString(deviceIndex);
 
-        auto it = std::ranges::find_if(m_joysticks, [&guidStr](auto const & j) {
+        auto it = std::find_if(m_joysticks.begin(), m_joysticks.end(), [&guidStr](auto const & j) {
             return !j->isConnected() && j->getGuid() == guidStr;
         });
         if (it != m_joysticks.end()) {
@@ -128,7 +127,7 @@ namespace FIFE
 
     void JoystickManager::removeJoystick(Joystick* joystick)
     {
-        auto it = std::ranges::find(m_activeJoysticks, joystick);
+        auto it = std::find(m_activeJoysticks.begin(), m_activeJoysticks.end(), joystick);
         if (it != m_activeJoysticks.end()) {
             m_joystickIndices.erase((*it)->getInstanceId());
             removeControllerGuid(*it);
@@ -220,11 +219,31 @@ namespace FIFE
     {
         if (listener->isActive()) {
             listener->setActive(false);
-            auto it = std::ranges::find(m_joystickListeners, listener);
+            auto it = std::find(m_joystickListeners.begin(), m_joystickListeners.end(), listener);
             if (it != m_joystickListeners.end()) {
                 m_joystickListeners.erase(it);
             }
         }
+    }
+
+    std::size_t JoystickManager::getJoystickListenerCount() const
+    {
+        return m_joystickListeners.size();
+    }
+
+    std::vector<IJoystickListener*> JoystickManager::getJoystickListeners() const
+    {
+        return {m_joystickListeners.begin(), m_joystickListeners.end()};
+    }
+
+    void JoystickManager::removeAllJoystickListeners()
+    {
+        for (auto* listener : m_joystickListeners) {
+            if (listener != nullptr) {
+                listener->setActive(false);
+            }
+        }
+        m_joystickListeners.clear();
     }
 
     void JoystickManager::processJoystickEvent(SDL_Event event)

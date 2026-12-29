@@ -68,7 +68,7 @@ namespace FIFE
             void applyAttributes() const;
             bool create(SDL_Window* window);
             bool makeCurrent(SDL_Window* window);
-            void swap(SDL_Window* window) const;
+            static void swap(SDL_Window* window);
             void destroy();
 
             bool isLoaded() const

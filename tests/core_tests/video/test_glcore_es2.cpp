@@ -38,7 +38,7 @@ TEST_CASE("All four built-in programs link in an ES2 context", "[glcore][es2]")
         SKIP("OpenGL ES 2.0 not available in this environment");
     }
 
-    FIFE::ShaderLoader loader(FIFE::GLProfile::ES2);
+    FIFE::ShaderLoader const loader(FIFE::GLProfile::ES2);
     for (auto p :
          {FIFE::GLCoreProgram::Sprite,
           FIFE::GLCoreProgram::Primitive,

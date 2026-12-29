@@ -298,7 +298,7 @@ endif()
 #------------------------------------------------------------------------------
 
 # TODO enforced globally. change this to target_compile_options
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
@@ -1146,7 +1146,18 @@ find_package(PNG REQUIRED)
 find_package(OpenAL CONFIG REQUIRED)
 find_package(tinyxml2 CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
+
 find_package(utf8cpp CONFIG REQUIRED)
+
+# utf8cpp exports only <prefix>/include/utf8cpp (=> <utf8.h>).
+# We use <utf8cpp/utf8.h>, lets expose parent include/ .
+#------------------------------------------------------------------------------
+# Yes, looking at you upstream 💩!
+#------------------------------------------------------------------------------
+find_path(UTF8CPP_INCLUDE_DIR NAMES utf8cpp/utf8.h REQUIRED)
+set_property(TARGET utf8cpp::utf8cpp APPEND PROPERTY
+    INTERFACE_INCLUDE_DIRECTORIES "${UTF8CPP_INCLUDE_DIR}")
+
 if(ENABLE_TRACY)
   find_package(Tracy CONFIG REQUIRED)
   if(NOT TARGET Tracy::TracyClient AND NOT TARGET TracyClient)
@@ -1467,7 +1478,7 @@ endif()
 #   - https://cmake.org/cmake/help/latest/module/UseSWIG.html
 #
 # Relevant Swig docs:
-#   - https://www.swig.org/Doc4.4/Python.html
+#   - https://www.swig.org/Doc4.5/Python.html
 #
 #------------------------------------------------------------------------------
 
@@ -1489,20 +1500,23 @@ if(BUILD_PYTHON_BINDINGS)
   # -dirvtable               # Pseudo virtual table for director dispatch
   # -fastproxy               # Direct C API calls instead of Python proxy wrappers
   # -keyword                 # Enable keyword arguments
-  # -w511 -w473 -w404 -w314  # Warning suppression flags
   set(
     CMAKE_SWIG_FLAGS
     -fastdispatch
     -dirvtable
     -fastproxy
     -keyword
-    # Enable all SWIG warnings (ownership contract); specific known
-    # noise is suppressed with -wNNN below. Lint ownership separately.
+    # Enable all SWIG warnings (ownership contract). Lint ownership separately.
+    # NOTE: -Wall means "remove all warning suppression" in SWIG (and implies
+    # -Wextra), which also disables -wNNN and %warnfilter/#pragma nowarn.
+    # Keep -Wall accepted; do not add global -w suppressions here (they would be
+    # dead under -Wall). Handle remaining noise by fixing causes or, if ever
+    # needed, by revisiting the -Wall policy with approval.
     -Wall
-    -w511
-    -w473
-    -w404
-    -w314
+    # -w511  # dead under -Wall (SWIGWARN_LANG_OVERLOAD_KEYWORD)
+    # -w473  # dead under -Wall (SWIGWARN_TYPEMAP_DIRECTOROUT_PTR)
+    # -w404  # dead under -Wall (SWIGWARN_TYPE_REDEFINED / duplicate template instantiation)
+    # -w314  # dead under -Wall (SWIGWARN_PARSE_KEYWORD)
   )
 
   if(ENABLE_MOVIE)
@@ -1672,7 +1686,7 @@ if(BUILD_LIBRARY)
   add_library(fife::fife_lib ALIAS fife_lib)
 
   set_target_properties(fife_lib PROPERTIES
-    CXX_STANDARD              20
+    CXX_STANDARD              23
     CXX_STANDARD_REQUIRED     ON
     POSITION_INDEPENDENT_CODE ON
   )
@@ -1809,7 +1823,6 @@ if(BUILD_LIBRARY)
       tinyxml2::tinyxml2
       $<$<BOOL:${ENABLE_LOGGING}>:spdlog::spdlog>
       $<$<BOOL:${ENABLE_TRACY}>:${FIFE_TRACY_TARGET}>
-      utf8cpp::utf8cpp
       $<TARGET_NAME_IF_EXISTS:SDL3::SDL3main>
       $<TARGET_NAME_IF_EXISTS:SDL3::SDL3>
       $<IF:$<TARGET_EXISTS:SDL3_image::SDL3_image>,SDL3_image::SDL3_image,SDL3_image::SDL3_image-static>

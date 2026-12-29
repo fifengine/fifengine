@@ -8,6 +8,7 @@
 #include "platform.h"
 
 // Standard C++ library includes
+#include <cstddef>
 #include <deque>
 #include <list>
 #include <map>
@@ -88,6 +89,9 @@ namespace FIFE
             void addJoystickListener(IJoystickListener* listener) override;
             void addJoystickListenerFront(IJoystickListener* listener) override;
             void removeJoystickListener(IJoystickListener* listener) override;
+            std::size_t getJoystickListenerCount() const;
+            std::vector<IJoystickListener*> getJoystickListeners() const;
+            void removeAllJoystickListeners();
 
             /** Creates and process joystick events.
              */

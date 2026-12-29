@@ -7,6 +7,7 @@
 // Standard C++ library includes
 #include <cassert>
 #include <memory>
+#include <utility>
 
 // 3rd party library includes
 
@@ -33,9 +34,9 @@ namespace fcn
         adjustSize();
     }
 
-    AnimationIcon::AnimationIcon(FIFE::AnimationPtr const & animation) :
+    AnimationIcon::AnimationIcon(FIFE::AnimationPtr animation) :
         mTimemanager(FIFE::TimeManager::instance()),
-        mAnimation(animation),
+        mAnimation(std::move(animation)),
         mCurrentImage(nullptr),
         mAnimtime(0),
         mFrameIndex(-1),

@@ -35,8 +35,8 @@ namespace FIFE
     struct FIFE_API SoundBufferEntry
     {
             std::array<ALuint, BUFFER_NUM> buffers{};
-            uint32_t usedbufs;
-            uint64_t deccursor;
+            uint32_t usedbufs{0};
+            uint64_t deccursor{0};
     };
 
     /**  Class to handle the buffers of an audio file

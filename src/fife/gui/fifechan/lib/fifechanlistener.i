@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_GUI_FIFECHAN_LIB_FIFECHANLISTENER_I
+#define SWIG_FIFE_GUI_FIFECHAN_LIB_FIFECHANLISTENER_I
 %{
 #include <fifechan.hpp>
 #include <fifechan/events/actionevent.hpp>
@@ -67,3 +69,4 @@ namespace fcn {
 	};
 }
 
+#endif /* SWIG_FIFE_GUI_FIFECHAN_LIB_FIFECHANLISTENER_I */

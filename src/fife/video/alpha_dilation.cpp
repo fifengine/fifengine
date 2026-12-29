@@ -4,6 +4,7 @@
 #include "video/alpha_dilation.h"
 
 #include <cstddef>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -19,20 +20,21 @@ namespace FIFE
         std::vector<uint8_t> visited(pixelCount, 0);
         std::vector<std::pair<uint32_t, uint32_t>> queue;
         queue.reserve(pixelCount);
+        auto const pixels =
+            std::span<uint8_t>(rgba, static_cast<std::size_t>(height) * static_cast<std::size_t>(pitch));
 
-        auto pixelAt = [rgba, pitch](uint32_t x, uint32_t y) -> uint8_t* {
-            return rgba + static_cast<std::size_t>(y) * static_cast<std::size_t>(pitch) +
-                   static_cast<std::size_t>(x) * 4U;
+        auto pixelOffset = [pitch](uint32_t x, uint32_t y) -> std::size_t {
+            return (static_cast<std::size_t>(y) * static_cast<std::size_t>(pitch)) + (static_cast<std::size_t>(x) * 4U);
         };
         auto indexOf = [width](uint32_t x, uint32_t y) -> std::size_t {
-            return static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x);
+            return (static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) + static_cast<std::size_t>(x);
         };
 
         // Multi-source BFS: every pixel with alpha > 0 is a seed.
         for (uint32_t y = 0; y < height; ++y) {
             for (uint32_t x = 0; x < width; ++x) {
-                if (pixelAt(x, y)[3] != 0U) {
-                    visited[indexOf(x, y)] = 1;
+                if (pixels.subspan(pixelOffset(x, y) + 3U, 1).front() != 0U) {
+                    visited.at(indexOf(x, y)) = 1;
                     queue.emplace_back(x, y);
                 }
             }
@@ -40,26 +42,26 @@ namespace FIFE
 
         std::size_t head = 0;
         while (head < queue.size()) {
-            auto const [x, y] = queue[head];
+            auto const [x, y] = queue.at(head);
             ++head;
 
-            uint8_t const * const source = pixelAt(x, y);
-            auto expand                  = [&](uint32_t nx, uint32_t ny) {
+            std::size_t const sourceOffset = pixelOffset(x, y);
+            auto expand                    = [&](uint32_t nx, uint32_t ny) {
                 if (nx >= width || ny >= height) {
                     return;
                 }
                 std::size_t const index = indexOf(nx, ny);
-                if (visited[index] != 0U) {
+                if (visited.at(index) != 0U) {
                     return;
                 }
-                uint8_t* const target = pixelAt(nx, ny);
-                if (target[3] != 0U) {
+                std::size_t const targetOffset = pixelOffset(nx, ny);
+                if (pixels.subspan(targetOffset + 3U, 1).front() != 0U) {
                     return;
                 }
-                target[0]      = source[0];
-                target[1]      = source[1];
-                target[2]      = source[2];
-                visited[index] = 1;
+                pixels.subspan(targetOffset + 0U, 1).front() = pixels.subspan(sourceOffset + 0U, 1).front();
+                pixels.subspan(targetOffset + 1U, 1).front() = pixels.subspan(sourceOffset + 1U, 1).front();
+                pixels.subspan(targetOffset + 2U, 1).front() = pixels.subspan(sourceOffset + 2U, 1).front();
+                visited.at(index)                            = 1;
                 queue.emplace_back(nx, ny);
             };
 

@@ -146,8 +146,8 @@ namespace FIFE
              */
             struct FIFE_API FrameInfo
             {
-                    uint32_t index;
-                    uint32_t duration;
+                    uint32_t index{0};
+                    uint32_t duration{0};
                     ImagePtr image;
             };
 

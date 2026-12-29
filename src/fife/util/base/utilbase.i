@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#ifndef SWIG_FIFE_UTIL_BASE_UTILBASE_I
+#define SWIG_FIFE_UTIL_BASE_UTILBASE_I
 %module fife
 %{
 #include "util/base/fifeclass.h"
@@ -101,3 +103,4 @@ FifeClass.__ne__ = _fife___ne__
 FifeClass.__hash__ = _fife___hash__
 %}
 }
+#endif /* SWIG_FIFE_UTIL_BASE_UTILBASE_I */
