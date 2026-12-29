@@ -242,6 +242,25 @@ namespace FIFE::glcore_draw
         glClear(GL_STENCIL_BUFFER_BIT);
     }
 
+    void clearDepth()
+    {
+        glClear(GL_DEPTH_BUFFER_BIT);
+    }
+
+    void setDepthMask(bool enabled)
+    {
+        glDepthMask(enabled ? GL_TRUE : GL_FALSE);
+    }
+
+    void setColorMask(bool r, bool g, bool b, bool a)
+    {
+        glColorMask(
+            (r ? GL_TRUE : GL_FALSE),
+            (g ? GL_TRUE : GL_FALSE),
+            (b ? GL_TRUE : GL_FALSE),
+            (a ? GL_TRUE : GL_FALSE));
+    }
+
     uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture)
     {
         glGenTextures(1, &outTexture);

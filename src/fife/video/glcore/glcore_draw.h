@@ -62,6 +62,9 @@ namespace FIFE
         FIFE_API void setViewport(int32_t x, int32_t y, int32_t w, int32_t h);
         FIFE_API void enableBlend();
         FIFE_API void clearStencil();
+        FIFE_API void clearDepth();
+        FIFE_API void setDepthMask(bool enabled);
+        FIFE_API void setColorMask(bool r, bool g, bool b, bool a);
 
         FIFE_API uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture);
         FIFE_API void bindFramebuffer(uint32_t fbo, int32_t w, int32_t h);

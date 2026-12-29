@@ -33,6 +33,9 @@ namespace FIFE
             void bindTexture(uint32_t unit, uint32_t texture);
             void setBlend(uint32_t src, uint32_t dst);
             void setDepthTest(bool enabled, uint32_t func);
+            void setDepthMask(bool enabled);
+            void setColorMask(bool r, bool g, bool b, bool a);
+            void clearDepth();
             void setScissor(Rect const & area, bool enabled);
             void setStencil(bool enabled, uint8_t ref, uint32_t op, uint32_t func);
             void setScissorEnabled(bool enabled);

@@ -91,6 +91,25 @@ namespace FIFE
         }
     }
 
+    void GLCoreState::setDepthMask(bool enabled)
+    {
+        glDepthMask(enabled ? GL_TRUE : GL_FALSE);
+    }
+
+    void GLCoreState::setColorMask(bool r, bool g, bool b, bool a)
+    {
+        glColorMask(
+            (r ? GL_TRUE : GL_FALSE),
+            (g ? GL_TRUE : GL_FALSE),
+            (b ? GL_TRUE : GL_FALSE),
+            (a ? GL_TRUE : GL_FALSE));
+    }
+
+    void GLCoreState::clearDepth()
+    {
+        glClear(GL_DEPTH_BUFFER_BIT);
+    }
+
     void GLCoreState::setScissor(Rect const & area, bool enabled)
     {
         if (m_scissorEnabled != enabled) {

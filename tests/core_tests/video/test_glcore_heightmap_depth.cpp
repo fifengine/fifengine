@@ -3,6 +3,8 @@
 
 #include "video/depthmap.h"
 #include "video/dummy/dummyimage.h"
+#include "video/glcore/glcore_depth.h"
+#include "video/glcore/glcontext.h"
 #include "video/glcore/renderbackendgl.h"
 #include "video/image.h"
 #include <catch2/catch_approx.hpp>      // NOLINT(build/include_alpha)
@@ -66,4 +68,13 @@ TEST_CASE("glcore image vertex packing includes z", "[video][glcore][depthmap]")
     CHECK((verts[9] == Catch::Approx(40.0F)));
     CHECK((verts[10] == Catch::Approx(20.0F)));
     CHECK((verts[11] == Catch::Approx(7.5F)));
+}
+
+TEST_CASE("glcore pixel-depth capability requires frag-depth on ES2", "[video][glcore][depthmap]")
+{
+    CHECK(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::Core43, true));
+    CHECK_FALSE(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::ES2, false));
+    CHECK(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::ES2, true));
+    CHECK(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::Core33, true));
+    CHECK(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::ES31, true));
 }
