@@ -120,14 +120,16 @@ jobs:
         run: |
           export PATH="$(uv tool dir --bin):$PATH"
           echo "Cppcheck version: $(cppcheck --version)"
+          # -i skips generated GLAD sources (suppress would still analyze them).
+          # Avoid --check-level=exhaustive: it is pathologically slow on cppcheck 2.22.0 here.
           cppcheck \
             --enable=warning,style,performance,portability \
             --force \
             --std=c++23 \
-            --check-level=exhaustive \
             --quiet \
             --inline-suppr \
-            --suppress=*:src/fife/video/glcore/glad/* \
+            --suppress=normalCheckLevelMaxBranches \
+            -i src/fife/video/glcore/glad \
             --error-exitcode=1 \
             src tests/core_tests
 
