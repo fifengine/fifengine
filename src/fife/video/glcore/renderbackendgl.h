@@ -12,6 +12,7 @@
 #include "video/dummy/renderbackenddummy.h"
 #include "video/glcore/glcontext.h"
 #include "video/glcore/glcore_bridge.h"
+#include "video/glcore/glcore_depth.h"
 #include "video/glcore/glcorestate.h"
 #include "video/glcore/shaderloader.h"
 
@@ -242,6 +243,14 @@ namespace FIFE
                 return m_context.hasTextureMaxLevel();
             }
 
+            /** Whether the active profile and loaded extensions permit
+             * fragment-depth writes (ES2 requires EXT_frag_depth).
+             */
+            bool supportsPixelDepth() const
+            {
+                return glcorePixelDepthSupported(m_context.config().profile, m_fragDepthExt);
+            }
+
             void addParticleQuad(
                 uint32_t texture,
                 float x,
@@ -276,6 +285,7 @@ namespace FIFE
             RenderDataType m_renderDataType{RENDER_DATA_WITHOUT_Z};
             OverlayType m_overlayType{OVERLAY_TYPE_NONE};
             bool m_lightEnabled{false};
+            bool m_fragDepthExt{false};
             uint32_t m_stateDebugBlendSrc{0};
             uint32_t m_stateDebugBlendDst{0};
             bool m_stateDebugStencil{false};

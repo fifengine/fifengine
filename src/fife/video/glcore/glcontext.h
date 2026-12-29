@@ -102,6 +102,7 @@ namespace FIFE
             }
 
             bool hasInstancing() const;
+            bool hasFragDepthExt() const;
 
         private:
             GLContextConfig m_config;

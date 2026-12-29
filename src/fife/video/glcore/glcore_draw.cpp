@@ -302,7 +302,8 @@ namespace FIFE::glcore_draw
         uint32_t primitiveProgram,
         uint32_t spriteProgram,
         uint32_t overlayProgram,
-        float const * projection)
+        float const * projection,
+        DepthDrawParams const & depth)
     {
         if (primitiveFloats != 0) {
             ensurePrimitiveBuffers();
@@ -338,6 +339,14 @@ namespace FIFE::glcore_draw
             std::array<float, 4> const white{1.0F, 1.0F, 1.0F, 1.0F};
             glUniform4fv(glGetUniformLocation(spriteProgram, "uColor"), 1, white.data());
             glUniform1f(glGetUniformLocation(spriteProgram, "uAlphaTest"), 0.0F);
+            auto const setDepthUniforms = [&](uint32_t program) {
+                glUniform1f(glGetUniformLocation(program, "uDepthMode"), depth.enabled ? 1.0F : 0.0F);
+                glUniform2f(glGetUniformLocation(program, "uDepthWindow"), depth.window.at(0), depth.window.at(1));
+                glUniform1f(glGetUniformLocation(program, "uDepthAlphaCutoff"), depth.alphaCutoff);
+                glUniform1f(glGetUniformLocation(program, "uDepthPass"), depth.depthOnlyPass ? 1.0F : 0.0F);
+            };
+            setDepthUniforms(spriteProgram);
+            setDepthUniforms(overlayProgram);
 
 #ifdef HAVE_OPENGL_CORE
             glBindVertexArray(imageVao);

@@ -72,7 +72,8 @@ namespace FIFE
             glcore_draw::reset();
             m_particleBatches.clear();
             m_particleProgram.reset();
-            m_shaders = std::make_unique<ShaderLoader>(m_context.config().profile);
+            m_fragDepthExt = m_context.hasFragDepthExt();
+            m_shaders      = std::make_unique<ShaderLoader>(m_context.config().profile, m_fragDepthExt);
         } else {
             m_context.makeCurrent(window);
         }
@@ -334,6 +335,7 @@ namespace FIFE
         uint32_t const primitiveProgram = m_shaders->get(GLCoreProgram::Primitive).program();
         uint32_t const spriteProgram    = m_shaders->get(GLCoreProgram::Sprite).program();
         uint32_t const overlayProgram   = m_shaders->get(GLCoreProgram::Overlay).program();
+        glcore_draw::DepthDrawParams const depthParams{.enabled = false, .window = m_state.depthWindow()};
         glcore_draw::drawBatches(
             primitiveData.empty() ? nullptr : primitiveData.data(),
             primitiveData.size(),
@@ -341,7 +343,8 @@ namespace FIFE
             primitiveProgram,
             spriteProgram,
             overlayProgram,
-            m_state.projection());
+            m_state.projection(),
+            depthParams);
 
         m_primitiveVertices.clear();
         m_imageBatches.clear();

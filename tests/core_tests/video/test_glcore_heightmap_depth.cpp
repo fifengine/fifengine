@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // SPDX-FileCopyrightText: 2005 - 2026 Fifengine contributors
 
+#include <SDL3/SDL.h>
+
+#include <string>
+
 #include "glcore_test_env.h"
+#include "util/base/exception.h"
 #include "video/depthmap.h"
 #include "video/dummy/dummyimage.h"
 #include "video/glcore/glcontext.h"
 #include "video/glcore/glcore_bridge.h"
 #include "video/glcore/glcore_depth.h"
 #include "video/glcore/renderbackendgl.h"
+#include "video/glcore/shaderloader.h"
 #include "video/image.h"
+#include "video/window/window.h"
 #include <catch2/catch_approx.hpp>      // NOLINT(build/include_alpha)
 #include <catch2/catch_test_macros.hpp> // NOLINT(build/include_alpha)
 
@@ -182,4 +189,48 @@ TEST_CASE("glcore pixel-depth capability requires frag-depth on ES2", "[video][g
     CHECK(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::ES2, true));
     CHECK(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::Core33, true));
     CHECK(FIFE::glcorePixelDepthSupported(FIFE::GLProfile::ES31, true));
+}
+
+TEST_CASE("glcore frag depth preamble guards ES2 extension", "[video][glcore][depthmap]")
+{
+    auto const core = FIFE::preambleFor(FIFE::ShaderDialect::GLSL_330, false);
+    CHECK(core.find("#define FIFE_HAS_FRAG_DEPTH") != std::string::npos);
+    CHECK(core.find("#define GLCORE_FRAGDEPTH gl_FragDepth") != std::string::npos);
+
+    auto const es2NoExt = FIFE::preambleFor(FIFE::ShaderDialect::ESSL_100, false);
+    CHECK(es2NoExt.find("FIFE_HAS_FRAG_DEPTH") == std::string::npos);
+    CHECK(es2NoExt.find("gl_FragDepthEXT") == std::string::npos);
+
+    auto const es2Ext = FIFE::preambleFor(FIFE::ShaderDialect::ESSL_100, true);
+    CHECK(es2Ext.find("#extension GL_EXT_frag_depth : enable") != std::string::npos);
+    CHECK(es2Ext.find("#define GLCORE_FRAGDEPTH gl_FragDepthEXT") != std::string::npos);
+    CHECK(es2Ext.find("#extension GL_EXT_frag_depth") < es2Ext.find("precision mediump float"));
+}
+
+TEST_CASE("glcore sprite and overlay programs expose depth uniforms", "[video][glcore][depthmap]")
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        SKIP("SDL video unavailable");
+    }
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    FIFE::GLContext ctx(glcore_test::testContextConfig());
+    ctx.applyAttributes();
+    if (!ctx.create(window.getSDLWindow())) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+    FIFE::ShaderLoader const loader(ctx.config().profile, ctx.hasFragDepthExt());
+    for (auto program : {FIFE::GLCoreProgram::Sprite, FIFE::GLCoreProgram::Overlay}) {
+        CHECK(loader.get(program).isLinked());
+        CHECK(loader.uniform(program, "uDepthAtlas") >= 0);
+        CHECK(loader.uniform(program, "uHasDepthMap") >= 0);
+        CHECK(loader.uniform(program, "uDepthWindow") >= 0);
+        CHECK(loader.uniform(program, "uDepthMode") >= 0);
+        CHECK(loader.uniform(program, "uDepthAlphaCutoff") >= 0);
+        CHECK(loader.uniform(program, "uDepthPass") >= 0);
+    }
 }

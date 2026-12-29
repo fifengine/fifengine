@@ -47,6 +47,12 @@ namespace FIFE
                 return m_projection.data();
             }
 
+            /** View-space depth window (nearZ, farZ) of the active projection. */
+            std::array<float, 2> const & depthWindow() const
+            {
+                return m_depthWindow;
+            }
+
         private:
             uint32_t m_program{0};
             std::array<uint32_t, 4> m_textures{};
@@ -63,6 +69,7 @@ namespace FIFE
             uint32_t m_stencilFunc{0};
             std::array<uint32_t, 4> m_viewport{};
             std::array<float, 16> m_projection{};
+            std::array<float, 2> m_depthWindow{-100.0F, 100.0F};
     };
 } // namespace FIFE
 

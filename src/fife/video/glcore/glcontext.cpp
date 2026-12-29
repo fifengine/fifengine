@@ -6,6 +6,7 @@
 
 // Standard C++ library includes
 #include <algorithm>
+#include <string_view>
 
 // 3rd party library includes
 #include <SDL3/SDL.h>
@@ -64,6 +65,20 @@ namespace FIFE
 #else
         return capabilitiesFor(m_config.profile).instancing;
 #endif
+    }
+
+    bool GLContext::hasFragDepthExt() const
+    {
+        if (m_config.profile != GLProfile::ES2 || !m_procsLoaded) {
+            return false;
+        }
+        auto const * extensions = glGetString(GL_EXTENSIONS);
+        if (extensions == nullptr) {
+            return false;
+        }
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        auto const text = std::string_view(reinterpret_cast<char const *>(extensions));
+        return text.find("GL_EXT_frag_depth") != std::string_view::npos;
     }
 
     GLContextConfig makeCore33Config()
