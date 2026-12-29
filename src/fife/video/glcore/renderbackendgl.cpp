@@ -40,8 +40,8 @@ namespace FIFE
                 }
                 ~ScopedDepthPassState()
                 {
-                    m_state.setColorMask(true, true, true, true);
-                    m_state.setDepthMask(true);
+                    GLCoreState::setColorMask(true, true, true, true);
+                    GLCoreState::setDepthMask(true);
                     if (m_restoreDepthTest) {
                         m_state.setDepthTest(true, 0x0203U); // GL_LEQUAL
                     } else {
@@ -50,6 +50,8 @@ namespace FIFE
                 }
                 ScopedDepthPassState(ScopedDepthPassState const &)            = delete;
                 ScopedDepthPassState& operator=(ScopedDepthPassState const &) = delete;
+                ScopedDepthPassState(ScopedDepthPassState&&)                  = delete;
+                ScopedDepthPassState& operator=(ScopedDepthPassState&&)       = delete;
 
             private:
                 GLCoreState& m_state;
@@ -392,16 +394,16 @@ namespace FIFE
             // holes; unflagged quads contribute flat anchor depth from the same
             // mapping so they are not depth-rejected by a flagged sprite.
             m_state.setDepthTest(true, 0x0203U); // GL_LEQUAL
-            m_state.setColorMask(false, false, false, false);
-            m_state.setDepthMask(true);
+            GLCoreState::setColorMask(false, false, false, false);
+            GLCoreState::setDepthMask(true);
             depthParams.depthOnlyPass = true;
             glcore_draw::drawBatches(
                 nullptr, 0U, views, primitiveProgram, spriteProgram, overlayProgram, m_state.projection(), depthParams);
 
             // Pass B: colour back-to-front in coarse order, depth test LEQUAL
             // with depth writes off; blending owns soft-edge compositing.
-            m_state.setColorMask(true, true, true, true);
-            m_state.setDepthMask(false);
+            GLCoreState::setColorMask(true, true, true, true);
+            GLCoreState::setDepthMask(false);
             depthParams.depthOnlyPass = false;
         }
 

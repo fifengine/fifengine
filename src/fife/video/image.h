@@ -13,6 +13,7 @@
 #include <memory>
 #include <stack>
 #include <string>
+#include <utility>
 
 // 3rd party library includes
 #include <SDL3/SDL.h>
@@ -211,11 +212,11 @@ namespace FIFE
             }
 
             /** Optional depth/height map used for per-pixel depth sorting on glcore backends. */
-            void setDepthMap(ImagePtr depthMap, float offsetNear = 0.0F, float offsetFar = 0.0F)
+            void setDepthMap(ImagePtr map, float offsetNear = 0.0F, float offsetFar = 0.0F)
             {
-                m_depthMap = std::move(depthMap);
+                m_depthMap        = std::move(map);
                 m_depthOffsetNear = offsetNear;
-                m_depthOffsetFar = offsetFar;
+                m_depthOffsetFar  = offsetFar;
             }
             ImagePtr const & depthMap() const
             {

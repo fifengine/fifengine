@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <string>
 
 #include "glcore_test_env.h"
@@ -297,7 +298,7 @@ namespace
 
     std::array<uint8_t, 4U> pixelAt(std::array<uint8_t, 64U * 64U * 4U> const & pixels, int x, int y)
     {
-        size_t const i = (static_cast<size_t>(y) * 64U + static_cast<size_t>(x)) * 4U;
+        size_t const i = ((static_cast<size_t>(y) * 64U) + static_cast<size_t>(x)) * 4U;
         return {pixels.at(i), pixels.at(i + 1), pixels.at(i + 2), pixels.at(i + 3)};
     }
 } // namespace

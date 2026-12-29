@@ -79,7 +79,7 @@ namespace FIFE
         }
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
         auto const text = std::string_view(reinterpret_cast<char const *>(extensions));
-        return text.find("GL_EXT_frag_depth") != std::string_view::npos;
+        return text.contains("GL_EXT_frag_depth");
     }
 
     GLContextConfig makeCore33Config()
