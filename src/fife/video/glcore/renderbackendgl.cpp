@@ -55,6 +55,7 @@ namespace FIFE
             // to the old context and must be recreated from scratch.
             m_fbo        = 0;
             m_fboTexture = 0;
+            m_fboDepth   = 0;
             m_shaders.reset();
             m_particleProgram.reset();
             glcore_draw::reset();
@@ -335,7 +336,32 @@ namespace FIFE
         uint32_t const primitiveProgram = m_shaders->get(GLCoreProgram::Primitive).program();
         uint32_t const spriteProgram    = m_shaders->get(GLCoreProgram::Sprite).program();
         uint32_t const overlayProgram   = m_shaders->get(GLCoreProgram::Overlay).program();
-        glcore_draw::DepthDrawParams const depthParams{.enabled = false, .window = m_state.depthWindow()};
+        bool const depthActive =
+            supportsPixelDepth() && std::ranges::any_of(views, [](glcore_draw::ImageBatchView const & batch) {
+                return batch.depthTexture != 0;
+            });
+        glcore_draw::DepthDrawParams depthParams{
+            .enabled = depthActive, .window = m_state.depthWindow(), .alphaCutoff = 0.9F, .depthOnlyPass = false};
+
+        if (depthActive) {
+            // Pass A: depth-only (color writes off, depth writes on). Flagged
+            // quads use a hard alpha cutoff so soft fringes do not punch depth
+            // holes; unflagged quads contribute flat anchor depth from the same
+            // mapping so they are not depth-rejected by a flagged sprite.
+            m_state.setDepthTest(true, 0x0203U); // GL_LEQUAL
+            m_state.setColorMask(false, false, false, false);
+            m_state.setDepthMask(true);
+            depthParams.depthOnlyPass = true;
+            glcore_draw::drawBatches(
+                nullptr, 0U, views, primitiveProgram, spriteProgram, overlayProgram, m_state.projection(), depthParams);
+
+            // Pass B: colour back-to-front in coarse order, depth test LEQUAL
+            // with depth writes off; blending owns soft-edge compositing.
+            m_state.setColorMask(true, true, true, true);
+            m_state.setDepthMask(false);
+            depthParams.depthOnlyPass = false;
+        }
+
         glcore_draw::drawBatches(
             primitiveData.empty() ? nullptr : primitiveData.data(),
             primitiveData.size(),
@@ -345,6 +371,11 @@ namespace FIFE
             overlayProgram,
             m_state.projection(),
             depthParams);
+
+        if (depthActive) {
+            m_state.setDepthMask(true);
+            m_state.setDepthTest(m_renderDataType != RENDER_DATA_WITHOUT_Z, 0x0203U);
+        }
 
         m_primitiveVertices.clear();
         m_imageBatches.clear();
@@ -390,12 +421,16 @@ namespace FIFE
         float const g                           = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
         float const b                           = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
         float const a                           = static_cast<float>(alpha) / 255.0F;
+        // FIFE's ascending sort anchor is nearer to the viewer; negating it
+        // puts the per-vertex depth on the same axis as computeDepthFromAnchor
+        // (larger d = farther from viewer = larger GL window depth).
+        float const anchorDepth = -z;
         std::vector<float> out;
         out.reserve(56);
         auto const push = [&](float x, float y, float u, float v, float du, float dv) {
             out.push_back(x);
             out.push_back(y);
-            out.push_back(z);
+            out.push_back(anchorDepth);
             out.push_back(u);
             out.push_back(v);
             out.push_back(r);
@@ -1014,12 +1049,17 @@ namespace FIFE
         int32_t const h = static_cast<int32_t>(img->getHeight());
         if (m_fbo == 0 || discard || m_renderTarget.get() != img.get()) {
             if (m_fbo != 0) {
-                glcore_draw::deleteFramebuffer(m_fbo, m_fboTexture);
+                glcore_draw::deleteFramebuffer(m_fbo, m_fboTexture, m_fboDepth);
             }
-            m_fbo          = glcore_draw::createFramebuffer(w, h, m_fboTexture);
+            m_fbo          = glcore_draw::createFramebuffer(w, h, m_fboTexture, m_fboDepth);
             m_renderTarget = img;
+            glcore_draw::bindFramebuffer(m_fbo, w, h);
+            glcore_draw::clearDepth();
+        } else {
+            glcore_draw::bindFramebuffer(m_fbo, w, h);
         }
-        glcore_draw::bindFramebuffer(m_fbo, w, h);
+        m_state.setScissor(FIFE::Rect(0, 0, w, h), true);
+        glcore_draw::setScissor(0, 0, w, h);
         m_state.setProjection(0.0F, static_cast<float>(w), static_cast<float>(h), 0.0F, -100.0F, 100.0F);
     }
 
@@ -1053,6 +1093,8 @@ namespace FIFE
             uint32_t dh = 0;
             glcoreGetDrawableSize(m_window, dw, dh);
             m_state.setViewport(0, 0, dw, dh);
+            m_state.setScissor(FIFE::Rect(0, 0, static_cast<int32_t>(dw), static_cast<int32_t>(dh)), true);
+            glcore_draw::setScissor(0, 0, static_cast<int32_t>(dw), static_cast<int32_t>(dh));
             m_state.setProjection(0.0F, static_cast<float>(dw), static_cast<float>(dh), 0.0F, -100.0F, 100.0F);
         }
         m_renderTarget.reset();

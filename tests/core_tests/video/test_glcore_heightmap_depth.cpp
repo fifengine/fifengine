@@ -3,6 +3,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <array>
 #include <string>
 
 #include "glcore_test_env.h"
@@ -12,6 +14,8 @@
 #include "video/glcore/glcontext.h"
 #include "video/glcore/glcore_bridge.h"
 #include "video/glcore/glcore_depth.h"
+#include "video/glcore/glcore_draw.h"
+#include "video/glcore/glcoreimage.h"
 #include "video/glcore/renderbackendgl.h"
 #include "video/glcore/shaderloader.h"
 #include "video/image.h"
@@ -71,12 +75,12 @@ TEST_CASE("glcore image vertex packing includes z", "[video][glcore][depthmap]")
     REQUIRE((verts.size() == 56U));
     CHECK((verts[0] == Catch::Approx(10.0F)));
     CHECK((verts[1] == Catch::Approx(20.0F)));
-    CHECK((verts[2] == Catch::Approx(7.5F)));
+    CHECK((verts[2] == Catch::Approx(-7.5F)));
     CHECK((verts[3] == Catch::Approx(0.1F)));
     CHECK((verts[4] == Catch::Approx(0.2F)));
     CHECK((verts[14] == Catch::Approx(40.0F)));
     CHECK((verts[15] == Catch::Approx(20.0F)));
-    CHECK((verts[16] == Catch::Approx(7.5F)));
+    CHECK((verts[16] == Catch::Approx(-7.5F)));
 }
 
 TEST_CASE("depth batch key separates depth-mapped quads", "[video][glcore][depthmap]")
@@ -233,4 +237,166 @@ TEST_CASE("glcore sprite and overlay programs expose depth uniforms", "[video][g
         CHECK(loader.uniform(program, "uDepthAlphaCutoff") >= 0);
         CHECK(loader.uniform(program, "uDepthPass") >= 0);
     }
+}
+
+namespace
+{
+    class DepthProbeBackend final : public FIFE::RenderBackendGL
+    {
+        public:
+            DepthProbeBackend() :
+                FIFE::RenderBackendGL({.r = 0, .g = 0, .b = 0, .a = 255}, glcore_test::testContextConfig(), "DEPTH")
+            {
+            }
+            using FIFE::RenderBackendGL::setClipArea;
+    };
+
+    std::array<uint8_t, 8U * 8U * 4U> makeDepthRamp()
+    {
+        std::array<uint8_t, 8U * 8U * 4U> data{};
+        for (uint32_t y = 0U; y < 8U; ++y) {
+            for (uint32_t x = 0U; x < 8U; ++x) {
+                size_t const i = ((y * 8U) + x) * 4U;
+                data.at(i)     = x < 4U ? 0U : 255U;
+                data.at(i + 3) = 255U;
+            }
+        }
+        return data;
+    }
+
+    std::array<uint8_t, 64U * 64U * 4U> readTarget(FIFE::ImagePtr const & target)
+    {
+        std::array<uint8_t, 64U * 64U * 4U> pixels{};
+        SDL_Surface const * surface = target->getSurface();
+        auto const * src            = static_cast<uint8_t const *>(surface->pixels);
+        for (size_t row = 0U; row < 64U; ++row) {
+            std::copy_n(src + (row * static_cast<size_t>(surface->pitch)), 64U * 4U, pixels.data() + (row * 64U * 4U));
+        }
+        return pixels;
+    }
+
+    std::array<uint8_t, 4U> pixelAt(std::array<uint8_t, 64U * 64U * 4U> const & pixels, int x, int y)
+    {
+        size_t const i = (static_cast<size_t>(y) * 64U + static_cast<size_t>(x)) * 4U;
+        return {pixels.at(i), pixels.at(i + 1), pixels.at(i + 2), pixels.at(i + 3)};
+    }
+} // namespace
+
+TEST_CASE("glcore two-pass depth rendering interleaves flagged and unflagged sprites", "[video][glcore][depthmap]")
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        SKIP("SDL video unavailable");
+    }
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    DepthProbeBackend backend;
+    backend.init("");
+    backend.setWindowObject(&window);
+    try {
+        backend.createMainScreen("depth-pass", "");
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+    if (!backend.supportsPixelDepth()) {
+        SKIP("fragment depth unsupported in this context");
+    }
+
+    std::array<uint8_t, 64U * 64U * 4U> targetPixels{};
+    FIFE::ImagePtr target = std::make_shared<FIFE::GLCoreImage>(targetPixels.data(), 64, 64);
+    backend.attachRenderTarget(target, true);
+    backend.setClipArea(FIFE::Rect(0, 0, 64, 64), true);
+
+    std::array<uint8_t, 8U * 8U * 4U> red{};
+    std::array<uint8_t, 8U * 8U * 4U> blue{};
+    for (size_t i = 0U; i < red.size(); i += 4U) {
+        red.at(i)      = 255U;
+        red.at(i + 3)  = 255U;
+        blue.at(i + 2) = 255U;
+        blue.at(i + 3) = 255U;
+    }
+    auto const ramp = makeDepthRamp();
+    auto colorA     = std::make_shared<FIFE::GLCoreImage>(red.data(), 8, 8);
+    auto depthA     = std::make_shared<FIFE::GLCoreImage>(ramp.data(), 8, 8);
+    colorA->setDepthMap(depthA, -10.0F, 10.0F);
+    auto colorB = std::make_shared<FIFE::GLCoreImage>(blue.data(), 8, 8);
+
+    FIFE::Rect const overlap(8, 8, 32, 32);
+    colorB->renderZ(overlap, 0.0F);
+    colorA->renderZ(overlap, 0.0F);
+    backend.renderVertexArrays();
+    backend.detachRenderTarget();
+
+    auto const pixels = readTarget(target);
+    auto const left   = pixelAt(pixels, 12, 24);
+    auto const right  = pixelAt(pixels, 36, 24);
+    CHECK((left.at(0) > 200U));
+    CHECK((left.at(2) < 50U));
+    CHECK((right.at(2) > 200U));
+    CHECK((right.at(0) < 50U));
+}
+
+TEST_CASE("glcore depth pass does not punch holes for semi-transparent fringe", "[video][glcore][depthmap]")
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        SKIP("SDL video unavailable");
+    }
+    FIFE::Window window;
+    try {
+        window.create({.width = 64, .height = 64, .opengl = true, .windowMode = FIFE::WindowMode::Windowed});
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL not available in this environment");
+    }
+    DepthProbeBackend backend;
+    backend.init("");
+    backend.setWindowObject(&window);
+    try {
+        backend.createMainScreen("depth-fringe", "");
+    } catch (FIFE::SDLException const &) {
+        glcore_test::skipOrFail("OpenGL context not available in this environment");
+    }
+    if (!backend.supportsPixelDepth()) {
+        SKIP("fragment depth unsupported in this context");
+    }
+
+    std::array<uint8_t, 64U * 64U * 4U> targetPixels{};
+    FIFE::ImagePtr target = std::make_shared<FIFE::GLCoreImage>(targetPixels.data(), 64, 64);
+    backend.attachRenderTarget(target, true);
+    backend.setClipArea(FIFE::Rect(0, 0, 64, 64), true);
+
+    std::array<uint8_t, 8U * 8U * 4U> fringe{};
+    std::array<uint8_t, 8U * 8U * 4U> blue{};
+    for (uint32_t y = 0U; y < 8U; ++y) {
+        for (uint32_t x = 0U; x < 8U; ++x) {
+            size_t const i   = ((y * 8U) + x) * 4U;
+            fringe.at(i)     = 255U;
+            fringe.at(i + 3) = x < 4U ? 76U : 255U;
+            blue.at(i + 2)   = 255U;
+            blue.at(i + 3)   = 255U;
+        }
+    }
+    auto const ramp = makeDepthRamp();
+    auto colorA     = std::make_shared<FIFE::GLCoreImage>(fringe.data(), 8, 8);
+    auto depthA     = std::make_shared<FIFE::GLCoreImage>(ramp.data(), 8, 8);
+    colorA->setDepthMap(depthA, -10.0F, 10.0F);
+    auto colorB = std::make_shared<FIFE::GLCoreImage>(blue.data(), 8, 8);
+
+    FIFE::Rect const overlap(8, 8, 32, 32);
+    colorB->renderZ(overlap, 0.0F);
+    colorA->renderZ(overlap, 0.0F);
+    backend.renderVertexArrays();
+    backend.detachRenderTarget();
+
+    auto const pixels      = readTarget(target);
+    auto const fringePixel = pixelAt(pixels, 12, 24);
+    // Semi-transparent fringe is discarded in Pass A; blue behind stays visible
+    // and red blends over it in Pass B.
+    CHECK((fringePixel.at(0) > 20U));
+    CHECK((fringePixel.at(2) > 100U));
+    auto const opaquePixel = pixelAt(pixels, 36, 24);
+    CHECK((opaquePixel.at(2) > 200U));
+    CHECK((opaquePixel.at(0) < 50U));
 }

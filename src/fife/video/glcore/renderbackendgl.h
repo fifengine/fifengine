@@ -291,6 +291,7 @@ namespace FIFE
             bool m_stateDebugStencil{false};
             uint32_t m_fbo{0};
             uint32_t m_fboTexture{0};
+            uint32_t m_fboDepth{0};
             ImagePtr m_renderTarget;
 
             struct PrimitiveVertex

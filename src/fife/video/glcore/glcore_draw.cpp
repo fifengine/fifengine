@@ -258,8 +258,9 @@ namespace FIFE::glcore_draw
             (r ? GL_TRUE : GL_FALSE), (g ? GL_TRUE : GL_FALSE), (b ? GL_TRUE : GL_FALSE), (a ? GL_TRUE : GL_FALSE));
     }
 
-    uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture)
+    uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture, uint32_t& outDepth)
     {
+        outDepth = 0;
         glGenTextures(1, &outTexture);
         glBindTexture(GL_TEXTURE_2D, outTexture);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -270,6 +271,10 @@ namespace FIFE::glcore_draw
         glGenFramebuffers(1, &fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, outTexture, 0);
+        glGenRenderbuffers(1, &outDepth);
+        glBindRenderbuffer(GL_RENDERBUFFER, outDepth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, outDepth);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return fbo;
     }
@@ -280,13 +285,16 @@ namespace FIFE::glcore_draw
         glViewport(0, 0, w, h);
     }
 
-    void deleteFramebuffer(uint32_t fbo, uint32_t texture)
+    void deleteFramebuffer(uint32_t fbo, uint32_t texture, uint32_t depth)
     {
         if (fbo != 0) {
             glDeleteFramebuffers(1, &fbo);
         }
         if (texture != 0) {
             glDeleteTextures(1, &texture);
+        }
+        if (depth != 0) {
+            glDeleteRenderbuffers(1, &depth);
         }
     }
 
@@ -333,20 +341,7 @@ namespace FIFE::glcore_draw
 
         if (!images.empty()) {
             ensureImageBuffers();
-            glUseProgram(spriteProgram);
-            glUniformMatrix4fv(glGetUniformLocation(spriteProgram, "uProjection"), 1, GL_FALSE, projection);
-            glUniform1i(glGetUniformLocation(spriteProgram, "uTexture0"), 0);
             std::array<float, 4> const white{1.0F, 1.0F, 1.0F, 1.0F};
-            glUniform4fv(glGetUniformLocation(spriteProgram, "uColor"), 1, white.data());
-            glUniform1f(glGetUniformLocation(spriteProgram, "uAlphaTest"), 0.0F);
-            auto const setDepthUniforms = [&](uint32_t program) {
-                glUniform1f(glGetUniformLocation(program, "uDepthMode"), depth.enabled ? 1.0F : 0.0F);
-                glUniform2f(glGetUniformLocation(program, "uDepthWindow"), depth.window.at(0), depth.window.at(1));
-                glUniform1f(glGetUniformLocation(program, "uDepthAlphaCutoff"), depth.alphaCutoff);
-                glUniform1f(glGetUniformLocation(program, "uDepthPass"), depth.depthOnlyPass ? 1.0F : 0.0F);
-            };
-            setDepthUniforms(spriteProgram);
-            setDepthUniforms(overlayProgram);
 
 #ifdef HAVE_OPENGL_CORE
             glBindVertexArray(imageVao);
@@ -355,14 +350,17 @@ namespace FIFE::glcore_draw
                 if (batch.floats == 0) {
                     continue;
                 }
-                bool const useOverlay = batch.secondTexture != 0;
-                glUseProgram(useOverlay ? overlayProgram : spriteProgram);
-                glUniformMatrix4fv(
-                    glGetUniformLocation(useOverlay ? overlayProgram : spriteProgram, "uProjection"),
-                    1,
-                    GL_FALSE,
-                    projection);
-                glUniform1i(glGetUniformLocation(useOverlay ? overlayProgram : spriteProgram, "uTexture0"), 0);
+                bool const useOverlay  = batch.secondTexture != 0;
+                uint32_t const program = useOverlay ? overlayProgram : spriteProgram;
+                glUseProgram(program);
+                glUniformMatrix4fv(glGetUniformLocation(program, "uProjection"), 1, GL_FALSE, projection);
+                glUniform1i(glGetUniformLocation(program, "uTexture0"), 0);
+                glUniform4fv(glGetUniformLocation(program, "uColor"), 1, white.data());
+                glUniform1f(glGetUniformLocation(program, "uAlphaTest"), depth.depthOnlyPass ? 0.01F : 0.0F);
+                glUniform1f(glGetUniformLocation(program, "uDepthMode"), depth.enabled ? 1.0F : 0.0F);
+                glUniform2f(glGetUniformLocation(program, "uDepthWindow"), depth.window.at(0), depth.window.at(1));
+                glUniform1f(glGetUniformLocation(program, "uDepthAlphaCutoff"), depth.alphaCutoff);
+                glUniform1f(glGetUniformLocation(program, "uDepthPass"), depth.depthOnlyPass ? 1.0F : 0.0F);
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D, batch.texture);
                 if (useOverlay) {
@@ -379,7 +377,6 @@ namespace FIFE::glcore_draw
                 bool const hasDepth = batch.depthTexture != 0;
                 glActiveTexture(GL_TEXTURE2);
                 glBindTexture(GL_TEXTURE_2D, hasDepth ? batch.depthTexture : 0);
-                uint32_t const program = useOverlay ? overlayProgram : spriteProgram;
                 glUniform1i(glGetUniformLocation(program, "uDepthAtlas"), 2);
                 glUniform1i(glGetUniformLocation(program, "uHasDepthMap"), hasDepth ? 1 : 0);
                 glActiveTexture(GL_TEXTURE0);

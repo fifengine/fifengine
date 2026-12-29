@@ -68,9 +68,9 @@ namespace FIFE
         FIFE_API void setDepthMask(bool enabled);
         FIFE_API void setColorMask(bool r, bool g, bool b, bool a);
 
-        FIFE_API uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture);
+        FIFE_API uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture, uint32_t& outDepth);
         FIFE_API void bindFramebuffer(uint32_t fbo, int32_t w, int32_t h);
-        FIFE_API void deleteFramebuffer(uint32_t fbo, uint32_t texture);
+        FIFE_API void deleteFramebuffer(uint32_t fbo, uint32_t texture, uint32_t depth);
         FIFE_API void readRGBA(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* out);
 
         /** Controls for the opt-in per-pixel depth path. Disabled by default,

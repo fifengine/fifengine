@@ -38,9 +38,9 @@ void main() {
 }
 )";
 
-        // Orthographic projection maps view-space z linearly to window depth.
-        // Larger anchorDepth is nearer (matches ascending coarse sort order),
-        // so window depth decreases with d.
+        // aPosition.z carries the negated sort anchor so view-space depth d
+        // increases away from the viewer, matching computeDepthFromAnchor() and
+        // GL window depth. Higher sort anchors therefore stay nearer.
         constexpr char const * depthFSCommon = R"(
 GLCORE_VARYING_IN float vAnchorDepth;
 GLCORE_VARYING_IN vec2 vDepthTexCoord;
@@ -59,13 +59,13 @@ float fifeResolveDepth(float anchorDepth, vec3 depthInfo, vec2 depthUv) {
         d += mix(depthInfo.x, depthInfo.y, clamp(t, 0.0, 1.0));
     }
     float span = uDepthWindow.y - uDepthWindow.x;
-    return span != 0.0 ? clamp((uDepthWindow.y - d) / span, 0.0, 1.0) : 0.5;
+    return span != 0.0 ? clamp((d - uDepthWindow.x) / span, 0.0, 1.0) : 0.5;
 }
 #endif
 )";
 
         constexpr char const * depthFSWrite = R"(
-    if (uDepthPass > 0.5 && FIFE_DEPTH_COLOR.a < uDepthAlphaCutoff) discard;
+    if (uDepthPass > 0.5 && vDepthInfo.z > 0.5 && FIFE_DEPTH_COLOR.a < uDepthAlphaCutoff) discard;
 #ifdef FIFE_HAS_FRAG_DEPTH
     if (uDepthMode > 0.5) {
         GLCORE_FRAGDEPTH = fifeResolveDepth(vAnchorDepth, vDepthInfo, vDepthTexCoord);

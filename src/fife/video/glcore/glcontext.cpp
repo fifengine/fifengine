@@ -14,6 +14,7 @@
 // FIFE includes
 #include "video/glcore/glad/glcore_glad.h"
 #include "video/glcore/glad/glcore_loader.h"
+#include "video/glcore/glcore_draw.h"
 
 namespace FIFE
 {
@@ -176,7 +177,14 @@ namespace FIFE
         if (m_context == nullptr || window == nullptr) {
             return false;
         }
-        return SDL_GL_MakeCurrent(window, m_context);
+        if (!SDL_GL_MakeCurrent(window, m_context)) {
+            return false;
+        }
+        // Cached VAO/VBO/IBO names belong to the previous context; forget them
+        // whenever a context is made current so another GLContext cannot reuse
+        // stale names.
+        glcore_draw::reset();
+        return true;
     }
 
     /* static */ void GLContext::swap(SDL_Window* window)
