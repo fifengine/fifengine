@@ -273,7 +273,11 @@ namespace FIFE::glcore_draw
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, outTexture, 0);
         glGenRenderbuffers(1, &outDepth);
         glBindRenderbuffer(GL_RENDERBUFFER, outDepth);
+#ifdef GL_DEPTH_COMPONENT24
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
+#else
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h);
+#endif
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, outDepth);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return fbo;
