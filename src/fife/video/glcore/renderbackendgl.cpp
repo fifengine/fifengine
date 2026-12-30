@@ -12,12 +12,15 @@
 #include <memory>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "util/base/exception.h"
+#include "util/log/logger.h"
+#include "video/depthmap.h"
 #include "video/glcore/glcore_bridge.h"
 #include "video/glcore/glcore_draw.h"
 #include "video/glcore/glcoreimage.h"
@@ -25,6 +28,38 @@
 
 namespace FIFE
 {
+    namespace
+    {
+        // Guarantees colour/depth masks and depth-test state are restored even
+        // if a draw step exits early, so Pass A state never leaks to later passes.
+        class ScopedDepthPassState
+        {
+            public:
+                ScopedDepthPassState(GLCoreState& state, bool restoreDepthTest) :
+                    m_state(state), m_restoreDepthTest(restoreDepthTest)
+                {
+                }
+                ~ScopedDepthPassState()
+                {
+                    GLCoreState::setColorMask(true, true, true, true);
+                    GLCoreState::setDepthMask(true);
+                    if (m_restoreDepthTest) {
+                        m_state.setDepthTest(true, 0x0203U); // GL_LEQUAL
+                    } else {
+                        m_state.setDepthTest(false, 0x0203U);
+                    }
+                }
+                ScopedDepthPassState(ScopedDepthPassState const &)            = delete;
+                ScopedDepthPassState& operator=(ScopedDepthPassState const &) = delete;
+                ScopedDepthPassState(ScopedDepthPassState&&)                  = delete;
+                ScopedDepthPassState& operator=(ScopedDepthPassState&&)       = delete;
+
+            private:
+                GLCoreState& m_state;
+                bool m_restoreDepthTest;
+        };
+    } // namespace
+
     RenderBackendGL::RenderBackendGL(SDL_Color const & colorkey, GLContextConfig config, std::string name) :
         RenderBackendDummy(colorkey), m_name(std::move(name)), m_context(config)
     {
@@ -55,6 +90,7 @@ namespace FIFE
             // to the old context and must be recreated from scratch.
             m_fbo        = 0;
             m_fboTexture = 0;
+            m_fboDepth   = 0;
             m_shaders.reset();
             m_particleProgram.reset();
             glcore_draw::reset();
@@ -72,7 +108,13 @@ namespace FIFE
             glcore_draw::reset();
             m_particleBatches.clear();
             m_particleProgram.reset();
-            m_shaders = std::make_unique<ShaderLoader>(m_context.config().profile);
+            m_fragDepthExt = m_context.hasFragDepthExt();
+            m_shaders      = std::make_unique<ShaderLoader>(m_context.config().profile, m_fragDepthExt);
+            if (!m_pixelDepthWarned && !supportsPixelDepth()) {
+                static Logger log(LM_VIDEO);
+                FL_WARN(log, "Per-pixel depth map sorting disabled: fragment depth unsupported by this GL profile");
+                m_pixelDepthWarned = true;
+            }
         } else {
             m_context.makeCurrent(window);
         }
@@ -175,6 +217,39 @@ namespace FIFE
         }
     }
 
+    void glcoreAddImageToArray(
+        uint32_t id, Rect const & rect, float const * st, uint8_t alpha, uint8_t const * rgba, float z)
+    {
+        glcoreAddImageToArrayDepth(id, rect, st, alpha, rgba, z, {});
+    }
+
+    void glcoreAddImageToArrayDepth(
+        uint32_t id,
+        Rect const & rect,
+        float const * st,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
+        if (!RenderBackend::exists()) {
+            return;
+        }
+        auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
+        GLCoreDepthParams const allowed =
+            backend != nullptr ? glcoreDepthParamsAllowed(backend->supportsPixelDepth(), depth) : GLCoreDepthParams{};
+        if (!allowed.active() && z == 0.0F) {
+            // Preserve the virtual 2D submission seam for existing backends.
+            RenderBackend::instance()->addImageToArray(id, rect, st, alpha, rgba);
+            return;
+        }
+        if (backend != nullptr) {
+            backend->addImageToArray(id, rect, st, alpha, rgba, z, allowed);
+            return;
+        }
+        RenderBackend::instance()->addImageToArray(id, rect, st, alpha, rgba);
+    }
+
     void glcoreAddImageToArrayOverlay(
         Rect const & rect,
         uint32_t id1,
@@ -184,9 +259,35 @@ namespace FIFE
         uint8_t alpha,
         uint8_t const * rgba)
     {
-        if (RenderBackend::exists()) {
-            RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
+        glcoreAddImageToArrayOverlayDepth(rect, id1, st1, id2, st2, alpha, rgba, 0.0F, {});
+    }
+
+    void glcoreAddImageToArrayOverlayDepth(
+        Rect const & rect,
+        uint32_t id1,
+        float const * st1,
+        uint32_t id2,
+        float const * st2,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
+        if (!RenderBackend::exists()) {
+            return;
         }
+        auto* backend = dynamic_cast<RenderBackendGL*>(RenderBackend::instance());
+        GLCoreDepthParams const allowed =
+            backend != nullptr ? glcoreDepthParamsAllowed(backend->supportsPixelDepth(), depth) : GLCoreDepthParams{};
+        if (!allowed.active() && z == 0.0F) {
+            RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
+            return;
+        }
+        if (backend != nullptr) {
+            backend->addImageToArrayOverlay(rect, id1, st1, id2, st2, alpha, rgba, z, allowed);
+            return;
+        }
+        RenderBackend::instance()->addImageToArray(rect, id1, st1, id2, st2, alpha, rgba);
     }
 
     TextureParams glcoreTextureParams(uint32_t width, uint32_t height, uint32_t levelCap)
@@ -267,9 +368,10 @@ namespace FIFE
         for (ImageBatch const & batch : m_imageBatches) {
             if (!batch.vertices.empty()) {
                 views.push_back(
-                    {.texture       = batch.texture,
-                     .secondTexture = batch.secondTexture,
-                     .overlayMode   = batch.overlayMode,
+                    {.texture       = batch.key.texture,
+                     .secondTexture = batch.key.secondTexture,
+                     .overlayMode   = batch.key.overlayMode,
+                     .depthTexture  = batch.key.depthTexture,
                      .data          = batch.vertices.data(),
                      .floats        = batch.vertices.size()});
             }
@@ -278,6 +380,48 @@ namespace FIFE
         uint32_t const primitiveProgram = m_shaders->get(GLCoreProgram::Primitive).program();
         uint32_t const spriteProgram    = m_shaders->get(GLCoreProgram::Sprite).program();
         uint32_t const overlayProgram   = m_shaders->get(GLCoreProgram::Overlay).program();
+        auto const depthWindow          = m_state.depthWindow();
+        bool const depthWindowValid     = validateDepthWindow(depthWindow.at(0), depthWindow.at(1));
+        bool const depthActive          = supportsPixelDepth() && depthWindowValid &&
+                                          std::ranges::any_of(views, [](glcore_draw::ImageBatchView const & batch) {
+                                     return batch.depthTexture != 0;
+                                          });
+        if (!depthActive && !depthWindowValid && supportsPixelDepth() &&
+            std::ranges::any_of(views, [](glcore_draw::ImageBatchView const & batch) {
+                return batch.depthTexture != 0;
+            })) {
+            static Logger log(LM_VIDEO);
+            FL_WARN(log, "Depth-map rendering disabled: invalid depth window");
+        }
+        if (!depthActive) {
+            for (glcore_draw::ImageBatchView& batch : views) {
+                batch.depthTexture = 0;
+            }
+        }
+        glcore_draw::DepthDrawParams depthParams{
+            .enabled = depthActive, .window = m_state.depthWindow(), .alphaCutoff = 0.9F, .depthOnlyPass = false};
+
+        std::optional<ScopedDepthPassState> depthStateGuard;
+        if (depthActive) {
+            depthStateGuard.emplace(m_state, m_renderDataType != RENDER_DATA_WITHOUT_Z);
+            // Pass A: depth-only (color writes off, depth writes on). Flagged
+            // quads use a hard alpha cutoff so soft fringes do not punch depth
+            // holes; unflagged quads contribute flat anchor depth from the same
+            // mapping so they are not depth-rejected by a flagged sprite.
+            m_state.setDepthTest(true, 0x0203U); // GL_LEQUAL
+            GLCoreState::setColorMask(false, false, false, false);
+            GLCoreState::setDepthMask(true);
+            depthParams.depthOnlyPass = true;
+            glcore_draw::drawBatches(
+                nullptr, 0U, views, primitiveProgram, spriteProgram, overlayProgram, m_state.projection(), depthParams);
+
+            // Pass B: colour back-to-front in coarse order, depth test LEQUAL
+            // with depth writes off; blending owns soft-edge compositing.
+            GLCoreState::setColorMask(true, true, true, true);
+            GLCoreState::setDepthMask(false);
+            depthParams.depthOnlyPass = false;
+        }
+
         glcore_draw::drawBatches(
             primitiveData.empty() ? nullptr : primitiveData.data(),
             primitiveData.size(),
@@ -285,7 +429,10 @@ namespace FIFE
             primitiveProgram,
             spriteProgram,
             overlayProgram,
-            m_state.projection());
+            m_state.projection(),
+            depthParams);
+
+        depthStateGuard.reset();
 
         m_primitiveVertices.clear();
         m_imageBatches.clear();
@@ -294,64 +441,174 @@ namespace FIFE
     void RenderBackendGL::addImageToArray(
         Rect const & rect,
         uint32_t id1,
-        float const * /*st1*/,
+        float const * st1,
         uint32_t id2,
-        float const * /*st2*/,
+        float const * st2,
         uint8_t alpha,
         uint8_t const * rgba)
     {
-        // Reuse the single-texture path to emit the quad geometry; then tag
-        // the resulting batch with the overlay texture and mode.
-        std::array<float, 4> const fullTexCoords{0.0F, 0.0F, 1.0F, 1.0F};
-        addImageToArray(id1, rect, fullTexCoords.data(), alpha, rgba);
-        if (!m_imageBatches.empty()) {
-            m_imageBatches.back().secondTexture = id2;
-            m_imageBatches.back().overlayMode   = static_cast<uint32_t>(m_overlayType);
+        addImageToArrayOverlay(rect, id1, st1, id2, st2, alpha, rgba, 0.0F, {});
+    }
+
+    std::vector<float> makeGlcoreImageQuad(
+        Rect const & rec,
+        float const * st,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
+        auto const stSpan                       = std::span<float const, 4>(st, 4);
+        std::span<float const, 4> const depthUv = depth.active() ? std::span<float const, 4>(depth.uv) : stSpan;
+        float const x0                          = static_cast<float>(rec.x);
+        float const y0                          = static_cast<float>(rec.y);
+        float const x1                          = static_cast<float>(rec.x + rec.w);
+        float const y1                          = static_cast<float>(rec.y + rec.h);
+        float const u0                          = stSpan[0];
+        float const v0                          = stSpan[1];
+        float const u1                          = stSpan[2];
+        float const v1                          = stSpan[3];
+        float const du0                         = depthUv[0];
+        float const dv0                         = depthUv[1];
+        float const du1                         = depthUv[2];
+        float const dv1                         = depthUv[3];
+        float const hasDepth                    = depth.active() ? 1.0F : 0.0F;
+        auto const rgbaSpan                     = std::span<uint8_t const>(rgba, rgba != nullptr ? 4U : 0U);
+        float const r                           = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[0]) / 255.0F : 1.0F;
+        float const g                           = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
+        float const b                           = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
+        float const a                           = static_cast<float>(alpha) / 255.0F;
+        // FIFE's ascending sort anchor is nearer to the viewer; negating it
+        // puts the per-vertex depth on the same axis as computeDepthFromAnchor
+        // (larger d = farther from viewer = larger GL window depth).
+        float const anchorDepth = -z;
+        std::vector<float> out;
+        out.reserve(56);
+        auto const push = [&](float x, float y, float u, float v, float du, float dv) {
+            out.push_back(x);
+            out.push_back(y);
+            out.push_back(anchorDepth);
+            out.push_back(u);
+            out.push_back(v);
+            out.push_back(r);
+            out.push_back(g);
+            out.push_back(b);
+            out.push_back(a);
+            out.push_back(du);
+            out.push_back(dv);
+            out.push_back(depth.offsetNear);
+            out.push_back(depth.offsetFar);
+            out.push_back(hasDepth);
+        };
+        push(x0, y0, u0, v0, du0, dv0);
+        push(x1, y0, u1, v0, du1, dv0);
+        push(x1, y1, u1, v1, du1, dv1);
+        push(x0, y1, u0, v1, du0, dv1);
+        return out;
+    }
+
+    RenderBackendGL::ImageBatch& RenderBackendGL::imageBatchForKey(ImageBatchKey const & key)
+    {
+        auto const found = std::ranges::find_if(m_imageBatches, [key](ImageBatch const & candidate) {
+            return candidate.key == key;
+        });
+        if (found != m_imageBatches.end()) {
+            return *found;
         }
+        ImageBatch newBatch;
+        newBatch.key = key;
+        m_imageBatches.push_back(std::move(newBatch));
+        return m_imageBatches.back();
     }
 
     void RenderBackendGL::addImageToArray(
         uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba)
     {
-        auto const found  = std::ranges::find_if(m_imageBatches, [id](ImageBatch const & candidate) {
-            return candidate.texture == id;
-        });
-        ImageBatch* batch = found != m_imageBatches.end() ? &*found : nullptr;
-        if (batch == nullptr) {
-            ImageBatch newBatch;
-            newBatch.texture = id;
-            m_imageBatches.push_back(std::move(newBatch));
-            batch = &m_imageBatches.back();
-        }
+        addImageToArray(id, rec, st, alpha, rgba, 0.0F);
+    }
 
-        float const x0      = static_cast<float>(rec.x);
-        float const y0      = static_cast<float>(rec.y);
-        float const x1      = static_cast<float>(rec.x + rec.w);
-        float const y1      = static_cast<float>(rec.y + rec.h);
-        auto const stSpan   = std::span<float const, 4>(st, 4);
-        float const u0      = stSpan[0];
-        float const v0      = stSpan[1];
-        float const u1      = stSpan[2];
-        float const v1      = stSpan[3];
-        auto const rgbaSpan = std::span<uint8_t const>(rgba, rgba != nullptr ? 4U : 0U);
-        float const r       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[0]) / 255.0F : 1.0F;
-        float const g       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[1]) / 255.0F : 1.0F;
-        float const b       = !rgbaSpan.empty() ? static_cast<float>(rgbaSpan[2]) / 255.0F : 1.0F;
-        float const a       = static_cast<float>(alpha) / 255.0F;
-        auto const vertex   = [&](float x, float y, float u, float v) {
-            batch->vertices.push_back(x);
-            batch->vertices.push_back(y);
-            batch->vertices.push_back(u);
-            batch->vertices.push_back(v);
-            batch->vertices.push_back(r);
-            batch->vertices.push_back(g);
-            batch->vertices.push_back(b);
-            batch->vertices.push_back(a);
-        };
-        vertex(x0, y0, u0, v0);
-        vertex(x1, y0, u1, v0);
-        vertex(x1, y1, u1, v1);
-        vertex(x0, y1, u0, v1);
+    void RenderBackendGL::addImageToArray(
+        uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba, float z)
+    {
+        addImageToArray(id, rec, st, alpha, rgba, z, {});
+    }
+
+    void RenderBackendGL::addImageToArray(
+        uint32_t id,
+        Rect const & rec,
+        float const * st,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
+        GLCoreDepthParams allowed = depth;
+        if (allowed.active()) {
+            float const anchorDepth = -z;
+            auto const depthWindow  = m_state.depthWindow();
+            float const wn          = depthWindow.at(0);
+            float const wf          = depthWindow.at(1);
+            float const d0          = anchorDepth + allowed.offsetNear;
+            float const d1          = anchorDepth + allowed.offsetFar;
+            if (!validateDepthWindow(wn, wf) || d0 < wn || d1 > wf) {
+                static bool warnedOutOfWindow = false;
+                if (!warnedOutOfWindow) {
+                    static Logger log(LM_VIDEO);
+                    FL_WARN(log, "Depth-map submission disabled: depth outside window");
+                    warnedOutOfWindow = true;
+                }
+                allowed = {};
+            }
+        }
+        ImageBatch& batch = imageBatchForKey(
+            {.texture       = id,
+             .secondTexture = 0U,
+             .overlayMode   = 0U,
+             .depthTexture  = allowed.active() ? allowed.texture : 0U});
+        auto const quad = makeGlcoreImageQuad(rec, st, alpha, rgba, z, allowed);
+        batch.vertices.insert(batch.vertices.end(), quad.begin(), quad.end());
+    }
+
+    void RenderBackendGL::addImageToArrayOverlay(
+        Rect const & rect,
+        uint32_t id1,
+        float const * /*st1*/,
+        uint32_t id2,
+        float const * /*st2*/,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z,
+        GLCoreDepthParams const & depth)
+    {
+        // Overlay batches continue to sample the full atlas page with
+        // {0,0,1,1} texcoords, as before; depth UVs come from the depth map.
+        GLCoreDepthParams allowed = depth;
+        if (allowed.active()) {
+            float const anchorDepth = -z;
+            auto const depthWindow  = m_state.depthWindow();
+            float const wn          = depthWindow.at(0);
+            float const wf          = depthWindow.at(1);
+            float const d0          = anchorDepth + allowed.offsetNear;
+            float const d1          = anchorDepth + allowed.offsetFar;
+            if (!validateDepthWindow(wn, wf) || d0 < wn || d1 > wf) {
+                static bool warnedOutOfWindow = false;
+                if (!warnedOutOfWindow) {
+                    static Logger log(LM_VIDEO);
+                    FL_WARN(log, "Depth-map submission disabled: depth outside window");
+                    warnedOutOfWindow = true;
+                }
+                allowed = {};
+            }
+        }
+        std::array<float, 4> const fullTexCoords{0.0F, 0.0F, 1.0F, 1.0F};
+        ImageBatchKey const key{
+            .texture       = id1,
+            .secondTexture = id2,
+            .overlayMode   = static_cast<uint32_t>(m_overlayType),
+            .depthTexture  = allowed.active() ? allowed.texture : 0U};
+        ImageBatch& batch = imageBatchForKey(key);
+        auto const quad   = makeGlcoreImageQuad(rect, fullTexCoords.data(), alpha, rgba, z, allowed);
+        batch.vertices.insert(batch.vertices.end(), quad.begin(), quad.end());
     }
 
     void RenderBackendGL::addParticleQuad(
@@ -889,12 +1146,17 @@ namespace FIFE
         int32_t const h = static_cast<int32_t>(img->getHeight());
         if (m_fbo == 0 || discard || m_renderTarget.get() != img.get()) {
             if (m_fbo != 0) {
-                glcore_draw::deleteFramebuffer(m_fbo, m_fboTexture);
+                glcore_draw::deleteFramebuffer(m_fbo, m_fboTexture, m_fboDepth);
             }
-            m_fbo          = glcore_draw::createFramebuffer(w, h, m_fboTexture);
+            m_fbo          = glcore_draw::createFramebuffer(w, h, m_fboTexture, m_fboDepth);
             m_renderTarget = img;
+            glcore_draw::bindFramebuffer(m_fbo, w, h);
+            glcore_draw::clearDepth();
+        } else {
+            glcore_draw::bindFramebuffer(m_fbo, w, h);
         }
-        glcore_draw::bindFramebuffer(m_fbo, w, h);
+        m_state.setScissor(FIFE::Rect(0, 0, w, h), true);
+        glcore_draw::setScissor(0, 0, w, h);
         m_state.setProjection(0.0F, static_cast<float>(w), static_cast<float>(h), 0.0F, -100.0F, 100.0F);
     }
 
@@ -928,6 +1190,8 @@ namespace FIFE
             uint32_t dh = 0;
             glcoreGetDrawableSize(m_window, dw, dh);
             m_state.setViewport(0, 0, dw, dh);
+            m_state.setScissor(FIFE::Rect(0, 0, static_cast<int32_t>(dw), static_cast<int32_t>(dh)), true);
+            glcore_draw::setScissor(0, 0, static_cast<int32_t>(dw), static_cast<int32_t>(dh));
             m_state.setProjection(0.0F, static_cast<float>(dw), static_cast<float>(dh), 0.0F, -100.0F, 100.0F);
         }
         m_renderTarget.reset();

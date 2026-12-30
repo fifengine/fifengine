@@ -30,6 +30,7 @@ namespace FIFE
         for (size_t i = 0U; i < m_projection.size(); ++i) {
             m_projection.at(i) = (i % 5U == 0U) ? 1.0F : 0.0F;
         }
+        m_depthWindow = {-100.0F, 100.0F};
     }
 
     void GLCoreState::resetTextureCache()
@@ -89,6 +90,22 @@ namespace FIFE
             m_depthFunc = func;
             glDepthFunc(static_cast<GLenum>(func));
         }
+    }
+
+    void GLCoreState::setDepthMask(bool enabled)
+    {
+        glDepthMask(enabled ? GL_TRUE : GL_FALSE);
+    }
+
+    void GLCoreState::setColorMask(bool r, bool g, bool b, bool a)
+    {
+        glColorMask(
+            (r ? GL_TRUE : GL_FALSE), (g ? GL_TRUE : GL_FALSE), (b ? GL_TRUE : GL_FALSE), (a ? GL_TRUE : GL_FALSE));
+    }
+
+    void GLCoreState::clearDepth()
+    {
+        glClear(GL_DEPTH_BUFFER_BIT);
     }
 
     void GLCoreState::setScissor(Rect const & area, bool enabled)
@@ -165,5 +182,6 @@ namespace FIFE
         m_projection.at(13) = height != 0.0F ? (top + bottom) / height : 0.0F;
         m_projection.at(14) = depth != 0.0F ? -(farZ + nearZ) / depth : 0.0F;
         m_projection.at(15) = 1.0F;
+        m_depthWindow       = {nearZ, farZ};
     }
 } // namespace FIFE

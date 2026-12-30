@@ -14,6 +14,7 @@
 namespace FIFE
 {
     class IResourceLoader;
+    struct GLCoreDepthParams;
     struct TextureParams;
 
     FIFE_API std::array<float, 4> glcoreAtlasTexCoords(
@@ -35,7 +36,13 @@ namespace FIFE
             void render(Rect const & rect, uint8_t alpha = 255, uint8_t const * rgb = nullptr) override;
             void render(Rect const & rect, ImagePtr const & overlay, uint8_t alpha = 255, uint8_t const * rgb = nullptr)
                 override;
-            void renderZ(Rect const & rect, float, uint8_t alpha = 255, uint8_t const * rgb = nullptr) override;
+            void renderZ(Rect const & rect, float vertexZ, uint8_t alpha = 255, uint8_t const * rgb = nullptr) override;
+            void renderZ(
+                Rect const & rect,
+                float vertexZ,
+                ImagePtr const & overlay,
+                uint8_t alpha       = 255,
+                uint8_t const * rgb = nullptr) override;
             void updateTexture(uint8_t const * rgba, uint32_t width, uint32_t height) override;
             void copySubimage(uint32_t xoffset, uint32_t yoffset, ImagePtr const & img) override;
             void useSharedImage(ImagePtr const & shared, Rect const & region) override;
@@ -65,6 +72,7 @@ namespace FIFE
             }
 
         private:
+            GLCoreDepthParams resolveDepthParams();
             void upload();
             void applyTextureParameters(TextureParams const & params);
             void generateMipmaps(TextureParams const & params);

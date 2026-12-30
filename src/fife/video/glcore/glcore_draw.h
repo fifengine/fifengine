@@ -4,6 +4,7 @@
 #ifndef FIFE_GLCORE_DRAW_H
 #define FIFE_GLCORE_DRAW_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -22,6 +23,7 @@ namespace FIFE
                 uint32_t texture{0};
                 uint32_t secondTexture{0};
                 uint32_t overlayMode{0};
+                uint32_t depthTexture{0};
                 float const * data{nullptr};
                 size_t floats{0};
         };
@@ -62,11 +64,25 @@ namespace FIFE
         FIFE_API void setViewport(int32_t x, int32_t y, int32_t w, int32_t h);
         FIFE_API void enableBlend();
         FIFE_API void clearStencil();
+        FIFE_API void clearDepth();
+        FIFE_API void setDepthMask(bool enabled);
+        FIFE_API void setColorMask(bool r, bool g, bool b, bool a);
 
-        FIFE_API uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture);
+        FIFE_API uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture, uint32_t& outDepth);
         FIFE_API void bindFramebuffer(uint32_t fbo, int32_t w, int32_t h);
-        FIFE_API void deleteFramebuffer(uint32_t fbo, uint32_t texture);
+        FIFE_API void deleteFramebuffer(uint32_t fbo, uint32_t texture, uint32_t depth);
         FIFE_API void readRGBA(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* out);
+
+        /** Controls for the opt-in per-pixel depth path. Disabled by default,
+         * which keeps the existing colour-only draw path unchanged.
+         */
+        struct DepthDrawParams
+        {
+                bool enabled{false};
+                std::array<float, 2> window{-100.0F, 100.0F};
+                float alphaCutoff{0.0F};
+                bool depthOnlyPass{false};
+        };
 
         /** Flushes primitive and textured-quad batches. All GL entry points
          * used here come from the glad loader chosen for the active profile.
@@ -78,7 +94,8 @@ namespace FIFE
             uint32_t primitiveProgram,
             uint32_t spriteProgram,
             uint32_t overlayProgram,
-            float const * projection);
+            float const * projection,
+            DepthDrawParams const & depth = {});
 
         /** Number of glDrawElements calls issued by drawParticleBatches()
          * since the last reset(). Exposed so tests can verify batch splitting.

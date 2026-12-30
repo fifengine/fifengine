@@ -13,6 +13,7 @@
 #include <memory>
 #include <stack>
 #include <string>
+#include <utility>
 
 // 3rd party library includes
 #include <SDL3/SDL.h>
@@ -210,6 +211,30 @@ namespace FIFE
                 return m_subimagerect;
             }
 
+            /** Optional depth/height map used for per-pixel depth sorting on glcore backends. */
+            void setDepthMap(ImagePtr map, float offsetNear = 0.0F, float offsetFar = 0.0F)
+            {
+                m_depthMap        = std::move(map);
+                m_depthOffsetNear = offsetNear;
+                m_depthOffsetFar  = offsetFar;
+            }
+            ImagePtr const & depthMap() const
+            {
+                return m_depthMap;
+            }
+            float depthOffsetNear() const
+            {
+                return m_depthOffsetNear;
+            }
+            float depthOffsetFar() const
+            {
+                return m_depthOffsetFar;
+            }
+            bool hasDepthMap() const
+            {
+                return static_cast<bool>(m_depthMap);
+            }
+
             /** Returns the image this one shares its pixels with, if any.
              *
              * The parent is backend-private state; this is the seam used to
@@ -269,6 +294,11 @@ namespace FIFE
 
             // Does this image share data with another
             bool m_shared;
+
+            // Optional depth/height map for per-pixel depth sorting (glcore only).
+            ImagePtr m_depthMap;
+            float m_depthOffsetNear{0.0F};
+            float m_depthOffsetFar{0.0F};
 
         private:
             std::string createUniqueImageName();

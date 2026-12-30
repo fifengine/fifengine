@@ -56,6 +56,7 @@ set(
   gui/test_console_hotreload.cpp
   video/test_imagepool.cpp
   video/test_images.cpp
+  video/test_glcore_heightmap_depth.cpp
   video/test_glimage_texture.cpp
   eventchannel/test_key.cpp
   util/test_logger.cpp

@@ -43,17 +43,21 @@ namespace FIFE
     };
 
     FIFE_API ShaderDialect dialectFor(GLProfile profile);
-    FIFE_API std::string const & preambleFor(ShaderDialect dialect);
+    /** Full shader preamble for \a dialect. hasFragDepthExt enables the ES2
+     * GL_EXT_frag_depth path; on core/ES3 dialects frag depth is built in.
+     */
+    FIFE_API std::string const & preambleFor(ShaderDialect dialect, bool hasFragDepthExt = false);
     FIFE_API bool supportsProgram(ShaderDialect dialect, BuiltinProgram program);
-    FIFE_API bool compileBuiltin(ShaderDialect dialect, BuiltinProgram program, std::string& error);
+    FIFE_API bool compileBuiltin(
+        ShaderDialect dialect, BuiltinProgram program, std::string& error, bool hasFragDepthExt = false);
     FIFE_API char const * builtinSource(BuiltinProgram program, bool vertex);
     FIFE_API std::unique_ptr<GLCoreShader> createBuiltin(
-        ShaderDialect dialect, BuiltinProgram program, std::string& error);
+        ShaderDialect dialect, BuiltinProgram program, std::string& error, bool hasFragDepthExt = false);
 
     class FIFE_API ShaderLoader
     {
         public:
-            explicit ShaderLoader(GLProfile profile);
+            explicit ShaderLoader(GLProfile profile, bool hasFragDepthExt = false);
             ~ShaderLoader();
 
             ShaderLoader(ShaderLoader const &)            = delete;

@@ -242,8 +242,25 @@ namespace FIFE::glcore_draw
         glClear(GL_STENCIL_BUFFER_BIT);
     }
 
-    uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture)
+    void clearDepth()
     {
+        glClear(GL_DEPTH_BUFFER_BIT);
+    }
+
+    void setDepthMask(bool enabled)
+    {
+        glDepthMask(enabled ? GL_TRUE : GL_FALSE);
+    }
+
+    void setColorMask(bool r, bool g, bool b, bool a)
+    {
+        glColorMask(
+            (r ? GL_TRUE : GL_FALSE), (g ? GL_TRUE : GL_FALSE), (b ? GL_TRUE : GL_FALSE), (a ? GL_TRUE : GL_FALSE));
+    }
+
+    uint32_t createFramebuffer(int32_t w, int32_t h, uint32_t& outTexture, uint32_t& outDepth)
+    {
+        outDepth = 0;
         glGenTextures(1, &outTexture);
         glBindTexture(GL_TEXTURE_2D, outTexture);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -254,6 +271,14 @@ namespace FIFE::glcore_draw
         glGenFramebuffers(1, &fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, outTexture, 0);
+        glGenRenderbuffers(1, &outDepth);
+        glBindRenderbuffer(GL_RENDERBUFFER, outDepth);
+#ifdef GL_DEPTH_COMPONENT24
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
+#else
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h);
+#endif
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, outDepth);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return fbo;
     }
@@ -264,13 +289,16 @@ namespace FIFE::glcore_draw
         glViewport(0, 0, w, h);
     }
 
-    void deleteFramebuffer(uint32_t fbo, uint32_t texture)
+    void deleteFramebuffer(uint32_t fbo, uint32_t texture, uint32_t depth)
     {
         if (fbo != 0) {
             glDeleteFramebuffers(1, &fbo);
         }
         if (texture != 0) {
             glDeleteTextures(1, &texture);
+        }
+        if (depth != 0) {
+            glDeleteRenderbuffers(1, &depth);
         }
     }
 
@@ -286,7 +314,8 @@ namespace FIFE::glcore_draw
         uint32_t primitiveProgram,
         uint32_t spriteProgram,
         uint32_t overlayProgram,
-        float const * projection)
+        float const * projection,
+        DepthDrawParams const & depth)
     {
         if (primitiveFloats != 0) {
             ensurePrimitiveBuffers();
@@ -316,12 +345,7 @@ namespace FIFE::glcore_draw
 
         if (!images.empty()) {
             ensureImageBuffers();
-            glUseProgram(spriteProgram);
-            glUniformMatrix4fv(glGetUniformLocation(spriteProgram, "uProjection"), 1, GL_FALSE, projection);
-            glUniform1i(glGetUniformLocation(spriteProgram, "uTexture0"), 0);
             std::array<float, 4> const white{1.0F, 1.0F, 1.0F, 1.0F};
-            glUniform4fv(glGetUniformLocation(spriteProgram, "uColor"), 1, white.data());
-            glUniform1f(glGetUniformLocation(spriteProgram, "uAlphaTest"), 0.0F);
 
 #ifdef HAVE_OPENGL_CORE
             glBindVertexArray(imageVao);
@@ -330,14 +354,17 @@ namespace FIFE::glcore_draw
                 if (batch.floats == 0) {
                     continue;
                 }
-                bool const useOverlay = batch.secondTexture != 0;
-                glUseProgram(useOverlay ? overlayProgram : spriteProgram);
-                glUniformMatrix4fv(
-                    glGetUniformLocation(useOverlay ? overlayProgram : spriteProgram, "uProjection"),
-                    1,
-                    GL_FALSE,
-                    projection);
-                glUniform1i(glGetUniformLocation(useOverlay ? overlayProgram : spriteProgram, "uTexture0"), 0);
+                bool const useOverlay  = batch.secondTexture != 0;
+                uint32_t const program = useOverlay ? overlayProgram : spriteProgram;
+                glUseProgram(program);
+                glUniformMatrix4fv(glGetUniformLocation(program, "uProjection"), 1, GL_FALSE, projection);
+                glUniform1i(glGetUniformLocation(program, "uTexture0"), 0);
+                glUniform4fv(glGetUniformLocation(program, "uColor"), 1, white.data());
+                glUniform1f(glGetUniformLocation(program, "uAlphaTest"), depth.depthOnlyPass ? 0.01F : 0.0F);
+                glUniform1f(glGetUniformLocation(program, "uDepthMode"), depth.enabled ? 1.0F : 0.0F);
+                glUniform2f(glGetUniformLocation(program, "uDepthWindow"), depth.window.at(0), depth.window.at(1));
+                glUniform1f(glGetUniformLocation(program, "uDepthAlphaCutoff"), depth.alphaCutoff);
+                glUniform1f(glGetUniformLocation(program, "uDepthPass"), depth.depthOnlyPass ? 1.0F : 0.0F);
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D, batch.texture);
                 if (useOverlay) {
@@ -349,30 +376,36 @@ namespace FIFE::glcore_draw
                     std::array<float, 4> const factor{1.0F, 1.0F, 1.0F, 1.0F};
                     glUniform4fv(glGetUniformLocation(overlayProgram, "uFactor"), 1, factor.data());
                 }
+                // Unit 2 is reserved for the companion depth atlas. Unbind it
+                // for plain batches so no stale depth texture leaks across draws.
+                bool const hasDepth = batch.depthTexture != 0;
+                glActiveTexture(GL_TEXTURE2);
+                glBindTexture(GL_TEXTURE_2D, hasDepth ? batch.depthTexture : 0);
+                glUniform1i(glGetUniformLocation(program, "uDepthAtlas"), 2);
+                glUniform1i(glGetUniformLocation(program, "uHasDepthMap"), hasDepth ? 1 : 0);
+                glActiveTexture(GL_TEXTURE0);
+
                 glBindBuffer(GL_ARRAY_BUFFER, imageVbo);
                 glBufferData(
                     GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(batch.floats * sizeof(float)), batch.data, GL_STREAM_DRAW);
+                uint32_t const stride = static_cast<uint32_t>(14U * sizeof(float));
                 glEnableVertexAttribArray(0);
-                glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float), nullptr);
+                glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, nullptr);
                 glEnableVertexAttribArray(1);
                 glVertexAttribPointer(
-                    1,
-                    4,
-                    GL_FLOAT,
-                    GL_FALSE,
-                    8 * sizeof(float),
-                    std::bit_cast<void const *>(uintptr_t{4 * sizeof(float)}));
+                    1, 4, GL_FLOAT, GL_FALSE, stride, std::bit_cast<void const *>(uintptr_t{5 * sizeof(float)}));
                 glEnableVertexAttribArray(2);
                 glVertexAttribPointer(
-                    2,
-                    2,
-                    GL_FLOAT,
-                    GL_FALSE,
-                    8 * sizeof(float),
-                    std::bit_cast<void const *>(uintptr_t{2 * sizeof(float)}));
+                    2, 2, GL_FLOAT, GL_FALSE, stride, std::bit_cast<void const *>(uintptr_t{3 * sizeof(float)}));
+                glEnableVertexAttribArray(3);
+                glVertexAttribPointer(
+                    3, 2, GL_FLOAT, GL_FALSE, stride, std::bit_cast<void const *>(uintptr_t{9 * sizeof(float)}));
+                glEnableVertexAttribArray(4);
+                glVertexAttribPointer(
+                    4, 3, GL_FLOAT, GL_FALSE, stride, std::bit_cast<void const *>(uintptr_t{11 * sizeof(float)}));
 
                 std::vector<uint16_t> indices;
-                quadIndices(batch.floats / 32, indices);
+                quadIndices(batch.floats / 56U, indices);
                 glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, imageIbo);
                 glBufferData(
                     GL_ELEMENT_ARRAY_BUFFER,

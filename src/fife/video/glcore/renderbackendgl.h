@@ -11,11 +11,37 @@
 #include "platform.h"
 #include "video/dummy/renderbackenddummy.h"
 #include "video/glcore/glcontext.h"
+#include "video/glcore/glcore_bridge.h"
+#include "video/glcore/glcore_depth.h"
 #include "video/glcore/glcorestate.h"
 #include "video/glcore/shaderloader.h"
 
 namespace FIFE
 {
+    /** Identity of one glcore image batch. Depth-mapped quads cannot share a
+     * draw with plain quads even when their colour atlas texture matches.
+     */
+    struct FIFE_API ImageBatchKey
+    {
+            uint32_t texture{0};
+            uint32_t secondTexture{0};
+            uint32_t overlayMode{0};
+            uint32_t depthTexture{0};
+
+            bool operator==(ImageBatchKey const &) const = default;
+    };
+
+    /** Append the 14-float vertices of one image quad:
+     * x,y,z,u,v,r,g,b,a,depthU,depthV,offsetNear,offsetFar,hasDepth.
+     */
+    FIFE_API std::vector<float> makeGlcoreImageQuad(
+        Rect const & rec,
+        float const * st,
+        uint8_t alpha,
+        uint8_t const * rgba,
+        float z                         = 0.0F,
+        GLCoreDepthParams const & depth = {});
+
     /** Shared shader-based backend shell. Inherits the safe no-op defaults of
      * RenderBackendDummy for primitives that need no special handling yet.
      */
@@ -63,6 +89,26 @@ namespace FIFE
                 uint8_t const * rgba) override;
             void addImageToArray(
                 uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba) override;
+            void addImageToArray(
+                uint32_t id, Rect const & rec, float const * st, uint8_t alpha, uint8_t const * rgba, float z);
+            void addImageToArray(
+                uint32_t id,
+                Rect const & rec,
+                float const * st,
+                uint8_t alpha,
+                uint8_t const * rgba,
+                float z,
+                GLCoreDepthParams const & depth);
+            void addImageToArrayOverlay(
+                Rect const & rect,
+                uint32_t id1,
+                float const * st1,
+                uint32_t id2,
+                float const * st2,
+                uint8_t alpha,
+                uint8_t const * rgba,
+                float z,
+                GLCoreDepthParams const & depth);
             void changeRenderInfos(
                 RenderDataType type,
                 uint16_t elements,
@@ -197,6 +243,14 @@ namespace FIFE
                 return m_context.hasTextureMaxLevel();
             }
 
+            /** Whether the active profile and loaded extensions permit
+             * fragment-depth writes (ES2 requires EXT_frag_depth).
+             */
+            bool supportsPixelDepth() const
+            {
+                return glcorePixelDepthSupported(m_context.config().profile, m_fragDepthExt);
+            }
+
             void addParticleQuad(
                 uint32_t texture,
                 float x,
@@ -231,11 +285,14 @@ namespace FIFE
             RenderDataType m_renderDataType{RENDER_DATA_WITHOUT_Z};
             OverlayType m_overlayType{OVERLAY_TYPE_NONE};
             bool m_lightEnabled{false};
+            bool m_fragDepthExt{false};
+            bool m_pixelDepthWarned{false};
             uint32_t m_stateDebugBlendSrc{0};
             uint32_t m_stateDebugBlendDst{0};
             bool m_stateDebugStencil{false};
             uint32_t m_fbo{0};
             uint32_t m_fboTexture{0};
+            uint32_t m_fboDepth{0};
             ImagePtr m_renderTarget;
 
             struct PrimitiveVertex
@@ -249,9 +306,7 @@ namespace FIFE
             };
             struct ImageBatch
             {
-                    uint32_t texture{0};
-                    uint32_t secondTexture{0};
-                    uint32_t overlayMode{0};
+                    ImageBatchKey key;
                     std::vector<float> vertices;
             };
             std::vector<ImageBatch> m_imageBatches;
@@ -264,6 +319,8 @@ namespace FIFE
                     std::vector<float> vertices;
             };
             std::vector<ParticleBatch> m_particleBatches;
+
+            ImageBatch& imageBatchForKey(ImageBatchKey const & key);
 
             void addTriangle(PrimitiveVertex const & a, PrimitiveVertex const & b, PrimitiveVertex const & c);
             void addQuad(

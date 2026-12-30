@@ -6,6 +6,7 @@
 
 // Standard C++ library includes
 #include <algorithm>
+#include <string_view>
 
 // 3rd party library includes
 #include <SDL3/SDL.h>
@@ -13,6 +14,7 @@
 // FIFE includes
 #include "video/glcore/glad/glcore_glad.h"
 #include "video/glcore/glad/glcore_loader.h"
+#include "video/glcore/glcore_draw.h"
 
 namespace FIFE
 {
@@ -64,6 +66,20 @@ namespace FIFE
 #else
         return capabilitiesFor(m_config.profile).instancing;
 #endif
+    }
+
+    bool GLContext::hasFragDepthExt() const
+    {
+        if (m_config.profile != GLProfile::ES2 || !m_procsLoaded) {
+            return false;
+        }
+        auto const * extensions = glGetString(GL_EXTENSIONS);
+        if (extensions == nullptr) {
+            return false;
+        }
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        auto const text = std::string_view(reinterpret_cast<char const *>(extensions));
+        return text.contains("GL_EXT_frag_depth");
     }
 
     GLContextConfig makeCore33Config()
@@ -161,7 +177,14 @@ namespace FIFE
         if (m_context == nullptr || window == nullptr) {
             return false;
         }
-        return SDL_GL_MakeCurrent(window, m_context);
+        if (!SDL_GL_MakeCurrent(window, m_context)) {
+            return false;
+        }
+        // Cached VAO/VBO/IBO names belong to the previous context; forget them
+        // whenever a context is made current so another GLContext cannot reuse
+        // stale names.
+        glcore_draw::reset();
+        return true;
     }
 
     /* static */ void GLContext::swap(SDL_Window* window)

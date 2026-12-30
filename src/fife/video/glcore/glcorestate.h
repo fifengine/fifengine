@@ -33,6 +33,9 @@ namespace FIFE
             void bindTexture(uint32_t unit, uint32_t texture);
             void setBlend(uint32_t src, uint32_t dst);
             void setDepthTest(bool enabled, uint32_t func);
+            static void setDepthMask(bool enabled);
+            static void setColorMask(bool r, bool g, bool b, bool a);
+            static void clearDepth();
             void setScissor(Rect const & area, bool enabled);
             void setStencil(bool enabled, uint8_t ref, uint32_t op, uint32_t func);
             void setScissorEnabled(bool enabled);
@@ -42,6 +45,12 @@ namespace FIFE
             float const * projection() const
             {
                 return m_projection.data();
+            }
+
+            /** View-space depth window (nearZ, farZ) of the active projection. */
+            std::array<float, 2> const & depthWindow() const
+            {
+                return m_depthWindow;
             }
 
         private:
@@ -60,6 +69,7 @@ namespace FIFE
             uint32_t m_stencilFunc{0};
             std::array<uint32_t, 4> m_viewport{};
             std::array<float, 16> m_projection{};
+            std::array<float, 2> m_depthWindow{-100.0F, 100.0F};
     };
 } // namespace FIFE
 
